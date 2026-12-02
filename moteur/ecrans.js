@@ -529,7 +529,7 @@ V.process = () => {
   ${busy ? jobBox() : `<h3 style="margin-top:28px">Choix de la transcription</h3><div class="chips" style="flex-wrap:wrap">${MODELS.voice.map(m => `<button class="${whereFor(rec) === m[0] ? 'on' : ''}" data-act="where" data-v="${m[0]}">${m[1]}</button>`).join('')}</div>
   <button class="btn" data-act="transcribe" style="margin-top:16px">${whereFor(rec) === 'computer' ? 'Envoyer la bande audio' : rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   <p class="small mut" style="margin-top:10px">${(MODELS.voice.find(m => m[0] === whereFor(rec)) || MODELS.voice[0])[2]}</p>
-  ${rec.segs.length && whereFor(rec) !== 'computer' ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}</div>`;
+  ${rec.segs.length && whereFor(rec) !== 'computer' ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}</div>${tabs('home')}`;
 };
 
 function player(rec) {
@@ -568,14 +568,14 @@ V.ia = () => {
   ${Object.entries(rec.ai).map(([k, r]) => `<h3>${TASKS[k][0]} · ${r.model}</h3><div class="card pad"><div class="answer">${k === 'citations' ? checkQuotes(r.text, rec) : esc(r.text)}</div>${k === 'titre' ? '<button class="textlink" data-act="useTitle">Utiliser ce titre</button>' : ''}</div>`).join('')}</div>`;
 };
 
-// Carte d'une clé dans Réglages : la coller et l'enregistrer, la tester (gratuit, aucun son envoyé), la supprimer.
-const keyCard = svc => { const o = ONLINE[svc], k = keyOf(svc), t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc;
-  const open = Reel.keyInfo === svc;
-  return `<h3 class="section">Clé ${o.name}<button class="infobtn" data-act="keyInfo" data-svc="${svc}" aria-label="À propos de la clé ${o.name}" aria-expanded="${open}">i</button></h3>${open ? `<p class="small mut" style="margin:0 2px 8px">Nécessaire pour « Via ${o.name} ». ${o.how} La clé reste sur cet appareil et ne sert qu’à appeler ${o.name}.</p>` : ''}<div class="card"><div class="row" style="display:block">
-  ${k ? `<span style="display:block;color:var(--ok);font-weight:600">✓ Clé enregistrée : ${esc(k.slice(0, 4))}…${esc(k.slice(-4))}</span>${ask
-      ? `<span class="small" style="display:block;margin-top:8px">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
-      : `<button class="btn soft" data-act="keyTest" data-svc="${svc}" style="margin-top:10px">Tester la clé</button>${t ? `<span class="small" style="display:block;margin-top:6px;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--warn)' : 'var(--mut)'}">${esc(t.text)}</span>` : ''}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`}`
-    : `<input id="key-${svc}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button><span class="small" style="display:block;margin-top:6px;color:var(--rec)">Aucune clé : « Via ${o.name} » ne peut pas démarrer.</span>`}</div></div>`; };
+// Clés des services en ligne, dans Réglages : une ligne par service (activée ou non) ; un clic la déplie pour coller,
+// tester ou supprimer la clé. Les deux services peuvent être activés en même temps.
+const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc;
+  return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="small" style="color:${k ? 'var(--ok)' : 'var(--mut)'}">${k ? `✓ Activée · ${esc(k.slice(0, 4))}…${esc(k.slice(-4))}` : 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><p class="small mut" style="margin:0 0 10px">Nécessaire pour « Via ${o.name} ». ${o.how} La clé reste sur cet appareil et ne sert qu’à appeler ${o.name}.</p>
+  ${k ? (ask
+      ? `<span class="small" style="display:block">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
+      : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${t ? `<span class="small" style="display:block;margin-top:6px;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--warn)' : 'var(--mut)'}">${esc(t.text)}</span>` : ''}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
+    : `<input id="key-${svc}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>`}</div>` : ''}`; }).join('')}</div>`;
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -585,7 +585,7 @@ V.settings = () => {
   <h3 class="section">Transcription par défaut</h3><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
     ? `<button class="row" data-act="model" data-kind="voice" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[3]}</span></span><span>${Reel.settings.voice === m[0] ? '✓' : ''}</span></button>`
     : `<button class="row" data-act="voiceOpen" aria-expanded="false"><span style="text-align:left"><b>${m[1]}</b></span><span>›</span></button>`).join('')}</div>
-  ${keyCard('groq')}${keyCard('scribe')}
+  ${keyRows()}
   <h3 class="section">Importer un son<button class="infobtn" data-act="importInfo" aria-label="À quoi sert l’import" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<p class="small mut" style="margin:0 2px 8px">Pour faire entrer dans l’application un son enregistré ailleurs. C’est aussi l’étape 3 de « Via mon ordinateur » : sur l’ordinateur, on importe ici les fichiers envoyés depuis l’iPhone. Plusieurs fichiers choisis ensemble forment une seule interview.</p>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div></div>${tabs('settings')}</div>`;
 };
@@ -692,6 +692,7 @@ Reel.action = (a, el, i) => {
   if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); Reel.voiceOpen = false; if (el.dataset.v === 'computer') S.sheet = { t: 'later' }; draw(); return true; }
   if (a === 'keySave') { const svc = el.dataset.svc, f = document.getElementById('key-' + svc), v = f ? f.value.trim() : ''; if (v) { try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { /* sans mémoire */ } } draw(); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
+  if (a === 'keyOpen') { Reel.keyOpen = Reel.keyOpen === el.dataset.svc ? null : el.dataset.svc; Reel.keyAsk = null; draw(); return true; }
   if (a === 'keyInfo') { Reel.keyInfo = Reel.keyInfo === el.dataset.svc ? null : el.dataset.svc; draw(); return true; }
   if (a === 'voiceOpen') { Reel.voiceOpen = !Reel.voiceOpen; draw(); return true; }
   if (a === 'importInfo') { Reel.importInfo = !Reel.importInfo; draw(); return true; }
@@ -788,7 +789,13 @@ Reel.ready = (async () => {
     await Base.open();
     await Base.recover();
     const saved = (await Base.all()).sort((a, b) => a.id - b.id);
-    for (const rec of saved) { DATA.unshift(row(rec)); talks.unshift(rec.segs); }
+    const OLD = { 0: ['Vous'], 1: ['Interlocuteur', 'Voix 2'], 2: ['Voix 3'] };
+    for (const rec of saved) {
+      const before = (rec.names || []).join('|');
+      rec.names = (rec.names || []).map((n, k) => OLD[k] && OLD[k].includes(n) ? `Interlocuteur ${k + 1}` : n);
+      if (rec.names.join('|') !== before) Base.save(rec).catch(() => {});
+      DATA.unshift(row(rec)); talks.unshift(rec.segs);
+    }
     showExamples(!!Reel.settings.demo);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   } catch (e) {
