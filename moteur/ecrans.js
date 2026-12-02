@@ -1,14 +1,12 @@
 'use strict';
 // ÉCRANS : relie le moteur au prototype. Les interviews réelles ont une propriété « rec » ; les autres sont des exemples.
 
+const PHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches;
 const MODELS = {
   voice: [
-    ['Xenova/whisper-tiny', 'Très rapide', 'Whisper tiny · environ 40 Mo · beaucoup d’erreurs, pour les téléphones à court de mémoire'],
-    ['Xenova/whisper-base', 'Rapide', 'Whisper base · environ 80 Mo · davantage d’erreurs · a fait fermer l’appli sur iPhone 13 mini'],
-    ['Xenova/whisper-base#gpu', 'Rapide (essai)', 'Whisper base sur le processeur graphique · téléchargement plus lourd · à l’essai sur iPhone, peut fermer l’appli'],
-    ['Xenova/whisper-small#gpu', 'Meilleure (essai)', 'Whisper small sur le processeur graphique · téléchargement plus lourd · à l’essai sur iPhone, peut fermer l’appli'],
-    ['Xenova/whisper-small', 'Meilleure', 'Whisper small · environ 250 Mo · recommandé'],
-    ['onnx-community/whisper-large-v3-turbo', 'Très haute', 'Whisper large-v3-turbo · environ 760 Mo · très lent, peut échouer']],
+    ['groq', 'Via Groq (public)', 'Groq · la meilleure qualité (Whisper large-v3) · le son est envoyé à Groq, aux États-Unis · gratuit avec votre clé'],
+    ['local', PHONE ? 'Via l’iPhone (confidentiel)' : 'Via cet ordinateur (confidentiel)', PHONE ? 'Whisper tiny · rien ne quitte l’iPhone · beaucoup d’erreurs à corriger' : 'Whisper small · rien ne quitte l’ordinateur · bonne qualité, plus lent'],
+    ...(PHONE ? [['computer', 'Via mon ordinateur (confidentiel)', 'Mac ou PC · bonne qualité, rien n’est envoyé à un service · quelques étapes à la main : touchez pour les voir']] : [])],
   text: [
     ['onnx-community/Qwen2.5-0.5B-Instruct', 'Léger', 'Qwen 2.5 0,5B · environ 510 Mo · réponses simples, erreurs fréquentes'],
     ['onnx-community/Qwen2.5-1.5B-Instruct', 'Plus capable', 'Qwen 2.5 1,5B · environ 1,6 Go · très lent, peut échouer']]
@@ -20,8 +18,17 @@ const TASKS = {
   question: ['Poser une question', '']
 };
 
-const Reel = window.Reel = { job: null, warn: '', question: '', examples: true, settings: { demo: true, places: true, voice: typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches ? 'Xenova/whisper-tiny' : 'Xenova/whisper-small', text: 'onnx-community/Qwen2.5-0.5B-Instruct' } };
+const Reel = window.Reel = { job: null, warn: '', question: '', examples: true, settings: { demo: true, places: true, voice: 'groq', text: 'onnx-community/Qwen2.5-0.5B-Instruct' } };
 try { Object.assign(Reel.settings, JSON.parse(localStorage.getItem('a-voix-haute') || '{}')); } catch (e) {}
+// 2 déc. 2026 : la transcription en ligne (Groq) devient le choix par défaut, une fois, y compris pour un réglage déjà enregistré.
+if (Reel.settings.v !== 2 || !MODELS.voice.some(m => m[0] === Reel.settings.voice)) { Reel.settings.voice = 'groq'; Reel.settings.v = 2; }
+// La clé Groq est saisie dans Réglages et ne quitte cet appareil que pour appeler Groq. Elle n'est jamais dans le code.
+const GROQ_KEY = 'a-voix-haute.groq', GROQ_URL = 'https://api.groq.com/openai/v1/audio/transcriptions', GROQ_MAX = 24 * 1024 * 1024;
+const groqKey = () => { try { return (localStorage.getItem(GROQ_KEY) || '').trim(); } catch (e) { return ''; } };
+// Où transcrire CETTE interview : le choix fait sur sa page, sinon celui des Réglages.
+const whereFor = rec => MODELS.voice.some(m => m[0] === rec.where) ? rec.where : Reel.settings.voice;
+const LOCAL_MODEL = PHONE ? 'Xenova/whisper-tiny' : 'Xenova/whisper-small';
+const voiceFor = rec => whereFor(rec) === 'groq' ? 'groq' : LOCAL_MODEL;
 const remember = () => { try { localStorage.setItem('a-voix-haute', JSON.stringify(Reel.settings)); } catch (e) {} };
 
 const current = () => DATA[S.cur] && DATA[S.cur].rec;
@@ -34,7 +41,7 @@ const TRACE = 'avh.calcul';
 const trace = step => { try { step ? localStorage.setItem(TRACE, step) : localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ } };
 let crashed = ''; try { crashed = localStorage.getItem(TRACE) || ''; localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ }
 const crashNote = () => crashed ? `<div class="warn" role="alert" onclick="crashed='';this.remove()">La dernière fois, l’application s’est arrêtée pendant : « ${esc(crashed)} ». Le téléphone a sans doute manqué de mémoire. Dans Réglages, essayez la qualité « Très rapide ». Touchez ce message pour le fermer.</div>` : '';
-const message = () => crashNote() + (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
+const message = () => (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
 for (let i = DATA.length - 1; i >= 0; i--) if (![0, 1, 3, 4, 6, 9, 10, 13].includes(i)) { DATA.splice(i, 1); talks.splice(i, 1); }
@@ -162,6 +169,7 @@ function stopJob(note) {
   if (!job) return;
   clearInterval(job.timer);
   if (job.worker && !job.keep) { job.worker.terminate(); Reel.worker = null; }
+  if (job.abort) job.abort.abort();
   if (job.lock) job.lock.release().catch(() => {});
   Reel.job = null;
   if (note) Reel.warn = note;
@@ -215,12 +223,76 @@ async function pcm(blob) {
   try { return (await context.decodeAudioData(await blob.arrayBuffer())).getChannelData(0); }
   finally { context.close(); }
 }
+async function transcribeOnline(rec) {
+  stopJob(); Reel.warn = '';
+  const key = groqKey();
+  if (!key) { Reel.warn = 'Pour transcrire en ligne, ajoutez votre clé Groq dans Réglages. Sinon, choisissez un choix « confidentiel ».'; return draw(); }
+  if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
+  const same = rec.partial && rec.partial.v === 2 && rec.partial.model === 'groq' && rec.partial.lang === rec.lang;
+  if (!same) rec.partial = { v: 2, model: 'groq', lang: rec.lang, part: 0, done: 0, segs: [] };
+  const P = rec.partial, found = P.segs, n = rec.parts.length;
+  const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
+  const job = Reel.job = { kind: 'transcribe', id: rec.id, step: 'Envoi à Groq…', start: Date.now(), text: '', abort: new AbortController() };
+  job.timer = setInterval(showStep, 1000);
+  draw();
+  try {
+    for (let k = P.part; k < n; k++) {
+      const blob = await Base.audio(rec, k);
+      if (Reel.job !== job) return;
+      if (blob) {
+        if (blob.size > GROQ_MAX) throw new Error(`la partie ${k + 1} pèse ${Math.round(blob.size / 1e6)} Mo et Groq n’accepte que 25 Mo par envoi. Les nouveaux enregistrements sont découpés tout seuls ; pour celui-ci, choisissez un choix « confidentiel ».`);
+        job.step = `Envoi à Groq${n > 1 ? ` : partie ${k + 1} sur ${n}` : ''}`; showStep();
+        const type = (rec.parts[k].type || blob.type || 'audio/mp4').split(';')[0];
+        const ext = type.includes('webm') ? 'webm' : type.includes('wav') ? 'wav' : type.includes('mpeg') ? 'mp3' : type.includes('ogg') ? 'ogg' : 'm4a';
+        const form = new FormData();
+        form.append('file', new File([blob], `partie-${k + 1}.${ext}`, { type }));
+        form.append('model', 'whisper-large-v3');
+        form.append('language', rec.lang === 'english' ? 'en' : 'fr');
+        form.append('response_format', 'verbose_json');
+        form.append('temperature', '0');
+        const r = await fetch(GROQ_URL, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: job.abort.signal });
+        if (!r.ok) {
+          let detail = '';
+          try { detail = ((await r.json()).error || {}).message || ''; } catch (e) { /* réponse sans détail */ }
+          throw new Error(r.status === 401 ? 'Groq refuse la clé : vérifiez-la dans Réglages.'
+            : r.status === 429 ? `la limite gratuite de Groq est atteinte. Réessayez plus tard : la transcription reprendra à la partie ${k + 1}.`
+            : r.status === 413 ? `la partie ${k + 1} est trop lourde pour Groq.`
+            : `Groq a répondu ${r.status}. ${detail}`.trim());
+        }
+        const data = await r.json();
+        const segs = data.segments && data.segments.length ? data.segments : data.text ? [{ start: 0, text: data.text }] : [];
+        found.push(...segs.filter(g => (g.text || '').trim()).map(g => ({ s: 1, t: mmss(offset(k) + (g.start || 0)), x: g.text.trim(), part: k, start: g.start || 0 })));
+      }
+      P.part = k + 1; P.done = 0;
+      await Base.save(rec);
+    }
+    if (Reel.job !== job) return;
+    const took = (Date.now() - job.start) / 1000;
+    delete rec.partial;
+    stopJob();
+    rec.timing = `Dernier calcul : ${mmss(took)}, en ligne (Groq).`;
+    if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
+    rec.segs = found; rec.ready = false;
+    chapters(rec);
+    await Base.save(rec);
+    refreshRow(rec);
+    const i = DATA.findIndex(d => d.rec === rec);
+    if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '' });
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    const offline = e instanceof TypeError;   // fetch : pas de réseau, ou appel bloqué
+    if (Reel.job === job) stopJob();
+    Reel.warn = offline ? 'Groq est injoignable : vérifiez la connexion Internet (le mode Avion coupe l’envoi). Ce qui est déjà transcrit est gardé.' : 'La transcription en ligne s’est arrêtée : ' + e.message;
+  }
+  draw();
+}
 async function transcribe(rec) {
+  if (voiceFor(rec) === 'groq') return transcribeOnline(rec);
   stopJob(); Reel.warn = '';
   if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
   // Garde-fou : chaque bloc transcrit est écrit aussitôt. Si la page est fermée, le calcul reprend au bloc suivant
   // de la partie en cours. Le son n'est lu qu'une partie à la fois (10 minutes au plus pour un nouvel enregistrement).
-  const voice = Reel.settings.voice;
+  const voice = voiceFor(rec);
   const same = rec.partial && rec.partial.v === 2 && rec.partial.model === voice && rec.partial.lang === rec.lang;
   if (!same) rec.partial = { v: 2, model: voice, lang: rec.lang, part: 0, done: 0, segs: [] };
   const P = rec.partial, found = P.segs;
@@ -351,7 +423,7 @@ V.record = () => `${nav('home', '<button class="delbig" data-act="discard">Suppr
  ${S.stopped ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn" style="background:#2a2745" data-act="finish">Terminer</button></div>`
  : `<div class="ctl"><button data-act="mark"><span>${ic.flag}</span>Repère</button><button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button><button data-act="finish"><span>${ic.stop}</span>Terminer</button></div>`}`;
 
-const jobBox = () => `<div class="card pad"><b id="job-step">${esc(Reel.job.step)}</b><div class="progress"><i></i></div><p class="small mut">Calcul sur cet appareil. Gardez cette page ouverte.</p><button class="btn soft" data-act="jobStop">Arrêter</button></div>`;
+const jobBox = () => `<div class="card pad"><b id="job-step">${esc(Reel.job.step)}</b><div class="progress"><i></i></div><p class="small mut">${Reel.job.abort ? 'Le son est envoyé à Groq. Gardez cette page ouverte.' : 'Calcul sur cet appareil. Gardez cette page ouverte.'}</p><button class="btn soft" data-act="jobStop">Arrêter</button></div>`;
 const choose = (kind) => { const m = modelName(kind, Reel.settings[kind]); return `<p class="small mut">${m[1]} : ${m[2]}. <button class="textlink" data-go="settings">Changer</button></p>`; };
 
 // Ligne ajoutée au menu d’une interview enregistrée : le modèle de transcription utilisé.
@@ -364,8 +436,9 @@ V.process = () => {
   return `${nav('home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><div style="display:flex;align-items:center;gap:10px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview" style="flex:1;min-width:0"><span class="pic"><img src="${DATA[S.cur][9]}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span><span class="who">${esc(DATA[S.cur][0])}</span><span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}</span></span></button><button class="round" data-act="delHere" aria-label="Supprimer cette interview" style="flex:none;color:var(--rec)">${ic.trash}</button></div>
   ${player(rec)}${message()}
   ${busy ? jobBox() : `<h3>Langue parlée</h3><div class="chips"><button class="${rec.lang === 'french' ? 'on' : ''}" data-act="lang" data-v="french">Français</button><button class="${rec.lang === 'english' ? 'on' : ''}" data-act="lang" data-v="english">Anglais</button></div>
+  <h3>Confidentiel ?</h3><div class="chips" style="flex-wrap:wrap">${MODELS.voice.map(m => `<button class="${whereFor(rec) === m[0] ? 'on' : ''}" data-act="where" data-v="${m[0]}">${m[1]}</button>`).join('')}</div>
+  <p class="small mut" style="margin-top:6px">${{ groq: 'Meilleure qualité. Le son de cette interview est envoyé à Groq (États-Unis) : à éviter pour une source à protéger.', local: PHONE ? 'Rien ne quitte l’iPhone. Beaucoup d’erreurs à corriger.' : 'Rien ne quitte cet ordinateur.', computer: 'Rien n’est envoyé à un service : vous passez le son à votre ordinateur, qui le transcrit. « Transcrire » affiche les étapes.' }[whereFor(rec)]}</p>
   <button class="btn" data-act="transcribe" style="margin-top:16px">${rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
-  <button class="btn soft" data-act="later" style="margin-top:8px">Transcrire plus tard sur l’ordinateur</button>
   ${rec.segs.length ? '<p class="small mut">Les corrections actuelles seront remplacées à la fin du calcul.</p><button class="btn soft" data-go="text">Voir la transcription</button>' : ''}`}
   <button class="btn soft" data-act="again" style="margin-top:8px">Reprendre l’enregistrement</button></div>`;
 };
@@ -411,9 +484,15 @@ V.settings = () => {
   const group = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
   return `<div class="news"><div class="scroll"><h1 style="margin-top:10px">Réglages<button class="infobtn" data-act="info" aria-label="À propos des calculs" aria-expanded="${!!Reel.info}">i</button></h1>
-  ${Reel.info ? '<p class="small mut" style="margin-top:6px">Tout est calculé sur cet appareil. Les modèles, gratuits et open source, sont téléchargés à la première utilisation : Whisper (base, small ou large-v3-turbo) pour la transcription, Qwen 2.5 (0,5B ou 1,5B) pour l’analyse.</p>' : ''}
-  ${group('voice', 'Transcription')}${group('text', 'Analyse du texte')}
-  <h3 class="section">Enregistrements</h3><div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement<br><span class="small mut">Un fichier audio fait ailleurs</span></span><span>↑</span><input id="import" type="file" accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
+  ${Reel.info ? '<p class="small mut" style="margin-top:6px">Deux façons de transcrire. En ligne : le son est envoyé à Groq, une société américaine qui fait tourner Whisper large-v3, un modèle open source ; c’est gratuit avec votre clé et de bien meilleure qualité. Sur cet appareil : un petit modèle Whisper téléchargé une fois ; rien ne sort, mais il se trompe souvent.</p>' : ''}
+  ${group('voice', 'Transcription par défaut')}
+  <p class="small mut" style="margin:6px 2px 0">Vous pouvez changer ce choix pour chaque interview, sur sa page, avant de la transcrire. Pour une source à protéger, choisissez un des deux choix « confidentiel ».</p>
+  <h3 class="section">Clé Groq</h3><div class="card"><div class="row" style="display:block"><span class="small mut">Nécessaire pour « Via Groq ». Gratuite : console.groq.com → « API Keys » → « Create API Key ». Elle reste sur cet appareil et ne sert qu’à appeler Groq.</span>
+  ${groqKey() ? `<span style="display:block;margin-top:10px;color:var(--ok);font-weight:600">✓ Clé enregistrée : ${esc(groqKey().slice(0, 4))}…${esc(groqKey().slice(-4))}</span>${Reel.groqAsk
+      ? '<span class="small" style="display:block;margin-top:8px">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="groqDel" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="groqKeep" style="flex:1">Garder</button></span>'
+      : `<button class="btn soft" data-act="groqTest" style="margin-top:10px">Tester la clé</button>${Reel.groqTest ? `<span class="small" style="display:block;margin-top:6px;color:${Reel.groqTest.ok === true ? 'var(--ok)' : Reel.groqTest.ok === false ? 'var(--warn)' : 'var(--mut)'}">${esc(Reel.groqTest.text)}</span>` : ''}<button class="btn soft" data-act="groqDel" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`}`
+    : `<input id="groqkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (gsk_…)" aria-label="Clé Groq" style="display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="groqSave" style="margin-top:10px">Enregistrer la clé</button><span class="small" style="display:block;margin-top:6px;color:var(--rec)">Aucune clé : « Via Groq » ne peut pas démarrer.</span>`}</div></div>
+  <h3 class="section">Enregistrements</h3><div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement<br><span class="small mut">Un ou plusieurs fichiers audio ; plusieurs fichiers = les tranches d’une même interview</span></span><span>↑</span><input id="import" type="file" multiple accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Photo du lieu depuis Wikipédia<br><span class="small mut">Envoie seulement le nom du lieu</span></span>${sw(Reel.settings.places, 'places', 'Photo du lieu')}</div><div class="row"><span>Interviews de démonstration<br><span class="small mut">Textes inventés</span></span>${sw(Reel.examples, 'examples', 'Exemples')}</div><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div></div>${tabs('settings')}</div>`;
 };
 
@@ -422,7 +501,14 @@ sheet = () => {
   const k = S.sheet, rec = current();
   const wrap = h => `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`;
   if (k && k.t === 'error') return wrap(`<h2>Micro indisponible</h2><p class="mut" style="margin:8px 0 16px">${esc(k.text)}</p><button class="btn" data-act="close2">Compris</button>`);
-  if (k && k.t === 'later' && rec) return wrap(`<h2>Transcrire sur l’ordinateur</h2><p class="mut" style="margin:8px 0 14px">1. Exportez l’audio vers l’ordinateur (AirDrop, Mail ou Fichiers).<br>2. Sur l’ordinateur, ouvrez À Voix Haute, puis Réglages → « Importer un enregistrement ».<br>3. Lancez la transcription là-bas : elle y est plus rapide et plus sûre.</p><button class="btn" data-act="file" data-v="audio">Exporter l’audio</button>`);
+  if (k && k.t === 'later') return wrap(`<h2>Transcrire via mon ordinateur</h2><ol class="mut" style="margin:10px 0 14px;padding-left:20px;line-height:1.5">
+    <li>Sur l’iPhone, ouvrez l’interview, choisissez « Via mon ordinateur » puis « Transcrire » : le bouton « Exporter l’audio » apparaît ici.</li>
+    <li>Touchez « Exporter l’audio », puis <b>AirDrop</b> et choisissez votre ordinateur. Une longue interview donne plusieurs fichiers (un par tranche de 10 minutes) : envoyez-les tous ensemble.</li>
+    <li>Sur l’ordinateur, ouvrez <b>Chrome</b> à cette adresse :<br><b style="word-break:break-all">${esc(location.origin + location.pathname)}</b></li>
+    <li>Allez dans <b>Réglages → Importer un enregistrement</b> et sélectionnez tous les fichiers reçus (ils sont dans « Téléchargements »).</li>
+    <li>L’interview s’ouvre : choisissez « Via cet ordinateur (confidentiel) », puis « Transcrire ». La première fois, le modèle (environ 250 Mo) se télécharge.</li>
+    <li>Relisez, corrigez et exportez en Word depuis l’ordinateur : la transcription y reste, elle ne revient pas sur l’iPhone.</li></ol>
+    ${rec ? '<button class="btn" data-act="file" data-v="audio">Exporter l’audio</button>' : ''}`);
   if (k && k.t === 'export' && !rec) {
     const row = (v, label) => `<button class="row" data-act="file" data-v="${v}"><span>${label}</span>↓</button>`;
     return wrap(`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button></div><div class="card" style="margin-top:12px">${row('docx', 'Document Word (.docx)')}${row('txt', 'Texte simple (.txt)')}</div><p class="small mut center">Démonstration : texte inventé, sans enregistrement audio.</p>`);
@@ -453,22 +539,28 @@ async function exportFile(rec, kind) {
 }
 
 // Importe un fichier audio (par exemple enregistré sur le téléphone) comme une nouvelle interview.
-async function importAudio(file) {
-  const id = Date.now();
-  const rec = { id, meta: ['À préciser : interlocuteur', file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Enregistrement importé', 'À préciser : lieu'],
-    names: ['Vous', 'Interlocuteur', 'Voix 3'], parts: [{ type: file.type || 'audio/mp4', ms: 0 }], ms: 0, segs: [], marks: [], lang: 'french', ai: {}, done: true };
-  try {
-    const a = new Audio(URL.createObjectURL(file));
-    await new Promise(ok => { a.onloadedmetadata = a.onerror = ok; setTimeout(ok, 3000); });
-    if (isFinite(a.duration) && a.duration > 0) rec.ms = rec.parts[0].ms = Math.round(a.duration * 1000);
-  } catch (e) { /* durée inconnue : elle sera mesurée à la transcription */ }
-  await Base.chunk({ id, part: 0, n: 0, data: await file.arrayBuffer() });
+async function importAudio(files) {
+  files = [].concat(files).sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true }));
+  const id = Date.now(), first = files[0];
+  const rec = { id, meta: ['À préciser : interlocuteur', first.name.replace(/\.[^.]+$/, '').replace(/-partie-\d+$/, '').slice(0, 80) || 'Enregistrement importé', 'À préciser : lieu'],
+    names: ['Vous', 'Interlocuteur', 'Voix 3'], parts: [], ms: 0, segs: [], marks: [], lang: 'french', ai: {}, done: true };
+  for (const [k, file] of files.entries()) {
+    const part = { type: file.type || 'audio/mp4', ms: 0 };
+    try {
+      const a = new Audio(URL.createObjectURL(file));
+      await new Promise(ok => { a.onloadedmetadata = a.onerror = ok; setTimeout(ok, 3000); });
+      if (isFinite(a.duration) && a.duration > 0) part.ms = Math.round(a.duration * 1000);
+    } catch (e) { /* durée inconnue : elle sera mesurée à la transcription */ }
+    rec.parts.push(part);
+    await Base.chunk({ id, part: k, n: 0, data: await file.arrayBuffer() });
+  }
+  rec.ms = rec.parts.reduce((sum, p) => sum + p.ms, 0);
   await Base.save(rec);
   DATA.unshift(row(rec)); talks.unshift(rec.segs);
   Object.assign(S, { cur: 0, segs: talks[0], names: [...rec.names], screen: 'process', sheet: null });
   Reel.warn = ''; draw();
 }
-document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files[0]) importAudio(e.target.files[0]).catch(fail); });
+document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAudio([...e.target.files]).catch(fail); });
 
 // ---------- Gestes : renvoie « vrai » quand le geste est entièrement traité ici ----------
 const hidden = [];
@@ -508,7 +600,19 @@ Reel.action = (a, el, i) => {
   if (a === 'info') { Reel.info = !Reel.info; draw(); return true; }
   if (a === 'places') { Reel.settings.places = !Reel.settings.places; remember(); draw(); return true; }
   if (a === 'examples') { showExamples(!Reel.examples); Reel.settings.demo = Reel.examples; remember(); draw(); return true; }
-  if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); draw(); return true; }
+  if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); if (el.dataset.v === 'computer') S.sheet = { t: 'later' }; draw(); return true; }
+  if (a === 'groqSave') { const f = document.getElementById('groqkey'), v = f ? f.value.trim() : ''; if (v) { try { localStorage.setItem(GROQ_KEY, v); } catch (x) { /* sans mémoire */ } } draw(); return true; }
+  if (a === 'groqDel') { if (el.dataset.sure) { try { localStorage.removeItem(GROQ_KEY); } catch (x) { /* sans mémoire */ } Reel.groqAsk = false; Reel.groqTest = null; } else Reel.groqAsk = true; draw(); return true; }
+  if (a === 'groqTest') {
+    // Question gratuite à Groq (la liste de ses modèles) : aucun son n'est envoyé.
+    Reel.groqTest = { text: 'Test en cours…' }; draw();
+    fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${groqKey()}` } })
+      .then(r => { Reel.groqTest = r.ok ? { ok: true, text: '✓ Groq accepte cette clé.' } : r.status === 401 || r.status === 403 ? { ok: false, text: 'Groq refuse cette clé : supprimez-la et collez-la de nouveau, en entier.' } : { ok: false, text: `Groq a répondu ${r.status} : réessayez dans un moment.` }; })
+      .catch(() => { Reel.groqTest = { ok: false, text: 'Groq est injoignable : vérifiez la connexion Internet (le mode Avion la coupe).' }; })
+      .then(() => draw());
+    return true;
+  }
+  if (a === 'groqKeep') { Reel.groqAsk = false; draw(); return true; }
   if (a === 'jobStop') { stopJob('Calcul arrêté.'); draw(); return true; }
   if (a === 'file' && !rec) {
     const d = DATA[S.cur], stem = d[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60), intro = `${d[0]} · ${d[2]} · ${d[3]} · ${d[4]}`;
@@ -516,10 +620,11 @@ Reel.action = (a, el, i) => {
     return true;
   }
   if (!rec) return false;
-  if (a === 'transcribe') return done(transcribe(rec));
+  if (a === 'transcribe') { if (whereFor(rec) === 'computer') { S.sheet = { t: 'later' }; draw(); return true; } return done(transcribe(rec)); }
   if (a === 'later') { S.sheet = { t: 'later' }; draw(); return true; }
   if (a === 'translate') { translate(rec); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
+  if (a === 'where') { rec.where = el.dataset.v; return done(Base.save(rec).then(() => draw())); }
   if (a === 'lang') { rec.lang = el.dataset.v; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'autoChap') {
     S.sheet = null;
