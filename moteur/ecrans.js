@@ -3,11 +3,17 @@
 
 const PHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches;
 const MODELS = {
+  // [identifiant, nom, en une phrase (page de l'interview), explication complète (Réglages)]
   voice: [
-    ['groq', 'Via Groq (public)', 'Groq · la meilleure qualité (Whisper large-v3) · le son est envoyé à Groq, aux États-Unis · gratuit avec votre clé'],
-    ['scribe', 'Via ElevenLabs (public)', 'ElevenLabs · très précis et reconnaît les voix · un peu plus lent · le son est envoyé à ElevenLabs · clé nécessaire'],
-    ['local', PHONE ? 'Via l’iPhone (confidentiel)' : 'Via cet ordinateur (confidentiel)', PHONE ? 'Whisper tiny · rien ne quitte l’iPhone · beaucoup d’erreurs à corriger' : 'Whisper small · rien ne quitte l’ordinateur · bonne qualité, plus lent'],
-    ...(PHONE ? [['computer', 'Via mon ordinateur (confidentiel)', 'Mac ou PC · bonne qualité, rien n’est envoyé à un service · quelques étapes à la main : touchez pour les voir']] : [])],
+    ['groq', 'Via Groq (public)', '⚡ Le texte en quelques secondes, gratuitement. Le son part chez Groq, aux États-Unis.',
+      'Rapide et gratuit avec votre clé : une heure d’interview est transcrite en moins d’une minute. Très bon texte, mais Groq ne sait pas qui parle : l’application propose une répartition des voix, à vérifier. Le son est envoyé à Groq, aux États-Unis.'],
+    ['scribe', 'Via ElevenLabs (public)', '🎯 Le plus précis, et il sait qui parle. Un peu plus lent. Le son part chez ElevenLabs, aux États-Unis.',
+      'Le plus précis, et il reconnaît les voix tout seul. Un peu plus lent (environ une minute par heure d’interview). Offre gratuite limitée, payante ensuite. Le son est envoyé à ElevenLabs, aux États-Unis.'],
+    ...(PHONE
+      ? [['computer', 'Via mon ordinateur (confidentiel)', '🔒 Rien n’est envoyé à un service : votre ordinateur transcrit.',
+        'Confidentiel : rien n’est envoyé à un service. Vous envoyez le son à votre ordinateur (AirDrop), qui le transcrit lui-même avec le modèle Whisper « small », téléchargé une seule fois (environ 250 Mo). Bonne qualité ; quelques étapes à la main, et le texte reste sur l’ordinateur.']]
+      : [['local', 'Via cet ordinateur (confidentiel)', '🔒 Rien ne quitte cet ordinateur.',
+        'Confidentiel : rien ne quitte cet ordinateur. Il transcrit lui-même avec le modèle Whisper « small », téléchargé une seule fois (environ 250 Mo). Bonne qualité, plus lent qu’en ligne.']])],
   text: [
     ['onnx-community/Qwen2.5-0.5B-Instruct', 'Léger', 'Qwen 2.5 0,5B · environ 510 Mo · réponses simples, erreurs fréquentes'],
     ['onnx-community/Qwen2.5-1.5B-Instruct', 'Plus capable', 'Qwen 2.5 1,5B · environ 1,6 Go · très lent, peut échouer']]
@@ -22,7 +28,10 @@ const TASKS = {
 const Reel = window.Reel = { job: null, warn: '', question: '', examples: true, settings: { demo: true, places: true, voice: 'groq', text: 'onnx-community/Qwen2.5-0.5B-Instruct' } };
 try { Object.assign(Reel.settings, JSON.parse(localStorage.getItem('a-voix-haute') || '{}')); } catch (e) {}
 // 2 déc. 2026 : la transcription en ligne (Groq) devient le choix par défaut, une fois, y compris pour un réglage déjà enregistré.
-if (Reel.settings.v !== 2 || !MODELS.voice.some(m => m[0] === Reel.settings.voice)) { Reel.settings.voice = 'groq'; Reel.settings.v = 2; }
+if (!(Reel.settings.v >= 2) || !MODELS.voice.some(m => m[0] === Reel.settings.voice)) Reel.settings.voice = 'groq';
+// Les interviews de démonstration et la photo du lieu (Wikipédia) restent toujours actives : leurs interrupteurs ont été
+// retirés des Réglages à la demande du propriétaire, qui veut garder les deux (2 déc. 2026).
+Reel.settings.demo = true; Reel.settings.places = true; Reel.settings.v = 4;
 // La clé Groq est saisie dans Réglages et ne quitte cet appareil que pour appeler Groq. Elle n'est jamais dans le code.
 // Les deux services en ligne. Chaque clé est saisie dans Réglages, gardée sur cet appareil, jamais dans le code.
 const ONLINE = {
@@ -135,7 +144,7 @@ async function record(interview, agreed) {
     S.sheet = { t: 'error', text: 'Impossible d’utiliser le micro. Autorisez-le pour cette page dans Chrome, puis réessayez.' };
     return draw();
   }
-  Object.assign(S, { screen: 'record', live: true, stopped: false, paused: false, sec: interview.ms / 1000, marks: interview.marks.length, agreed });
+  Object.assign(S, { screen: 'record', ready: false, live: true, stopped: false, paused: false, sec: interview.ms / 1000, marks: interview.marks.length, agreed });
   draw();
 }
 Micro.onInterrupt = text => {
@@ -243,7 +252,7 @@ function groqHint(rec) {
   const known = v => v && !/^(À préciser|Interview du |Enregistrement importé)/.test(v) && !/^interview-\d{4}/i.test(v);
   const names = (rec.names || []).filter(n => n && !/^(Interlocuteur( \d+)?|Vous|Voix \d+)$/.test(n));
   const bits = [known(rec.meta[1]) ? rec.meta[1] : '', known(rec.meta[2]) ? rec.meta[2] : '', names.join(', ')].filter(Boolean);
-  return bits.length ? `${rec.lang === 'english' ? 'Interview.' : 'Interview en français.'} ${bits.join('. ')}.`.slice(0, 600) : '';
+  return bits.length ? `${bits.join('. ')}.`.slice(0, 600) : '';
 }
 // ElevenLabs rend une liste de mots, chacun avec son heure et sa voix (« speaker_0 », « speaker_1 »…). On en fait des
 // passages : un nouveau passage à chaque changement de voix, ou en fin de phrase quand le passage dépasse 45 mots.
@@ -274,6 +283,7 @@ async function transcribeOnline(rec, svc) {
   if (!same) rec.partial = { v: 2, model: svc, lang: rec.lang, part: 0, done: 0, segs: [] };
   const P = rec.partial, found = P.segs, n = rec.parts.length;
   const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
+  let detected = '';
   const job = Reel.job = { kind: 'transcribe', id: rec.id, step: `Envoi à ${S0.name}…`, start: Date.now(), text: '', abort: new AbortController(), online: S0.name };
   job.timer = setInterval(showStep, 1000);
   draw();
@@ -297,11 +307,11 @@ async function transcribeOnline(rec, svc) {
         if (svc === 'groq') {
           const hint = groqHint(rec);
           // L'heure de chaque mot est demandée : elle sert à garder les heures justes quand une phrase change de passage.
-          r = await send([['model', 'whisper-large-v3'], ['language', rec.lang === 'english' ? 'en' : 'fr'], ['response_format', 'verbose_json'], ['temperature', '0'],
+          r = await send([['model', 'whisper-large-v3'], ['response_format', 'verbose_json'], ['temperature', '0'],
             ['timestamp_granularities[]', 'word'], ['timestamp_granularities[]', 'segment'], ...(hint ? [['prompt', hint]] : [])]);
         } else {
           // Le modèle le plus récent d'abord ; s'il est refusé (422), le précédent, cité en exemple dans leur documentation.
-          const fields = model => [['model_id', model], ['language_code', rec.lang === 'english' ? 'en' : 'fr'], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word']];
+          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word']];
           r = await send(fields('scribe_v3'));
           if (r.status === 422 || r.status === 400) r = await send(fields('scribe_v2'));
         }
@@ -314,6 +324,9 @@ async function transcribeOnline(rec, svc) {
             : `${S0.name} a répondu ${r.status}. ${detail}`.trim());
         }
         const data = await r.json();
+        // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
+        const heard = String(data.language || data.language_code || '').toLowerCase();
+        if (heard) detected = /^en/.test(heard) ? 'english' : 'french';
         if (svc === 'groq') {
           const segs = data.segments && data.segments.length ? data.segments : data.text ? [{ start: 0, text: data.text }] : [];
           const words = Array.isArray(data.words) ? data.words : [];
@@ -336,6 +349,7 @@ async function transcribeOnline(rec, svc) {
     delete rec.partial;
     stopJob();
     rec.timing = `Dernier calcul : ${mmss(took)}, en ligne (${S0.name}).`;
+    if (detected) rec.lang = detected;
     if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
     // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
     if (svc === 'groq') { guessVoices(found); rec.guessed = true; }
@@ -491,10 +505,13 @@ draw = () => {
 
 // ---------- Écrans remplacés ----------
 const demo = { process: V.process, settings: V.settings, home: V.home };
-V.record = () => `${nav('home', '<button class="delbig" data-act="discard">Supprimer</button>')}${S.agreed ? '' : '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>'}${message()}
+V.record = () => S.ready && !S.live ? `${nav('home')}${message()}
+ <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">PRÊT</b><div class="time">${clock(0)}</div><p class="mut small">Touchez le bouton rouge pour démarrer.</p></div>
+ <div class="ctl" style="justify-content:center"><button class="main" data-act="go" aria-label="Démarrer l’enregistrement"><span><i style="display:block;width:34px;height:34px;border-radius:50%;background:#fff"></i></span>Enregistrer</button></div>`
+ : `${nav('home', '<button class="delbig" data-act="discard">Supprimer</button>')}${S.agreed ? '' : '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>'}${message()}
  <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:${S.stopped || S.paused ? '#ffc46b' : '#ff8173'};letter-spacing:1px;font-size:13px">${S.stopped ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : '● ENREGISTREMENT'}</b><div class="time" data-time>${clock(S.sec)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" id="saved">${S.stopped ? 'Reprenez : la suite s’ajoute à la fin.' : 'Sauvegarde sur cet appareil toutes les 3 secondes'}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p></div>
- ${S.stopped ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn" style="background:#2a2745" data-act="finish">Terminer</button></div>`
- : `<div class="ctl"><button data-act="mark"><span>${ic.flag}</span>Repère</button><button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button><button data-act="finish"><span>${ic.stop}</span>Terminer</button></div>`}`;
+ ${S.stopped ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn" style="background:#2a2745" data-act="finish">Sauvegarder</button></div>`
+ : `<div class="ctl"><button data-act="mark"><span>${ic.flag}</span>Repère</button><button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button><button data-act="finish"><span>${ic.stop}</span>Sauvegarder</button></div>`}`;
 
 const jobBox = () => `<div class="card pad"><b id="job-step">${esc(Reel.job.step)}</b><div class="progress"><i></i></div><p class="small mut">${Reel.job.abort ? `Le son est envoyé à ${Reel.job.online}. Gardez cette page ouverte.` : 'Calcul sur cet appareil. Gardez cette page ouverte.'}</p><button class="btn soft" data-act="jobStop">Arrêter</button></div>`;
 const choose = (kind) => { const m = modelName(kind, Reel.settings[kind]); return `<p class="small mut">${m[1]} : ${m[2]}. <button class="textlink" data-go="settings">Changer</button></p>`; };
@@ -509,11 +526,10 @@ V.process = () => {
   const redo = rec.segs.length > 0;
   return `${nav(redo ? 'text' : 'home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><div style="display:flex;align-items:center;gap:10px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview" style="flex:1;min-width:0"><span class="pic"><img src="${DATA[S.cur][9]}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}</span></span></button>${redo ? '' : `<button class="round" data-act="delHere" aria-label="Supprimer cette interview" style="flex:none;color:var(--rec)">${ic.trash}</button>`}</div>
   ${redo ? '' : player(rec)}${message()}
-  ${busy ? jobBox() : `<h3>Langue parlée</h3><div class="chips"><button class="${rec.lang === 'french' ? 'on' : ''}" data-act="lang" data-v="french">Français</button><button class="${rec.lang === 'english' ? 'on' : ''}" data-act="lang" data-v="english">Anglais</button></div>
-  <h3>Confidentiel ?</h3><div class="chips" style="flex-wrap:wrap">${MODELS.voice.map(m => `<button class="${whereFor(rec) === m[0] ? 'on' : ''}" data-act="where" data-v="${m[0]}">${m[1]}</button>`).join('')}</div>
-  <p class="small mut" style="margin-top:6px">${{ groq: 'Rapide et de bonne qualité. Le son est envoyé à Groq (États-Unis).', scribe: 'Très précis, reconnaît les voix, un peu plus lent. Le son est envoyé à ElevenLabs.', local: PHONE ? 'Rien ne quitte l’iPhone. Beaucoup d’erreurs.' : 'Rien ne quitte cet ordinateur.', computer: 'Rien n’est envoyé à un service. « Transcrire » affiche les étapes.' }[whereFor(rec)]}</p>
-  <button class="btn" data-act="transcribe" style="margin-top:16px">${rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
-  ${rec.segs.length ? '<p class="small mut" style="margin-top:8px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}</div>`;
+  ${busy ? jobBox() : `<h3 style="margin-top:28px">Choix de la transcription</h3><div class="chips" style="flex-wrap:wrap">${MODELS.voice.map(m => `<button class="${whereFor(rec) === m[0] ? 'on' : ''}" data-act="where" data-v="${m[0]}">${m[1]}</button>`).join('')}</div>
+  <button class="btn" data-act="transcribe" style="margin-top:16px">${whereFor(rec) === 'computer' ? 'Envoyer la bande audio' : rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
+  <p class="small mut" style="margin-top:10px">${(MODELS.voice.find(m => m[0] === whereFor(rec)) || MODELS.voice[0])[2]}</p>
+  ${rec.segs.length && whereFor(rec) !== 'computer' ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}</div>`;
 };
 
 function player(rec) {
@@ -554,22 +570,24 @@ V.ia = () => {
 
 // Carte d'une clé dans Réglages : la coller et l'enregistrer, la tester (gratuit, aucun son envoyé), la supprimer.
 const keyCard = svc => { const o = ONLINE[svc], k = keyOf(svc), t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc;
-  return `<h3 class="section">Clé ${o.name}</h3><div class="card"><div class="row" style="display:block"><span class="small mut">Nécessaire pour « Via ${o.name} ». ${o.how} Elle reste sur cet appareil et ne sert qu’à appeler ${o.name}.</span>
-  ${k ? `<span style="display:block;margin-top:10px;color:var(--ok);font-weight:600">✓ Clé enregistrée : ${esc(k.slice(0, 4))}…${esc(k.slice(-4))}</span>${ask
+  const open = Reel.keyInfo === svc;
+  return `<h3 class="section">Clé ${o.name}<button class="infobtn" data-act="keyInfo" data-svc="${svc}" aria-label="À propos de la clé ${o.name}" aria-expanded="${open}">i</button></h3>${open ? `<p class="small mut" style="margin:0 2px 8px">Nécessaire pour « Via ${o.name} ». ${o.how} La clé reste sur cet appareil et ne sert qu’à appeler ${o.name}.</p>` : ''}<div class="card"><div class="row" style="display:block">
+  ${k ? `<span style="display:block;color:var(--ok);font-weight:600">✓ Clé enregistrée : ${esc(k.slice(0, 4))}…${esc(k.slice(-4))}</span>${ask
       ? `<span class="small" style="display:block;margin-top:8px">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}" style="margin-top:10px">Tester la clé</button>${t ? `<span class="small" style="display:block;margin-top:6px;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--warn)' : 'var(--mut)'}">${esc(t.text)}</span>` : ''}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`}`
-    : `<input id="key-${svc}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button><span class="small" style="display:block;margin-top:6px;color:var(--rec)">Aucune clé : « Via ${o.name} » ne peut pas démarrer.</span>`}</div></div>`; };
+    : `<input id="key-${svc}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button><span class="small" style="display:block;margin-top:6px;color:var(--rec)">Aucune clé : « Via ${o.name} » ne peut pas démarrer.</span>`}</div></div>`; };
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
-  const group = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
+  const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
   return `<div class="news"><div class="scroll"><h1 style="margin-top:10px">Réglages<button class="infobtn" data-act="info" aria-label="À propos des calculs" aria-expanded="${!!Reel.info}">i</button></h1>
-  ${Reel.info ? '<p class="small mut" style="margin-top:6px">En ligne (public) : le son est envoyé à Groq (rapide, gratuit avec votre clé) ou à ElevenLabs (plus précis, reconnaît les voix, un peu plus lent), deux sociétés américaines. Confidentiel : sur cet appareil avec un petit modèle Whisper (rien ne sort, mais il se trompe souvent), ou sur votre ordinateur.</p>' : ''}
-  ${group('voice', 'Transcription par défaut')}
-  <p class="small mut" style="margin:6px 2px 0">Vous pouvez changer ce choix pour chaque interview, sur sa page, avant de la transcrire. Pour une source à protéger, choisissez un des deux choix « confidentiel ».</p>
+  ${Reel.info ? '<p class="small mut" style="margin-top:6px">Le choix fait ici s’applique par défaut ; vous pouvez le changer pour chaque interview, sur sa page, avant de la transcrire.</p>' : ''}
+  <h3 class="section">Transcription par défaut</h3><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
+    ? `<button class="row" data-act="model" data-kind="voice" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[3]}</span></span><span>${Reel.settings.voice === m[0] ? '✓' : ''}</span></button>`
+    : `<button class="row" data-act="voiceOpen" aria-expanded="false"><span style="text-align:left"><b>${m[1]}</b></span><span>›</span></button>`).join('')}</div>
   ${keyCard('groq')}${keyCard('scribe')}
-  <h3 class="section">Enregistrements</h3><div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement<br><span class="small mut">Un ou plusieurs fichiers audio ; plusieurs fichiers = les tranches d’une même interview</span></span><span>↑</span><input id="import" type="file" multiple accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
-  <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Photo du lieu depuis Wikipédia<br><span class="small mut">Envoie seulement le nom du lieu</span></span>${sw(Reel.settings.places, 'places', 'Photo du lieu')}</div><div class="row"><span>Interviews de démonstration<br><span class="small mut">Textes inventés</span></span>${sw(Reel.examples, 'examples', 'Exemples')}</div><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div></div>${tabs('settings')}</div>`;
+  <h3 class="section">Importer un son<button class="infobtn" data-act="importInfo" aria-label="À quoi sert l’import" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<p class="small mut" style="margin:0 2px 8px">Pour faire entrer dans l’application un son enregistré ailleurs. C’est aussi l’étape 3 de « Via mon ordinateur » : sur l’ordinateur, on importe ici les fichiers envoyés depuis l’iPhone. Plusieurs fichiers choisis ensemble forment une seule interview.</p>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
+  <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div></div>${tabs('settings')}</div>`;
 };
 
 const demoSheet = sheet;
@@ -577,14 +595,7 @@ sheet = () => {
   const k = S.sheet, rec = current();
   const wrap = h => `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`;
   if (k && k.t === 'error') return wrap(`<h2>Micro indisponible</h2><p class="mut" style="margin:8px 0 16px">${esc(k.text)}</p><button class="btn" data-act="close2">Compris</button>`);
-  if (k && k.t === 'later') return wrap(`<h2>Transcrire via mon ordinateur</h2><ol class="mut" style="margin:10px 0 14px;padding-left:20px;line-height:1.5">
-    <li>Sur l’iPhone, ouvrez l’interview, choisissez « Via mon ordinateur » puis « Transcrire » : le bouton « Exporter l’audio » apparaît ici.</li>
-    <li>Touchez « Exporter l’audio », puis <b>AirDrop</b> et choisissez votre ordinateur. Une longue interview donne plusieurs fichiers (un par tranche de 10 minutes) : envoyez-les tous ensemble.</li>
-    <li>Sur l’ordinateur, ouvrez <b>Chrome</b> à cette adresse :<br><b style="word-break:break-all">${esc(location.origin + location.pathname)}</b></li>
-    <li>Allez dans <b>Réglages → Importer un enregistrement</b> et sélectionnez tous les fichiers reçus (ils sont dans « Téléchargements »).</li>
-    <li>L’interview s’ouvre : choisissez « Via cet ordinateur (confidentiel) », puis « Transcrire ». La première fois, le modèle (environ 250 Mo) se télécharge.</li>
-    <li>Relisez, corrigez et exportez en Word depuis l’ordinateur : la transcription y reste, elle ne revient pas sur l’iPhone.</li></ol>
-    ${rec ? '<button class="btn" data-act="file" data-v="audio">Exporter l’audio</button>' : ''}`);
+  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Réglages → Importer un enregistrement → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">« Via cet ordinateur », puis Transcrire. Modèle Whisper « small », téléchargé une fois. Le texte reste sur l’ordinateur.</span></span></div>${rec ? '<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">Envoyer la bande audio</button>' : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
   if (k && k.t === 'export' && !rec) {
     const row = (v, label) => `<button class="row" data-act="file" data-v="${v}"><span>${label}</span>↓</button>`;
     return wrap(`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button></div><div class="card" style="margin-top:12px">${row('docx', 'Document Word (.docx)')}${row('txt', 'Texte simple (.txt)')}</div><p class="small mut center">Démonstration : texte inventé, sans enregistrement audio.</p>`);
@@ -650,7 +661,9 @@ const fail = e => { Reel.warn = 'Une erreur est survenue : ' + (e && e.message);
 Reel.action = (a, el, i) => {
   if (Reel.busy) return true;
   const rec = current(), done = p => { Reel.busy = true; Promise.resolve(p).catch(fail).finally(() => { Reel.busy = false; }); return true; };
-  if (a === 'start') return done(record(null, true));
+  // « Démarrer » mène à la page d'enregistrement, prête : rien n'est enregistré avant l'appui sur le bouton rouge.
+  if (a === 'start') { Object.assign(S, { screen: 'record', sheet: null, ready: true, live: false, stopped: false, paused: false, sec: 0, marks: 0, agreed: true }); draw(); return true; }
+  if (a === 'go') return done(record(null, true));
   if (a === 'quick') return done(record(null, false));
   if (a === 'again' && rec) { S.sheet = null; return done(record(rec, true)); }
   if (a === 'back') { S.screen = 'record'; draw(); return true; }
@@ -676,9 +689,12 @@ Reel.action = (a, el, i) => {
   if (a === 'info') { Reel.info = !Reel.info; draw(); return true; }
   if (a === 'places') { Reel.settings.places = !Reel.settings.places; remember(); draw(); return true; }
   if (a === 'examples') { showExamples(!Reel.examples); Reel.settings.demo = Reel.examples; remember(); draw(); return true; }
-  if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); if (el.dataset.v === 'computer') S.sheet = { t: 'later' }; draw(); return true; }
+  if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); Reel.voiceOpen = false; if (el.dataset.v === 'computer') S.sheet = { t: 'later' }; draw(); return true; }
   if (a === 'keySave') { const svc = el.dataset.svc, f = document.getElementById('key-' + svc), v = f ? f.value.trim() : ''; if (v) { try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { /* sans mémoire */ } } draw(); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
+  if (a === 'keyInfo') { Reel.keyInfo = Reel.keyInfo === el.dataset.svc ? null : el.dataset.svc; draw(); return true; }
+  if (a === 'voiceOpen') { Reel.voiceOpen = !Reel.voiceOpen; draw(); return true; }
+  if (a === 'importInfo') { Reel.importInfo = !Reel.importInfo; draw(); return true; }
   if (a === 'keyKeep') { Reel.keyAsk = null; draw(); return true; }
   if (a === 'keyTest') {
     // Question gratuite au service (aucun son n'est envoyé).

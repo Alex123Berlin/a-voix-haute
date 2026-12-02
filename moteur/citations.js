@@ -105,3 +105,12 @@ window.CITATIONS = [
   ['Un chien qui mord un homme, ce n’est pas une nouvelle. Un homme qui mord un chien, c’en est une.', 'attribué à John B. Bogart'],
   ['Sujet, verbe, complément. Pour les adjectifs, venez me voir.', 'attribué à Georges Clemenceau']
 ];
+
+// Titre de la page Wikipédia (en français) quand le nom affiché ne désigne pas directement la bonne personne.
+window.PORTRAITS = {
+  'Beaumarchais': 'Pierre-Augustin Caron de Beaumarchais', 'C. P. Scott': 'Charles Prestwich Scott', 'Buffon': 'Georges-Louis Leclerc de Buffon',
+  'Montaigne': 'Michel de Montaigne', 'Talleyrand': 'Charles-Maurice de Talleyrand-Périgord', 'Hegel': 'Georg Wilhelm Friedrich Hegel',
+  'Chateaubriand': 'François-René de Chateaubriand', 'Napoléon Bonaparte': 'Napoléon Ier', 'Lord Northcliffe': 'Alfred Harmsworth',
+  'La Rochefoucauld': 'François de La Rochefoucauld', 'La Bruyère': 'Jean de La Bruyère', 'Rivarol': 'Antoine de Rivarol',
+  'Voltaire': 'Voltaire', 'Stendhal': 'Stendhal', 'Coluche': 'Coluche'
+};
