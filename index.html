@@ -198,7 +198,8 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
  /* 2 déc. 2026 (essai sur iPhone 13 mini) : tout descend d’une ligne sous l’heure ; la barre du bas va jusqu’au bord. */
  .screen{height:100vh;height:100dvh;padding-top:calc(env(safe-area-inset-top) + 16px);padding-bottom:0}
  .screen:not(:has(.tabs)){padding-bottom:env(safe-area-inset-bottom)}
- .tabs{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ /* Barre du bas plus basse et moins haute (capture iPhone 13 mini du 2 déc.) : les libellés juste au-dessus du trait d’accueil. */
+ .tabs{padding-top:6px;padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 16px))}
  input,select,textarea{font-size:16px}
 }
 .story .pic{width:100%}
@@ -207,11 +208,19 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:#f6f1e4}
 .brand{position:absolute;top:14px;right:20px;z-index:1;pointer-events:none}
 .nav{padding-right:68px}.news h1{padding-right:54px}
-@media (max-width:500px){.brand{top:calc(30px + env(safe-area-inset-top))}}
+@media (max-width:500px){.brand{top:calc(30px + env(safe-area-inset-top))}.paper{padding-top:30px}}
+/* Le logo ramène à la page d’accueil (sauf pendant un enregistrement, où il reste un simple dessin). */
+button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:pointer}
 /* Réglages : même papier et mêmes cadres que la liste des interviews. */
 .news .card{border-radius:4px;box-shadow:0 1px 6px #0000001a}.news .scroll .section:first-of-type{margin-top:16px}
 .infobtn{width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;font:700 14px/1 Georgia,serif;color:var(--mut);vertical-align:middle;margin-left:8px}
 .trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+/* Nom de l’interview, poubelle et les trois boutons : un seul cadre. */
+.group{background:var(--card);border-radius:4px;box-shadow:0 1px 6px #0000001a;overflow:hidden;margin-top:6px}
+.group .headrow{display:flex;align-items:center}.group .headcard{flex:1;min-width:0;margin:0;box-shadow:none;border-radius:0}
+.group .bin{flex:none;width:44px;height:44px;margin-right:6px;display:grid;place-items:center;color:var(--rec)}
+.group .trio{margin:0;gap:0;border-top:1px solid var(--line)}
+.group .trio button{box-shadow:none;border-radius:0;border-left:1px solid var(--line)}.group .trio button:first-child{border-left:0}
 .trio button{background:var(--card);color:var(--ink);border-radius:4px;padding:10px 4px;font-size:13px;font-weight:600;box-shadow:0 1px 6px #0000001a}
 .trio button.on{background:var(--ink);color:var(--bg)}.trio button:disabled{opacity:.4;cursor:default}
 </style>
@@ -410,7 +419,7 @@ process:()=>`${nav('home',`<button class="round" data-act="discard" aria-label="
  <div class="card" style="text-align:left">${[['✓','Audio enregistré'],['…','Transcription'],['○','Reconnaissance des voix'],['○','Traduction de l’anglais']].map(r=>`<div class="row" style="justify-content:flex-start"><b style="color:var(--acc);width:16px">${r[0]}</b>${r[1]}</div>`).join('')}</div><p class="small mut" style="margin-top:12px">Durée fictive : la vitesse réelle reste à mesurer.</p></div><div class="bottom" style="display:flex;flex-direction:column;gap:8px">${S.made===S.cur?'<button class="btn" data-act="meta">Compléter la fiche</button><button class="btn soft" data-act="again">Reprendre l’enregistrement</button>':''}<button class="btn soft" data-go="text">Voir le résultat (exemple)</button></div>`,
 text:()=>{const d=DATA[S.cur], isLong=!d.rec&&S.segs.length>40
  return `<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}"><b id="count"></b><button data-act="prev" aria-label="Résultat précédent">‹</button><button data-act="next" aria-label="Résultat suivant">›</button></label><button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button></div>
- <div style="padding:0 20px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview"><span class="pic"><img src="${d[9]}" alt=""></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}</span></span></button>${d.rec?Reel.tools(d.rec):trio(d[6]=='prête',false)}</div>
+ <div style="padding:0 20px"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Infos de l’interview"><span class="pic"><img src="${d[9]}" alt=""></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}</span></span></button><button class="bin" data-act="delHere" aria-label="Supprimer cette interview">${ic.trash}</button></div>${d.rec?Reel.trio(d.rec):trio(d[6]=='prête',false)}</div>${d.rec?Reel.tools(d.rec):''}</div>
  <div class="reader">${isLong?'<div class="rail" id="rail"><b></b></div>':''}<button class="up jump top" data-act="top">↑ Début</button><button class="up jump" data-act="bottom">↓ Fin</button><div class="scroll ${isLong?'long':''}" id="read" style="margin-top:8px">${segs()}</div></div>
  ${d.rec?Reel.player(d.rec):''}`},
 word:()=>{const d=DATA[S.cur];return `${nav('text','<b class="small">Interview.docx</b>')}<div class="scroll"><div class="doc"><h4>${esc(d[1])}</h4><div style="color:#777">Entretien avec ${esc(d[0])} · ${esc(d[2])} · ${esc(d[3])} · ${esc(d[4])}</div><hr style="border:0;border-top:2px solid #4338ca;margin:10px 0 2px">${(d.rec?S.segs:S.segs.slice(0,12)).map(g=>`<p><b>${esc(S.names[g.s])}</b> <span style="color:#999">[${g.t}]</span><br>${esc(g.x)}${g.fr?`<br><i style="color:#4338ca">Traduction : ${esc(g.fr)}</i>`:''}</p>`).join('')}${!d.rec&&S.segs.length>12?'<p style="color:#999;text-align:center">… la suite du document (environ 30 pages)</p>':''}</div></div><div class="bottom"><button class="btn" data-act="export">${ic.share} Envoyer ce document</button></div>`},
@@ -438,7 +447,7 @@ function sheet(){
   if(k.t=='who') h=`<h2>Qui parle ?</h2><p class="small mut">Touchez un nom pour ce passage. ✎ change le nom partout.</p><div class="card" style="margin-top:12px">${S.names.map((n,i)=>`<div class="voice"><button class="pick" data-act="assign" data-i="${i}"><span class="av" style="background:${COL[i%COL.length]}">${esc(ini(n))}</span><span>${esc(n)}</span>${S.segs[S.sel]?.s===i?'<b>✓</b>':''}</button><button class="pen" data-act="rename" data-i="${i}" aria-label="Renommer ${esc(n)}">✎</button></div>`).join('')}</div><label class="search"><input id="newvoice" placeholder="Nom du nouvel interlocuteur"></label><button class="btn soft" data-act="addVoice">+ Ajouter un interlocuteur</button>`
   return `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`
 }
-const phone = id => `<div class="phone ${id=='record'?'rec':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':`<span class="brand">${mark(34)}</span>`}${V[id]()}${sheet()}</div></div>`
+const phone = id => `<div class="phone ${id=='record'?'rec':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':id=='record'?`<span class="brand">${mark(34)}</span>`:`<button class="brand" data-go="welcome" aria-label="Retour à la page d’accueil">${mark(34)}</button>`}${V[id]()}${sheet()}</div></div>`
 const stage=document.getElementById('stage')
 const fit = () => { stage.firstElementChild.style.zoom = Math.min(1, (innerHeight-24)/832) }
 function draw(){

@@ -4,7 +4,9 @@
 const MODELS = {
   voice: [
     ['Xenova/whisper-tiny', 'Très rapide', 'Whisper tiny · environ 40 Mo · beaucoup d’erreurs, pour les téléphones à court de mémoire'],
-    ['Xenova/whisper-base', 'Rapide', 'Whisper base · environ 80 Mo · davantage d’erreurs'],
+    ['Xenova/whisper-base', 'Rapide', 'Whisper base · environ 80 Mo · davantage d’erreurs · a fait fermer l’appli sur iPhone 13 mini'],
+    ['Xenova/whisper-base#gpu', 'Rapide (essai)', 'Whisper base sur le processeur graphique · téléchargement plus lourd · à l’essai sur iPhone, peut fermer l’appli'],
+    ['Xenova/whisper-small#gpu', 'Meilleure (essai)', 'Whisper small sur le processeur graphique · téléchargement plus lourd · à l’essai sur iPhone, peut fermer l’appli'],
     ['Xenova/whisper-small', 'Meilleure', 'Whisper small · environ 250 Mo · recommandé'],
     ['onnx-community/whisper-large-v3-turbo', 'Très haute', 'Whisper large-v3-turbo · environ 760 Mo · très lent, peut échouer']],
   text: [
@@ -18,7 +20,7 @@ const TASKS = {
   question: ['Poser une question', '']
 };
 
-const Reel = window.Reel = { job: null, warn: '', question: '', examples: true, settings: { demo: true, places: true, voice: typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches ? 'Xenova/whisper-base' : 'Xenova/whisper-small', text: 'onnx-community/Qwen2.5-0.5B-Instruct' } };
+const Reel = window.Reel = { job: null, warn: '', question: '', examples: true, settings: { demo: true, places: true, voice: typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches ? 'Xenova/whisper-tiny' : 'Xenova/whisper-small', text: 'onnx-community/Qwen2.5-0.5B-Instruct' } };
 try { Object.assign(Reel.settings, JSON.parse(localStorage.getItem('a-voix-haute') || '{}')); } catch (e) {}
 const remember = () => { try { localStorage.setItem('a-voix-haute', JSON.stringify(Reel.settings)); } catch (e) {} };
 
@@ -31,7 +33,7 @@ const trashButton = `<button class="round" data-act="discard" aria-label="Suppri
 const TRACE = 'avh.calcul';
 const trace = step => { try { step ? localStorage.setItem(TRACE, step) : localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ } };
 let crashed = ''; try { crashed = localStorage.getItem(TRACE) || ''; localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ }
-const crashNote = () => crashed ? `<div class="warn" role="alert">La dernière fois, l’application s’est arrêtée pendant : « ${esc(crashed)} ». Le téléphone a sans doute manqué de mémoire. Dans Réglages, essayez la qualité « Très rapide ».</div>` : '';
+const crashNote = () => crashed ? `<div class="warn" role="alert" onclick="crashed='';this.remove()">La dernière fois, l’application s’est arrêtée pendant : « ${esc(crashed)} ». Le téléphone a sans doute manqué de mémoire. Dans Réglages, essayez la qualité « Très rapide ». Touchez ce message pour le fermer.</div>` : '';
 const message = () => crashNote() + (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
@@ -166,7 +168,7 @@ function stopJob(note) {
 }
 // Un seul calcul à la fois, toujours lancé par un bouton, toujours arrêtable.
 function startJob(kind, rec, payload, receive, end) {
-  stopJob(); Reel.warn = '';
+  stopJob(); Reel.warn = ''; crashed = '';
   // Ouverte comme un simple fichier, la page n’a pas le droit de lancer le moteur de calcul (« The operation is insecure »).
   if (location.protocol === 'file:') { Reel.warn = 'La transcription et l’analyse ne marchent pas quand la page est ouverte comme un simple fichier. Fermez-la, puis double-cliquez sur « Ouvrir le prototype.command ».'; return draw(); }
   let worker;
@@ -188,7 +190,8 @@ function startJob(kind, rec, payload, receive, end) {
         const now = Date.now(), load = job.computing ? job.computing - job.start : 0;
         await end();
         job.keep = true; stopJob();
-        Reel.timing = { id: rec.id, kind, text: `Dernier calcul : ${mmss((now - job.start) / 1000)}, dont ${mmss(load / 1000)} de préparation du modèle.` };
+        const timing = Reel.timing = { id: rec.id, kind, text: `Dernier calcul : ${mmss((now - job.start) / 1000)}, dont ${mmss(load / 1000)} de préparation du modèle.` };
+        rec.timing = timing.text; await Base.save(rec).catch(() => {});
         return redraw();
       }
       await receive(data, job);
@@ -213,28 +216,31 @@ async function pcm(blob) {
   finally { context.close(); }
 }
 async function transcribe(rec) {
-  stopJob(); Reel.warn = ''; Reel.preparing = true; draw();
-  const parts = [], offsets = [];
-  let total = 0;
-  try {
-    for (let k = 0; k < rec.parts.length; k++) {
-      const blob = await Base.audio(rec, k);
-      offsets.push(total);
-      parts.push(blob ? await pcm(blob) : null);
-      if (blob && !rec.parts[k].ms) { rec.parts[k].ms = Math.round(parts[k].length / 16); rec.ms = rec.parts.reduce((sum, p) => sum + (p.ms || 0), 0); }
-      total += blob ? parts[k].length / 16000 : 0;
+  stopJob(); Reel.warn = '';
+  if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
+  // Garde-fou : chaque bloc transcrit est écrit aussitôt. Si la page est fermée, le calcul reprend au bloc suivant
+  // de la partie en cours. Le son n'est lu qu'une partie à la fois (10 minutes au plus pour un nouvel enregistrement).
+  const voice = Reel.settings.voice;
+  const same = rec.partial && rec.partial.v === 2 && rec.partial.model === voice && rec.partial.lang === rec.lang;
+  if (!same) rec.partial = { v: 2, model: voice, lang: rec.lang, part: 0, done: 0, segs: [] };
+  const P = rec.partial, found = P.segs;
+  const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
+  startJob('transcribe', rec, { count: rec.parts.length, first: P.part, model: voice, language: rec.lang, skip: P.done }, async (data, job) => {
+    if (data.need !== undefined) {
+      let samples = null;
+      try {
+        const blob = await Base.audio(rec, data.need);
+        if (blob) {
+          samples = (await pcm(blob)).slice();
+          if (!rec.parts[data.need].ms) { rec.parts[data.need].ms = Math.round(samples.length / 16); rec.ms = rec.parts.reduce((sum, p) => sum + (p.ms || 0), 0); }
+        }
+      } catch (e) { Reel.warn = `Le son de la partie ${data.need + 1} n’a pas pu être lu : elle manque dans la transcription.`; }
+      return job.worker.postMessage({ type: 'part', samples }, samples ? [samples.buffer] : []);
     }
-  } catch (e) { Reel.warn = 'Le son n’a pas pu être lu.'; }
-  Reel.preparing = false;
-  if (!parts.some(Boolean)) { Reel.warn = Reel.warn || 'Aucun son à transcrire.'; return draw(); }
-  // Garde-fou : chaque bloc transcrit est écrit aussitôt. Si la page est fermée, le calcul reprend au bloc suivant.
-  const same = rec.partial && rec.partial.model === Reel.settings.voice && rec.partial.lang === rec.lang;
-  if (!same) rec.partial = { model: Reel.settings.voice, lang: rec.lang, done: 0, segs: [] };
-  const found = rec.partial.segs;
-  startJob('transcribe', rec, { parts, model: Reel.settings.voice, language: rec.lang, skip: rec.partial.done }, async data => {
+    if (data.partDone !== undefined) { P.part = data.partDone + 1; P.done = 0; return Base.save(rec); }
     if (!data.segments) return;
-    found.push(...data.segments.map(g => ({ s: 1, t: mmss(offsets[g.part] + g.start), x: g.text, part: g.part, start: g.start })));
-    rec.partial.done++;
+    found.push(...data.segments.map(g => ({ s: 1, t: mmss(offset(g.part) + g.start), x: g.text, part: g.part, start: g.start })));
+    P.done++;
     await Base.save(rec);
   }, async () => {
     // L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète.
@@ -355,10 +361,10 @@ V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
   const busy = Reel.job && Reel.job.id === rec.id && Reel.job.kind === 'transcribe';
-  return `${nav('home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><button class="headcard" data-act="meta" aria-label="Infos de l’interview"><span class="pic"><img src="${DATA[S.cur][9]}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span><span class="who">${esc(DATA[S.cur][0])}</span><span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}</span></span></button>
+  return `${nav('home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><div style="display:flex;align-items:center;gap:10px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview" style="flex:1;min-width:0"><span class="pic"><img src="${DATA[S.cur][9]}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span><span class="who">${esc(DATA[S.cur][0])}</span><span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}</span></span></button><button class="round" data-act="delHere" aria-label="Supprimer cette interview" style="flex:none;color:var(--rec)">${ic.trash}</button></div>
   ${player(rec)}${message()}
-  ${Reel.preparing ? '<div class="card pad"><b>Lecture du son…</b></div>' : busy ? jobBox() : `<h3>Langue parlée</h3><div class="chips"><button class="${rec.lang === 'french' ? 'on' : ''}" data-act="lang" data-v="french">Français</button><button class="${rec.lang === 'english' ? 'on' : ''}" data-act="lang" data-v="english">Anglais</button></div>
-  <button class="btn" data-act="transcribe" style="margin-top:16px">${rec.partial && rec.partial.done ? `Reprendre la transcription (${rec.partial.done} bloc${rec.partial.done > 1 ? 's' : ''} déjà fait${rec.partial.done > 1 ? 's' : ''})` : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
+  ${busy ? jobBox() : `<h3>Langue parlée</h3><div class="chips"><button class="${rec.lang === 'french' ? 'on' : ''}" data-act="lang" data-v="french">Français</button><button class="${rec.lang === 'english' ? 'on' : ''}" data-act="lang" data-v="english">Anglais</button></div>
+  <button class="btn" data-act="transcribe" style="margin-top:16px">${rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   <button class="btn soft" data-act="later" style="margin-top:8px">Transcrire plus tard sur l’ordinateur</button>
   ${rec.segs.length ? '<p class="small mut">Les corrections actuelles seront remplacées à la fin du calcul.</p><button class="btn soft" data-go="text">Voir la transcription</button>' : ''}`}
   <button class="btn soft" data-act="again" style="margin-top:8px">Reprendre l’enregistrement</button></div>`;
@@ -373,11 +379,12 @@ function player(rec) {
   <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button><input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>`;
 }
 Reel.player = player;
+Reel.trio = rec => Reel.job && Reel.job.id === rec.id ? '' : trio(rec.ready, true);
 Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
   const marks = rec.marks.length ? `<div class="chips tools2">${rec.marks.map((m, k) => `<button data-act="markPlay" data-i="${k}" aria-label="Écouter le repère ${k + 1}">⚑ ${mmss(m / 1000)}</button>`).join('')}</div>` : '';
-  const timing = Reel.timing && Reel.timing.id === rec.id ? `<p class="small mut">${Reel.timing.text}</p>` : '';
-  return `${message()}${marks}${timing}${busy ? jobBox() : `${trio(rec.ready, true)}${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
+  const timing = rec.timing ? `<p class="small mut">${esc(rec.timing)}</p>` : '';
+  return `${message()}${marks}${timing}${busy ? jobBox() : `${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
 };
 Lecteur.onChange = () => {
   const a = Lecteur.audio, seek = document.getElementById('seek'), pos = document.getElementById('pos');

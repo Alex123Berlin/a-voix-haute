@@ -74,20 +74,7 @@ const Micro = {
       interview.done = false;
       await Base.save(interview);
       const r = Micro.r = { interview, part, recorder, stream, n: 0, before: interview.ms, ms: 0, since: Date.now(), saved: null, error: false, closed: false, level: 0, queue: Promise.resolve() };
-      recorder.ondataavailable = e => {
-        if (!e.data || !e.data.size) return;
-        const n = r.n++, ms = Micro.elapsed(r);
-        r.queue = r.queue.then(async () => {
-          await Base.chunk({ id: interview.id, part, n, data: await e.data.arrayBuffer() });
-          interview.parts[part].ms = ms;
-          interview.ms = r.before + ms;
-          await Base.run('progress', 'readwrite', s => s.put({ id: interview.id, part, ms }));
-          r.saved = Date.now();
-          r.error = false;
-        }).catch(() => { r.error = true; });
-      };
-      recorder.onerror = () => Micro.interrupt('L’enregistreur a signalé une erreur.');
-      recorder.onstop = () => { if (!r.closed) Micro.interrupt('L’enregistrement s’est arrêté tout seul.'); };
+      r.st = Micro.bind(r, recorder, part);
       const track = stream.getAudioTracks()[0];
       track.onended = track.onmute = () => Micro.interrupt('Le micro a été coupé.');
       recorder.start(3000);
@@ -105,6 +92,52 @@ const Micro = {
       stream.getTracks().forEach(t => t.stop());
       throw e;
     }
+  },
+
+  // Relie un enregistreur à SA partie : chaque morceau de son (toutes les 3 secondes) est écrit aussitôt.
+  bind(r, recorder, part) {
+    const interview = r.interview, st = { part, n: 0, before: r.before, end: null };
+    recorder.ondataavailable = e => {
+      if (!e.data || !e.data.size) return;
+      const n = st.n++, live = st.end === null, ms = live ? Micro.elapsed(r) : st.end;
+      r.queue = r.queue.then(async () => {
+        await Base.chunk({ id: interview.id, part, n, data: await e.data.arrayBuffer() });
+        if (live) {
+          interview.parts[part].ms = ms;
+          interview.ms = st.before + ms;
+          await Base.run('progress', 'readwrite', s => s.put({ id: interview.id, part, ms }));
+        }
+        r.saved = Date.now();
+        r.error = false;
+      }).catch(() => { r.error = true; });
+      if (live && ms >= Micro.PART_MS) Micro.rotate();
+    };
+    recorder.onerror = () => { if (r.recorder === recorder) Micro.interrupt('L’enregistreur a signalé une erreur.'); };
+    recorder.onstop = () => { if (!r.closed && r.recorder === recorder) Micro.interrupt('L’enregistrement s’est arrêté tout seul.'); };
+    return st;
+  },
+
+  // Toutes les 10 minutes, l'enregistrement continue dans une nouvelle partie, sans rien demander : une longue
+  // interview est ainsi transcrite tranche par tranche, sans jamais charger tout le son en mémoire.
+  PART_MS: 10 * 60 * 1000,
+  rotate() {
+    const r = Micro.r;
+    if (!r || r.closed || r.fixed || r.recorder.state !== 'recording') return;
+    const old = r.recorder, interview = r.interview;
+    let next;
+    try { next = new MediaRecorder(r.stream, { ...(old.mimeType && { mimeType: old.mimeType }), audioBitsPerSecond: 128000 }); }
+    catch (e) { r.fixed = true; return; }   // impossible ici : l'enregistrement continue dans la même partie
+    const ms = Micro.elapsed(r);
+    r.st.end = ms;
+    interview.parts[r.st.part].ms = ms;
+    const part = interview.parts.length;
+    interview.parts.push({ type: next.mimeType || old.mimeType || 'audio/mp4', ms: 0 });
+    r.before += ms; r.ms = 0; r.since = Date.now(); r.part = part;
+    r.recorder = next;
+    r.st = Micro.bind(r, next, part);
+    old.stop();
+    try { next.start(3000); } catch (e) { return void Micro.interrupt('L’enregistreur n’a pas pu continuer.'); }
+    r.queue = r.queue.then(() => Base.save(interview)).catch(() => {});
   },
 
   pause() {

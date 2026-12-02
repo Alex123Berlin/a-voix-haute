@@ -4,25 +4,28 @@ const OUTIL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist
 const say = step => postMessage({ step });
 
 const loaded = {};
-async function load(task, model, dtype) {
-  if (loaded.model === model) return loaded;
+async function load(task, name, dtype) {
+  // « #gpu » à la fin du nom : essai de calcul sur le processeur graphique (WebGPU), qui ménage la mémoire de la page.
+  const gpu = name.endsWith('#gpu'), model = name.replace('#gpu', '');
+  if (gpu) dtype = { encoder_model: 'fp32', decoder_model_merged: 'q4' };
+  if (loaded.name === name) return loaded;
   // Un seul modèle à la fois en mémoire.
   if (loaded.pipe) await loaded.pipe.dispose();
-  loaded.model = loaded.pipe = null;
+  loaded.name = loaded.model = loaded.pipe = null;
   say('Chargement de l’outil…');
   const lib = await import(OUTIL);
   // Un seul fil de calcul : sur iPhone, plusieurs fils font grossir la mémoire jusqu'à l'arrêt de la page.
   try { lib.env.backends.onnx.wasm.numThreads = 1; } catch (e) { /* réglage absent : valeur par défaut */ }
   const seen = {};
   const pipe = await lib.pipeline(task, model, {
-    device: 'wasm', dtype,
+    device: gpu ? 'webgpu' : 'wasm', dtype,
     progress_callback: p => {
       if (p.status !== 'progress') return;
       seen[p.file] = p.loaded;
       say(`Chargement du modèle : ${Math.round(Object.values(seen).reduce((a, b) => a + b, 0) / 1e6)} Mo`);
     }
   });
-  return Object.assign(loaded, { model, lib, pipe });
+  return Object.assign(loaded, { name, model, lib, pipe });
 }
 
 // Coupe le son en blocs d'environ 30 secondes (la fenêtre de travail de Whisper), au moment le plus calme des
@@ -45,19 +48,28 @@ function blocks(samples, rate = 16000) {
 }
 
 const jobs = {
-  async transcribe({ parts, model, language, skip = 0 }) {
+  // Le son n'est jamais chargé en entier : chaque partie est demandée à la page, transcrite, puis libérée.
+  async transcribe({ count, first = 0, model, language, skip = 0 }) {
     const { pipe } = await load('automatic-speech-recognition', model,
       model.includes('large') ? { encoder_model: 'q4', decoder_model_merged: 'q4' } : 'q8');
-    const todo = parts.flatMap((p, part) => p ? blocks(p).map(([a, b]) => ({ part, a, b })) : []);
     postMessage({ computing: true });
-    for (const [k, { part, a, b }] of todo.entries()) {
-      if (k < skip) continue; // déjà fait lors d'un calcul précédent
-      postMessage({ block: k + 1, total: todo.length });
-      say(`Transcription : bloc ${k + 1} sur ${todo.length}`);
-      const out = await pipe(parts[part].subarray(a, b), { language, task: 'transcribe', return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 });
-      const found = (out.chunks && out.chunks.length ? out.chunks : [{ timestamp: [0], text: out.text }])
-        .filter(c => c.text.trim()).map(c => ({ part, start: a / 16000 + (c.timestamp[0] || 0), text: c.text.trim() }));
-      postMessage({ segments: found });
+    for (let part = first; part < count; part++) {
+      say(`Lecture du son${count > 1 ? ` : partie ${part + 1} sur ${count}` : ''}`);
+      let samples = await new Promise(ok => { waiting = ok; postMessage({ need: part }); });
+      if (samples) {
+        const todo = blocks(samples);
+        for (const [k, [a, b]] of todo.entries()) {
+          if (part === first && k < skip) continue; // déjà fait lors d'un calcul précédent
+          if (count === 1) postMessage({ block: k + 1, total: todo.length });
+          say(`Transcription : ${count > 1 ? `partie ${part + 1} sur ${count}, ` : ''}bloc ${k + 1} sur ${todo.length}`);
+          const out = await pipe(samples.subarray(a, b), { language, task: 'transcribe', return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 });
+          const found = (out.chunks && out.chunks.length ? out.chunks : [{ timestamp: [0], text: out.text }])
+            .filter(c => c.text.trim()).map(c => ({ part, start: a / 16000 + (c.timestamp[0] || 0), text: c.text.trim() }));
+          postMessage({ segments: found, part });
+        }
+      }
+      samples = null;
+      postMessage({ partDone: part });
     }
   },
   async translate({ texts }) {
@@ -82,7 +94,9 @@ const jobs = {
   }
 };
 
+let waiting = null;
 onmessage = async ({ data }) => {
+  if (data.type === 'part') { const ok = waiting; waiting = null; return void (ok && ok(data.samples || null)); }
   try { await jobs[data.type](data); postMessage({ done: true }); }
   catch (e) { postMessage({ error: String((e && e.message) || e) }); }
 };
