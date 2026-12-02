@@ -3,6 +3,7 @@
 
 const MODELS = {
   voice: [
+    ['Xenova/whisper-tiny', 'Très rapide', 'Whisper tiny · environ 40 Mo · beaucoup d’erreurs, pour les téléphones à court de mémoire'],
     ['Xenova/whisper-base', 'Rapide', 'Whisper base · environ 80 Mo · davantage d’erreurs'],
     ['Xenova/whisper-small', 'Meilleure', 'Whisper small · environ 250 Mo · recommandé'],
     ['onnx-community/whisper-large-v3-turbo', 'Très haute', 'Whisper large-v3-turbo · environ 760 Mo · très lent, peut échouer']],
@@ -26,7 +27,12 @@ const short = ms => ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const modelName = (kind, id) => (MODELS[kind].find(m => m[0] === id) || MODELS[kind][1]);
 const trashButton = `<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`;
-const message = () => Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '';
+// Trace du dernier calcul : si la page a été fermée par le téléphone en plein calcul, on le dit à la réouverture.
+const TRACE = 'avh.calcul';
+const trace = step => { try { step ? localStorage.setItem(TRACE, step) : localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ } };
+let crashed = ''; try { crashed = localStorage.getItem(TRACE) || ''; localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ }
+const crashNote = () => crashed ? `<div class="warn" role="alert">La dernière fois, l’application s’est arrêtée pendant : « ${esc(crashed)} ». Le téléphone a sans doute manqué de mémoire. Dans Réglages, essayez la qualité « Très rapide ».</div>` : '';
+const message = () => crashNote() + (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
 for (let i = DATA.length - 1; i >= 0; i--) if (![0, 1, 3, 4, 6, 9, 10, 13].includes(i)) { DATA.splice(i, 1); talks.splice(i, 1); }
@@ -149,6 +155,7 @@ async function remove(id) {
 
 // ---------- Intelligence artificielle ----------
 function stopJob(note) {
+  trace('');
   const job = Reel.job;
   if (!job) return;
   clearInterval(job.timer);
@@ -173,7 +180,7 @@ function startJob(kind, rec, payload, receive, end) {
   worker.onmessage = ({ data }) => {
     queue = queue.then(async () => {
       if (Reel.job !== job) return;
-      if (data.step) { job.step = data.step; showStep(); }
+      if (data.step) { job.step = data.step; trace(`${kind === 'transcribe' ? 'Transcription' : kind === 'translate' ? 'Traduction' : 'Analyse'} — ${data.step}`); showStep(); }
       if (data.computing) job.computing = job.computing || Date.now();
       if (data.block) { job.total = data.total; job.first = job.first || data.block; job.blockAt = job.blockAt || Date.now(); job.block = data.block; }
       if (data.error) { stopJob('Le calcul a échoué : ' + data.error); return redraw(); }
@@ -188,6 +195,7 @@ function startJob(kind, rec, payload, receive, end) {
     }).catch(e => { stopJob('Une erreur est survenue : ' + e.message); redraw(); });
   };
   worker.onerror = e => { stopJob('Le moteur n’a pas démarré. ' + (e.message || '')); redraw(); };
+  trace(`${kind} — démarrage du moteur`);
   worker.postMessage({ type: kind, ...payload });
   draw();
 }

@@ -11,6 +11,8 @@ async function load(task, model, dtype) {
   loaded.model = loaded.pipe = null;
   say('Chargement de l’outil…');
   const lib = await import(OUTIL);
+  // Un seul fil de calcul : sur iPhone, plusieurs fils font grossir la mémoire jusqu'à l'arrêt de la page.
+  try { lib.env.backends.onnx.wasm.numThreads = 1; } catch (e) { /* réglage absent : valeur par défaut */ }
   const seen = {};
   const pipe = await lib.pipeline(task, model, {
     device: 'wasm', dtype,

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="À Voix Haute">
 <meta name="theme-color" content="#f6f1e4">
 <link rel="manifest" href="manifest.webmanifest">
@@ -194,7 +195,10 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
  #stage{display:block;min-height:0}
  .phone{width:100vw;height:100vh;height:100dvh;border:0;border-radius:0;box-shadow:none;zoom:1!important}
  .notch,.status{display:none}
- .screen{height:100vh;height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ /* 2 déc. 2026 (essai sur iPhone 13 mini) : tout descend d’une ligne sous l’heure ; la barre du bas va jusqu’au bord. */
+ .screen{height:100vh;height:100dvh;padding-top:calc(env(safe-area-inset-top) + 16px);padding-bottom:0}
+ .screen:not(:has(.tabs)){padding-bottom:env(safe-area-inset-bottom)}
+ .tabs{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
  input,select,textarea{font-size:16px}
 }
 .story .pic{width:100%}
@@ -203,7 +207,7 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:#f6f1e4}
 .brand{position:absolute;top:14px;right:20px;z-index:1;pointer-events:none}
 .nav{padding-right:68px}.news h1{padding-right:54px}
-@media (max-width:500px){.brand{top:calc(14px + env(safe-area-inset-top))}}
+@media (max-width:500px){.brand{top:calc(30px + env(safe-area-inset-top))}}
 /* Réglages : même papier et mêmes cadres que la liste des interviews. */
 .news .card{border-radius:4px;box-shadow:0 1px 6px #0000001a}.news .scroll .section:first-of-type{margin-top:16px}
 .infobtn{width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;font:700 14px/1 Georgia,serif;color:var(--mut);vertical-align:middle;margin-left:8px}
@@ -218,7 +222,7 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 <script>
 // Les données ci-dessous sont des EXEMPLES INVENTÉS ; le fonctionnement réel est dans le dossier « moteur ».
 const I = d => `<svg class="ic" viewBox="0 0 24 24"><path d="${d}"/></svg>`
-const ic = {search:I('M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'),back:I('M15 5l-7 7 7 7'),gear:I('M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4'),share:I('M12 15V4M8 8l4-4 4 4M5 13v6h14v-6'),
+const ic = {search:I('M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'),back:I('M15 5l-7 7 7 7'),gear:I('M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M14 4v4M8 10v4M16 16v4'),share:I('M12 15V4M8 8l4-4 4 4M5 13v6h14v-6'),
  pause:I('M9 6v12M15 6v12'),play:I('M8 5l11 7-11 7z'),stop:I('M7 7h10v10H7z'),flag:I('M6 21V4h11l-2 4 2 4H6'),mail:I('M3 6h18v12H3zM3 7l9 7 9-7'),file:I('M7 3h7l5 5v13H7zM14 3v5h5'),air:I('M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0M12 13l-3 7h6z'),chat:I('M4 5h16v11H10l-5 4v-4H4z'),
  lock:I('M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3'), trash:I('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6'),eye:I('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),down:I('M6 9l6 6 6-6'),
  star:I('M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.600 9z')}
@@ -420,7 +424,7 @@ brand:()=>`${nav('settings')}<div class="scroll"><h2>Trois logos au choix</h2><p
 function sheet(){
   const k=S.sheet; if(!k) return ''
   let h=''
-  if(k.t=='consent') h=`<h2>Avant d’enregistrer</h2><div class="card" style="margin:12px 0"><div class="row"><span>Tout le monde est informé et d’accord ?</span></div><div class="row"><span>Mode Avion activé ?<br><span class="small mut">À activer vous-même sur le téléphone.</span></span></div></div><button class="btn" style="background:var(--rec)" data-act="start">Démarrer l’enregistrement</button>`
+  if(k.t=='consent') h=`<h2>Avant d’enregistrer</h2><div class="card" style="margin:12px 0"><label class="row" style="cursor:pointer"><span>Mode Avion activé ?<br><span class="small mut">À activer vous-même sur le téléphone.</span></span><input type="checkbox" id="avion" aria-label="Mode Avion activé" style="width:26px;height:26px;flex:none;accent-color:var(--acc)"></label></div><button class="btn" style="background:var(--rec)" data-act="start">Démarrer l’enregistrement</button>`
   if(k.t=='export') h=`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button><div class="row"><span>Texte simple (.txt)</span><span class="mut">›</span></div><div class="row"><span>Joindre l’audio (46 Mo)</span><button class="sw" data-act="flip" aria-label="Audio"></button></div></div><h3>Envoyer par</h3><div class="share">${[['mail','Mail'],['chat','Messages'],['air','AirDrop'],['file','Fichiers']].map(c=>`<button data-act="send"><span>${ic[c[0]]}</span>${c[1]}</button>`).join('')}</div><p class="small mut center" id="sent">Un fichier envoyé n’est plus protégé par l’application.</p>`
   if(k.t=='meta'){const d=DATA[S.cur], auto=v=>v.startsWith('À préciser')?'':v
     h=`<h2>La fiche de l’interview</h2><p class="small mut" style="margin:6px 0 12px">Remplie automatiquement. Corrigez ou complétez, maintenant ou plus tard.</p><div class="head" style="margin-bottom:12px"><img class="thumb" id="mphoto" src="${d[9]}" alt=""><label class="btn soft" style="flex:1;padding:11px;cursor:pointer">Ajouter ma photo<input id="pick" type="file" accept="image/*" hidden></label></div><p class="small mut">Image choisie d’après le sujet, les paroles ou le lieu. Vous pouvez en prendre une autre :${window.Reel&&Reel.photoCredit?Reel.photoCredit():''}</p><div class="lib"><button class="auto" data-act="photoAuto">Auto</button>${LIBRARY.map(p=>`<button data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div><div class="card" style="margin-bottom:14px">${[['m0','Interlocuteur',d[0]],['m1','Sujet',d[1]],['m2','Lieu',d[2]]].map(f=>`<label class="field"><small>${f[1]}</small><input id="${f[0]}" value="${esc(auto(f[2]))}" placeholder="${esc(f[2])}"></label>`).join('')}<div class="field"><small>Date et durée (automatiques)</small>${d[3]} · ${d[4]}</div></div><button class="btn" data-act="saveMeta">Enregistrer la fiche</button>`}
