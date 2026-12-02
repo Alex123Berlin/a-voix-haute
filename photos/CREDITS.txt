@@ -1,0 +1,20 @@
+Photos de démonstration (Wikimedia). Licences à vérifier avant tout autre usage.
+0.jpg — page « Train station » — https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Seoul_Station_West_Side.jpg/330px-Seoul_Station_West_Side.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+1.jpg — page « Smog » — https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Fanhe_Town_10_day_interval_contrast.png/330px-Fanhe_Town_10_day_interval_contrast.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+2.jpg — page « Pedestrian crossing » — https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Broadway_%289075158922%29.jpg/330px-Broadway_%289075158922%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+3.jpg — page « City hall » — https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Musei_Capitolini_20150812.jpg/330px-Musei_Capitolini_20150812.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+4.jpg — page « School nurse » — https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Jinego_Elementary_School_nurses_office_back.jpg/330px-Jinego_Elementary_School_nurses_office_back.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+5.jpg — page « Heat wave » — https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Heat_Wave.jpg/330px-Heat_Wave.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+6.jpg — page « Drought » — https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Lac_de_l%27Entonnoir_-_img_49473.jpg/330px-Lac_de_l%27Entonnoir_-_img_49473.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+7.jpg — page « Dormitory » — https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Sharp_Hall_Dorm_Room.jpg/330px-Sharp_Hall_Dorm_Room.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+8.jpg — page « Night bus » — https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/KMB_Route_N116.JPG/330px-KMB_Route_N116.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+9.jpg — page « Newspaper » — https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/NYTimes-Page1-11-11-1918.jpg/330px-NYTimes-Page1-11-11-1918.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+10.jpg — page « Rugby union » — https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/2014_Women%27s_Six_Nations_Championship_-_France_Italy_%2851%29.jpg/330px-2014_Women%27s_Six_Nations_Championship_-_France_Italy_%2851%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+11.jpg — page « Street theatre » — https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Street_theatre_in_the_Beaubourg_forecourt%2C_Paris_1987.jpg/330px-Street_theatre_in_the_Beaubourg_forecourt%2C_Paris_1987.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+12.jpg — page « Factory » — https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Wolfsburg_VW-Werk.jpg/330px-Wolfsburg_VW-Werk.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+13.jpg — page « Stethoscope » — https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Stethoscope-2.png/330px-Stethoscope-2.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+14.jpg — page « Solar panel » — https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Dji_fly_20230602_13826_PM_27_1719032149374_photo_optimized.jpg/330px-Dji_fly_20230602_13826_PM_27_1719032149374_photo_optimized.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+15.jpg — page « Microphone » — https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Shure_mikrofon_55S.jpg/330px-Shure_mikrofon_55S.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail
+
+16.jpg — photo par défaut — « Pen on a notebook (Unsplash).jpg » — Thomas Martinsen faceline — licence CC0 — https://commons.wikimedia.org/wiki/File:Pen_on_a_notebook_(Unsplash).jpg
+17.jpg — photo par défaut — « Young people in conversation (Unsplash).jpg » — Alexis Brown alexisrbrown — licence CC0 — https://commons.wikimedia.org/wiki/File:Young_people_in_conversation_(Unsplash).jpg

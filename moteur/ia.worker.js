@@ -1,0 +1,86 @@
+// Calculs d'intelligence artificielle, faits sur l'appareil, à l'écart de l'écran.
+// Le son et le texte ne sont envoyés nulle part ; seuls l'outil et les modèles sont téléchargés.
+const OUTIL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js';
+const say = step => postMessage({ step });
+
+const loaded = {};
+async function load(task, model, dtype) {
+  if (loaded.model === model) return loaded;
+  // Un seul modèle à la fois en mémoire.
+  if (loaded.pipe) await loaded.pipe.dispose();
+  loaded.model = loaded.pipe = null;
+  say('Chargement de l’outil…');
+  const lib = await import(OUTIL);
+  const seen = {};
+  const pipe = await lib.pipeline(task, model, {
+    device: 'wasm', dtype,
+    progress_callback: p => {
+      if (p.status !== 'progress') return;
+      seen[p.file] = p.loaded;
+      say(`Chargement du modèle : ${Math.round(Object.values(seen).reduce((a, b) => a + b, 0) / 1e6)} Mo`);
+    }
+  });
+  return Object.assign(loaded, { model, lib, pipe });
+}
+
+// Coupe le son en blocs d'environ 30 secondes (la fenêtre de travail de Whisper), au moment le plus calme des
+// 5 dernières secondes : chaque bloc terminé est aussitôt sauvegardé.
+function blocks(samples, rate = 16000) {
+  const out = [], size = 30 * rate, window = rate / 5;
+  let from = 0;
+  while (samples.length - from > size + 5 * rate) {
+    let best = from + size, low = Infinity;
+    for (let at = from + size - 5 * rate; at < from + size; at += window) {
+      let energy = 0;
+      for (let i = at; i < at + window; i++) energy += samples[i] * samples[i];
+      if (energy < low) { low = energy; best = at + window / 2; }
+    }
+    out.push([from, Math.floor(best)]);
+    from = Math.floor(best);
+  }
+  out.push([from, samples.length]);
+  return out;
+}
+
+const jobs = {
+  async transcribe({ parts, model, language, skip = 0 }) {
+    const { pipe } = await load('automatic-speech-recognition', model,
+      model.includes('large') ? { encoder_model: 'q4', decoder_model_merged: 'q4' } : 'q8');
+    const todo = parts.flatMap((p, part) => p ? blocks(p).map(([a, b]) => ({ part, a, b })) : []);
+    postMessage({ computing: true });
+    for (const [k, { part, a, b }] of todo.entries()) {
+      if (k < skip) continue; // déjà fait lors d'un calcul précédent
+      postMessage({ block: k + 1, total: todo.length });
+      say(`Transcription : bloc ${k + 1} sur ${todo.length}`);
+      const out = await pipe(parts[part].subarray(a, b), { language, task: 'transcribe', return_timestamps: true, chunk_length_s: 30, stride_length_s: 5 });
+      const found = (out.chunks && out.chunks.length ? out.chunks : [{ timestamp: [0], text: out.text }])
+        .filter(c => c.text.trim()).map(c => ({ part, start: a / 16000 + (c.timestamp[0] || 0), text: c.text.trim() }));
+      postMessage({ segments: found });
+    }
+  },
+  async translate({ texts }) {
+    const { pipe } = await load('translation', 'Xenova/opus-mt-en-fr', 'q8');
+    for (const [k, text] of texts.entries()) {
+      say(`Traduction : passage ${k + 1} sur ${texts.length}`);
+      // Phrase par phrase : le modèle de traduction oublie la fin des textes trop longs.
+      const out = [];
+      for (const sentence of text.match(/[^.!?]+[.!?]*/g) || [text]) out.push((await pipe(sentence.trim(), { max_new_tokens: 256 }))[0].translation_text);
+      postMessage({ translation: { k, text: out.join(' ') } });
+    }
+  },
+  async ask({ model, prompts }) {
+    const { lib, pipe } = await load('text-generation', model, 'q8');
+    for (const [k, p] of prompts.entries()) {
+      say(prompts.length > 1 ? `Analyse : partie ${k + 1} sur ${prompts.length}` : 'Le modèle rédige…');
+      const streamer = new lib.TextStreamer(pipe.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: piece => postMessage({ piece }) });
+      await pipe([{ role: 'system', content: 'Tu aides un journaliste. Réponds en français, brièvement, uniquement à partir de la transcription fournie. N’invente rien.' },
+        { role: 'user', content: p }], { max_new_tokens: 350, do_sample: false, repetition_penalty: 1.15, streamer });
+      if (k < prompts.length - 1) postMessage({ piece: '\n\n' });
+    }
+  }
+};
+
+onmessage = async ({ data }) => {
+  try { await jobs[data.type](data); postMessage({ done: true }); }
+  catch (e) { postMessage({ error: String((e && e.message) || e) }); }
+};
