@@ -433,8 +433,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
-    <p style="margin:0 0 8px">Vos interviews sont rangées dans la mémoire privée de cette appli, sur ce téléphone seulement.</p>
-    <p style="margin:0 0 8px">Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une copie les protège.</p>
+    <p style="margin:0 0 8px">Vos interviews sont sauvegardées dans la mémoire de l’app. Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une copie les protège.</p>
     ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite.</p>'}
     </div>${Sauve.placeBox()}
     ${Sauve.listCard()}
@@ -445,7 +444,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
     if (S.copie && !ICI()) S.copie = 0;
     if (a === 'bkWay') { Sauve.pick = el.dataset.way; Sauve.ready = null; Sauve.note = ''; draw(); const b = document.querySelector('[data-act="bkOne"][data-way]'); if (b) b.scrollIntoView({ block: 'nearest' }); return true; }
-    if (a === 'bkClose') { S.copie = 0; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
+    if (a === 'bkClose') { S.copie = 0; S.choix = null; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkOne' && !el.dataset.way) Sauve.pick = null;
     if (a === 'bkOne' && rec && ICI() && (!S.sheet || S.sheet.t === 'menu')) {
       S.sheet = null;
