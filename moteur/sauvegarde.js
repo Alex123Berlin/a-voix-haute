@@ -26,8 +26,8 @@ const Sauve = {
   },
   stamp: rec => Sauve.hash(JSON.stringify([rec.meta, rec.names, rec.segs, rec.marks, rec.lang, rec.ai, rec.fav, rec.ready, rec.photo, rec.ms, (rec.parts || []).map(p => [p.type, p.ms])])),
   status: rec => !rec.backup ? 'none' : rec.backup.stamp === Sauve.stamp(rec) ? 'ok' : 'changed',
-  // Pour le nuage de la liste : '' (rien à montrer), 'none', 'changed' ou 'ok'. Mettre en favori ne demande pas une nouvelle copie.
-  mark4: rec => !(rec.parts || []).length || Sauve.live(rec) ? '' : Sauve.status(rec),
+  // Pour le nuage de la liste : 'none', 'changed' ou 'ok'. Mettre en favori ne demande pas une nouvelle copie.
+  mark4: rec => Sauve.status(rec),   // toutes les interviews ont leur nuage (3 déc. 2026, demande)
   when: ms => new Date(ms).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
   label(rec) {
     const s = Sauve.status(rec);
@@ -254,11 +254,13 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   // refusent les fichiers de plus de 20 à 25 Mo : dit avant d'ouvrir le menu.
   // Un mail grossit d'un tiers en route : 15 Mo de son (environ 15 minutes) restent sous la limite habituelle de 20 à 25 Mo.
   MAIL_MAX: 15e6,
-  WAYS: [['air', 'Sauvegarder sur votre Mac (via AirDrop)', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
-    ['drive', 'Sauvegarder dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
-    ['mail', 'Envoyer une copie par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
+  WAYS: [['air', 'Sur votre Mac (via AirDrop)', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
+    ['drive', 'Dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
+    ['mail', 'Par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
+  // 3 déc. 2026 (demande) : toucher un chemin le choisit ; « Valider la sauvegarde » s'ouvre dessous, comme pour la transcription.
+  pick: null,
   ways: (act, but) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
-    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row choixrow" data-act="${act}" data-way="${w[0]}"><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span>›</span></button>`).join('')}</div>`,
+    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row choixrow" data-act="bkWay" data-way="${w[0]}" aria-pressed="${Sauve.pick === w[0]}"><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span style="color:var(--acc);font-weight:700">${Sauve.pick === w[0] ? '✓' : ''}</span></button>${Sauve.pick === w[0] && !Sauve.working && !Sauve.ready ? `<div style="padding:4px 14px 14px;background:var(--soft)"><button class="btn" data-act="${act}" data-way="${w[0]}">Valider la sauvegarde</button></div>` : ''}`).join('')}</div>`,
   async saveOne(rec, way) {
     if (Sauve.working) return;
     Sauve.way = way || 'air'; const mail = Sauve.way === 'mail';
@@ -272,7 +274,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     Sauve.working = null; Sauve.done(rec); draw();
   },
   // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
-  done(rec) { if (S.copie === rec.id && !Sauve.ready && Sauve.status(rec) === 'ok') S.copie = 0;
+  done(rec) { if (!Sauve.ready) Sauve.pick = null; if (S.copie === rec.id && !Sauve.ready && Sauve.status(rec) === 'ok') S.copie = 0;
     if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = S.sheet.place ? { t: 'copied', id: rec.id } : null; },
   copiedSheet(id) {
     const d = DATA.find(x => x.rec && x.rec.id === id);
@@ -281,7 +283,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   sheet(rec) {
     const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending, heavy = wait && Sauve.ready.heavy;
     const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0];
-    return `<h2>${PHONE ? w[1] : 'Sauvegarder cette interview'}</h2><p class="mut" style="margin:8px 0 14px" role="status">${busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(Sauve.note)}</p>
+    return `<h2>${PHONE ? `Sauvegarder ${w[1][0].toLowerCase()}${w[1].slice(1)}` : 'Sauvegarder cette interview'}</h2><p class="mut" style="margin:8px 0 14px" role="status">${busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(Sauve.note)}</p>
     ${busy ? '' : `<button class="btn ${heavy ? 'soft' : ''}" data-act="${wait ? 'bkReady' : 'bkOne'}" data-way="${w[0]}">${heavy ? 'Essayer quand même' : wait ? 'Ouvrir le menu de l’iPhone' : 'Réessayer'}</button>`}
     ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[2]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
   },
@@ -442,6 +444,9 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   action(a, el, rec) {
     // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
     if (S.copie && !ICI()) S.copie = 0;
+    if (a === 'bkWay') { Sauve.pick = el.dataset.way; Sauve.ready = null; Sauve.note = ''; draw(); const b = document.querySelector('[data-act="bkOne"][data-way]'); if (b) b.scrollIntoView({ block: 'nearest' }); return true; }
+    if (a === 'bkClose') { S.copie = 0; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
+    if (a === 'bkOne' && !el.dataset.way) Sauve.pick = null;
     if (a === 'bkOne' && rec && ICI() && (!S.sheet || S.sheet.t === 'menu')) {
       S.sheet = null;
       Sauve.fromSettings = false;
