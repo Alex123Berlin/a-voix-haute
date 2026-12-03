@@ -132,20 +132,65 @@ function ranger(E, D, c, part, milieu = [], tiret = []) {
   for (let i = n - 1; i >= 0; i--) { lab[i] = j; j = back[i][j]; }
   return lab;
 }
+// 3 déc. 2026 (demande) : la personne dit combien de gens ont parlé. Deux : le calcul mesuré ci-dessus. Trois et plus : le même
+// regroupement, arrêté à K groupes, puis resserré (essayé sur des voix fabriquées seulement, pas sur de vraies interviews).
+function plusieursVoix(E, D, K, cap = 400) {
+  let idx = E.map((_, i) => i).filter(i => D[i] >= 1.2);
+  if (idx.length < 4 * K) idx = E.map((_, i) => i).filter(i => D[i] >= 0.6);
+  if (idx.length < K) return null;
+  const mean = list => { const m = new Float32Array(E[0].length); for (const i of list) for (let k = 0; k < m.length; k++) m[k] += E[i][k] * D[i]; return unit(m); };
+  const step = Math.max(1, idx.length / cap), I = []; for (let a = 0; a < idx.length; a += step) I.push(idx[Math.floor(a)]);
+  const n = I.length, S = I.map(i => Float32Array.from(I, j => dot(E[i], E[j]))), mem = I.map(i => [i]), on = I.map(() => true);
+  // Un groupe trop petit (un mot, un bruit) ne compte pas comme une personne, sauf si l'on n'en trouve pas assez sinon.
+  let best = null;
+  for (let left = n; left >= 1; left--) {
+    const all = mem.filter((m, i) => on[i]), big = all.filter(m => m.length >= Math.max(2, 0.02 * n));
+    if (big.length === K || (!best && left === K)) best = (big.length >= K ? big : all).sort((x, y) => y.length - x.length).slice(0, K).map(m => [...m]);
+    if (left === 1) break;
+    let b = -2, p = 0, q = 0;
+    for (let i = 0; i < n; i++) if (on[i]) for (let j = i + 1; j < n; j++) if (on[j] && S[i][j] > b) { b = S[i][j]; p = i; q = j; }
+    for (let k = 0; k < n; k++) if (on[k] && k !== p && k !== q) S[p][k] = S[k][p] = (S[p][k] * mem[p].length + S[q][k] * mem[q].length) / (mem[p].length + mem[q].length);
+    mem[p] = mem[p].concat(mem[q]); on[q] = false;
+  }
+  if (!best || best.length < K) return null;
+  let c = best.map(mean);
+  for (let it = 0; it < 8; it++) {
+    const mine = c.map(() => []);
+    for (const i of idx) { const v = c.map(q => dot(q, E[i])), j = v.indexOf(Math.max(...v)), second = Math.max(...v.filter((_, k) => k !== j)); mine[j].push([v[j] - second, i]); }
+    c = c.map((old, j) => mine[j].length < 3 ? old : mean(mine[j].sort((x, y) => y[0] - x[0]).slice(0, Math.max(3, Math.ceil(mine[j].length * 0.6))).map(v => v[1])));
+  }
+  return { c, ecart: 1 };
+}
+function rangerPlusieurs(E, D, c, part, milieu = [], tiret = []) {
+  const K = c.length, cost = [], back = [];
+  for (let i = 0; i < E.length; i++) {
+    const w = Math.min(1.5, Math.max(0.3, D[i])), own = c.map(q => -dot(q, E[i]) * w), free = i === 0 || part[i] !== part[i - 1];
+    const pay = free || tiret[i] ? 0 : milieu[i] ? COUT * 3 : COUT, prev = i ? cost[i - 1] : c.map(() => 0), from = prev.indexOf(Math.min(...prev));
+    back.push(c.map((_, j) => prev[j] <= prev[from] + pay ? j : from));
+    cost.push(own.map((o, j) => Math.min(prev[j], prev[from] + pay) + o));
+  }
+  const lab = new Array(E.length); let j = E.length ? cost[E.length - 1].indexOf(Math.min(...cost[E.length - 1])) : 0;
+  for (let i = E.length - 1; i >= 0; i--) { lab[i] = j; j = back[i][j]; }
+  return lab;
+}
 // ---------- Du calcul aux passages ----------
 // parts : pour chaque partie écoutée { part, words, units, E }. Rend les nouveaux passages, ou null si deux voix ne se
 // distinguent pas. Un passage déjà validé par la personne n'est jamais touché.
-function proposer(segs, parts) {
+// `combien` : nombre de personnes donné avant la transcription (vide = inconnu : deux voix, seulement si elles se distinguent).
+function proposer(segs, parts, combien) {
   const E = [], D = [], P = [], W = [], Q = [], Z = [];
   for (const p of parts) p.units.forEach((u, k) => { E.push(p.E[k]); D.push(u.b - u.a); P.push(p.part); Q.push(u.milieu); Z.push(u.tiret); W.push(p.words.slice(u.from, u.to + 1)); });
-  const two = deuxVoix(E, D);
-  if (!two || two.ecart < ECART) return null;
-  const lab = ranger(E, D, two.c, P, Q, Z);
+  const K = combien > 2 ? combien : 2, two = K > 2 ? plusieursVoix(E, D, K) : deuxVoix(E, D);
+  if (!two || (!combien && two.ecart < ECART)) return null;
+  const lab = K > 2 ? rangerPlusieurs(E, D, two.c, P, Q, Z) : ranger(E, D, two.c, P, Q, Z);
   // Voix n° 1 = celle qui pose, en proportion, le plus de questions ; à égalité, celle qui parle le moins.
-  const ask = [0, 0], time = [0, 0];
+  const all0 = Array.from({ length: K }, (_, v) => v), ask = all0.map(() => 0), time = all0.map(() => 0);
   lab.forEach((v, i) => { const w = W[i][W[i].length - 1], word = segs[w.i].x.trim().split(/\s+/)[w.k]; time[v] += D[i]; if (w.fin && /\?/.test(word)) ask[v]++; });
-  const rate = [0, 1].map(v => ask[v] / Math.max(1, time[v])), first = rate[0] === rate[1] ? (time[0] <= time[1] ? 0 : 1) : rate[0] > rate[1] ? 0 : 1;
-  const voice = new Map(); lab.forEach((v, i) => W[i].forEach(w => voice.set(w.i + ':' + w.k, v === first ? 0 : 1)));
+  const rate = all0.map(v => ask[v] / Math.max(1, time[v]));
+  const first = [...all0].filter(v => time[v] > 0).sort((a, b) => rate[b] - rate[a] || time[a] - time[b])[0] || 0;
+  // Les autres, dans l'ordre où on les entend.
+  const order = [first, ...new Set(lab.filter(v => v !== first)), ...all0].filter((v, n, l) => l.indexOf(v) === n), rank = all0.map(v => order.indexOf(v));
+  const voice = new Map(); lab.forEach((v, i) => W[i].forEach(w => voice.set(w.i + ':' + w.k, rank[v])));
   const out = [];
   segs.forEach((g, i) => {
     const list = g.x.trim().split(/\s+/), v = list.map((_, k) => voice.get(i + ':' + k));
@@ -153,7 +198,7 @@ function proposer(segs, parts) {
     const runs = []; v.forEach((s, k) => { if (s === undefined) s = runs.length ? runs[runs.length - 1].s : v[0]; if (!runs.length || runs[runs.length - 1].s !== s) runs.push({ s, from: k, to: k }); else runs[runs.length - 1].to = k; });
     const all = parts.find(p => p.part === (g.part || 0)).words.filter(w => w.i === i);
     // Une seule voix, ou un texte corrigé pendant l'écoute (les heures ne collent plus) : pas de découpe.
-    if (runs.length === 1 || all.length !== list.length) return void out.push(Object.assign(g, { s: v.filter(q => q === 0).length * 2 >= v.filter(q => q !== undefined).length ? 0 : 1 }));
+    if (runs.length === 1 || all.length !== list.length) { const n = all0.map(k => v.filter(q => q === k).length); return void out.push(Object.assign(g, { s: n.indexOf(Math.max(...n)) })); }
     runs.forEach((r, n) => {
       const x = list.slice(r.from, r.to + 1).join(' ').replace(/^[-–—]\s*(?=\p{Lu})/u, ''), start = n ? Math.round(all[r.from].t * 100) / 100 : g.start;
       const piece = { ...g, s: r.s, x, start, e: n < runs.length - 1 ? all[r.to + 1].t : g.e, fr: undefined };
@@ -164,7 +209,7 @@ function proposer(segs, parts) {
   });
   return { segs: out, ecart: two.ecart, lab, E, D };
 }
-const Calcul = { fbank, heures, mots, souffles, deuxVoix, ranger, proposer, dot, unit };
+const Calcul = { fbank, heures, mots, souffles, deuxVoix, ranger, plusieursVoix, rangerPlusieurs, proposer, dot, unit };
 
 // ---------- Le worker : empreintes des voix, une partie à la fois ----------
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -232,47 +277,15 @@ if (!PAGE) return;
 // DANS LA PAGE
 // ======================================================================================================================
 const CRASH = 'avh.voix', CRASHES = 'avh.voix.n';
-const Voix = window.Voix = { heures, open: null, undo: null };
+const Voix = window.Voix = { heures };
 // Trace d'une écoute coupée (page fermée par le téléphone). Deux fois de suite : l'écoute automatique est désactivée.
 let coupe = 0; try { if (localStorage.getItem(CRASH)) { coupe = +(localStorage.getItem(CRASHES) || 0) + 1; localStorage.setItem(CRASHES, coupe); localStorage.removeItem(CRASH); } } catch (e) { /* sans mémoire */ }
 const garde = v => { try { v ? localStorage.setItem(CRASH, v) : localStorage.removeItem(CRASH); } catch (e) { /* sans mémoire */ } };
 
-// Une voix est « à vérifier » tant qu'elle a été devinée (rec.guessed) et que la personne n'a pas validé le passage (g.ok).
-// Une ancienne interview n'a pas de « ok » : toutes ses voix devinées sont donc à vérifier.
-const douteux = (rec, g) => !!(rec && rec.guessed && !g.ok);
-const reste = rec => rec.segs.filter(g => douteux(rec, g)).length;
-const passages = n => `${n} passage${n > 1 ? 's' : ''}`;
-Voix.doute = g => douteux(current(), g);
-Voix.reste = reste;
-
-// ---------- Dans le texte ----------
-Voix.marque = (g, i) => Voix.doute(g) ? `<button class="vok" data-act="voixOk" data-i="${i}" aria-label="Voix à vérifier. Toucher si c’est bien ${esc(S.names[g.s])}">✓ Juste</button>` : '';
-const compte = n => `reste ${n}`;
-const POURQUOI = {
-  true: 'La transcription écrit le texte mais ne reconnaît pas les voix. L’application a deviné : un passage qui finit par « ? » va au premier interlocuteur, les autres au deuxième. C’est souvent faux.',
-  voix: 'La transcription écrit le texte mais ne reconnaît pas les voix. L’application les a écoutées sur cet appareil et les a rangées en deux groupes. Elle se trompe encore : surtout sur les mots très courts, les voix proches, et s’il y a plus de deux personnes.',
-  parts: 'ElevenLabs a écouté les voix, mais séparément dans chaque partie du son : leurs numéros peuvent s’inverser d’une partie à l’autre.'
-};
-Voix.bandeau = rec => {
-  if (Reel.job && Reel.job.id === rec.id) return '';
-  const left = reste(rec), undo = Voix.undo && Voix.undo.id === rec.id;
-  if (!left) return undo ? '<div class="undo"><span>Toutes les voix sont validées</span><button data-act="voixUndo">↩ Annuler</button></div>' : '';
-  const open = Voix.open === rec.id, can = peut(rec);
-  return `<div class="vbox" role="group" aria-label="Voix à vérifier"><div class="vtop"><span><b>Voix proposées, à vérifier</b> · <span id="vleft">${compte(left)}</span></span><button class="infobtn" data-act="voixInfo" aria-label="D’où viennent ces voix" aria-expanded="${open}">i</button></div>
-  ${open ? `<p class="small" style="margin:6px 0 0">${POURQUOI[rec.guessed] || POURQUOI.true}</p><p class="small" style="margin:6px 0 0">« ✓ Juste » valide un passage. Le carré de couleur change la voix. Tant qu’une voix n’est pas validée, les fichiers exportés le disent.</p>${can && rec.guessed === 'voix' ? '<button class="textlink" data-act="voixEcoute" style="padding:10px 0 2px">Réécouter les voix</button>' : ''}` : ''}
-  <div class="vacts"><button data-act="voixNext">Suivant ↓</button><button data-act="voixAll">Tout est juste</button>${can && rec.guessed !== 'voix' ? '<button data-act="voixEcoute">Écouter les voix</button>' : ''}</div></div>`;
-};
-
-// ---------- Au choix de la transcription ----------
-Voix.choix = () => `<div class="vchoix"><b>Qui parle ?</b><p><b>ElevenLabs</b> reconnaît les voix en les écoutant. Quelques erreurs restent possibles.</p><p><b>Groq</b> ne les reconnaît pas : l’application les propose, vous les vérifiez.</p></div>`;
-
-// ---------- Dans les exports ----------
-Voix.export = (rec, intro) => {
-  const n = reste(rec);
-  if (!n) return { intro, segs: rec.segs };
-  return { intro: `${intro}\nAttention : les voix ont été proposées par un logiciel. ${n === rec.segs.length ? 'Aucune n’a été vérifiée' : `${passages(n)} sur ${rec.segs.length} ${n > 1 ? 'n’ont pas été vérifiés' : 'n’a pas été vérifié'}`} : « voix à vérifier » le signale. Ne citez pas sans réécouter.`,
-    segs: rec.segs.map(g => douteux(rec, g) ? { ...g, t: `${g.t} · voix à vérifier` } : g) };
-};
+// 3 déc. 2026 (demande) : plus de « voix à vérifier » ni de « Juste » dans le texte. L'export le dit en une phrase, en tête.
+Voix.doute = () => false;
+Voix.marque = () => '';
+Voix.export = (rec, intro) => ({ intro: rec.guessed ? `${intro}\nQui parle a été reconnu par un logiciel : à vérifier avant de citer.` : intro, segs: rec.segs });
 
 // ---------- Écoute des voix sur l'appareil ----------
 // Après une transcription Groq (donc après un clic sur « Transcrire »), l'écoute suit d'elle-même ; elle s'arrête d'un geste
@@ -280,8 +293,9 @@ Voix.export = (rec, intro) => {
 // (corpus ESLO, 2 à 3 minutes chacune, texte de Whisper « small ») : passages justes 70 % avec la règle des questions, 92 %
 // avec l'écoute ; mots justes 77 % et 97 %. Jamais essayé sur un vrai iPhone.
 const auto = () => Reel.settings.ecoute !== false;
-Voix.apres = rec => { if (auto() && peut(rec)) setTimeout(() => { if (!Reel.job) Voix.ecouter(rec, true).catch(fail); }, 0); };
-Voix.reglage = () => `<h3 class="section">Qui parle, avec Groq<button class="infobtn" data-act="voixAide" aria-label="À quoi sert l’écoute des voix" aria-expanded="${!!Voix.aide}">i</button></h3>${Voix.aide ? '<p class="small mut" style="margin:0 2px 8px">Groq ne reconnaît pas les voix. Après le texte, l’application écoute le son ici même et propose qui parle ; rien n’est envoyé. La première fois, elle télécharge 18 Mo. Gardez la page ouverte : comptez environ un quart d’heure pour une heure de son (mesuré sur un ordinateur) ; le texte, lui, est déjà là. Désactivé : elle devine d’après les questions, avec beaucoup plus d’erreurs. Dans les deux cas, vous vérifiez.<br>Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).</p>' : ''}<div class="card"><div class="row"><span>Écouter les voix sur cet appareil</span><button class="sw ${auto() ? 'on' : ''}" data-act="voixAuto" role="switch" aria-checked="${auto()}" aria-label="Écouter les voix sur cet appareil"></button></div></div>`;
+Voix.apres = rec => { if (auto() && peut(rec) && rec.combien !== 1) setTimeout(() => { if (!Reel.job) Voix.ecouter(rec, true).catch(fail); }, 0); };
+// 3 déc. 2026 (« À quoi sert le champ qui parle avec Groq ? ») : dit en clair, et montré seulement quand Groq est le choix par défaut.
+Voix.reglage = () => `<h3 class="section">Reconnaître les voix<button class="infobtn" data-act="voixAide" aria-label="Comment les voix sont reconnues" aria-expanded="${!!Voix.aide}">i</button></h3><p class="small mut" style="margin:0 2px 8px">Groq écrit le texte, mais ne sait pas qui parle. Votre appareil peut écouter le son et le proposer.</p>${Voix.aide ? '<p class="small mut" style="margin:0 2px 8px">Rien n’est envoyé pour cela. Elle se sert du nombre de personnes que vous donnez avant de transcrire. La première fois, l’application télécharge 18 Mo. Gardez la page ouverte : comptez environ un quart d’heure pour une heure de son (mesuré sur un ordinateur) ; le texte, lui, est déjà là. Désactivé : elle devine d’après les questions, avec beaucoup plus d’erreurs. <br>Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).</p>' : ''}<div class="card"><div class="row"><span>Proposer qui parle</span><button class="sw ${auto() ? 'on' : ''}" data-act="voixAuto" role="switch" aria-checked="${auto()}" aria-label="Proposer qui parle"></button></div></div>`;
 const LONG = PHONE ? 15 : 60;   // minutes : au-delà, décoder une seule partie prendrait trop de mémoire
 const peut = rec => rec.parts.length > 0 && rec.guessed !== 'parts' && rec.segs.some(g => g.start !== undefined) && typeof Worker === 'function' && location.protocol !== 'file:';
 Voix.ecouter = async (rec, seul) => {
@@ -323,24 +337,23 @@ Voix.ecouter = async (rec, seul) => {
     if (Reel.job !== job) return;
     // Si le texte a été retouché pendant l'écoute, les repères ne correspondent plus : on ne change rien.
     const same = heard.every(p => p.at.length === rec.segs.length && p.at.every(([g, i]) => rec.segs[i] === g));
-    const found = same && heard.length ? proposer(rec.segs, heard) : null;
+    const found = same && heard.length ? proposer(rec.segs, heard, rec.combien) : null;
     stopJob(); try { localStorage.removeItem(CRASHES); } catch (e) { /* sans mémoire */ }
-    if (!same) Reel.warn = 'Le texte a été découpé autrement pendant l’écoute : les voix n’ont pas été changées. Relancez l’écoute.';
-    else if (!found) Reel.warn = 'L’écoute n’a entendu qu’une seule voix, ou deux voix trop proches. La proposition précédente est gardée.';
-    else {
+    if (!same) Reel.warn = 'Le texte a été découpé autrement pendant l’écoute : les voix n’ont pas été changées. ';
+    else if (found) {   // rien de distinct entendu : la proposition d'après les questions reste, sans message (demande du 3 déc.)
       const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
       found.segs.forEach(g => { if (g.t === null) g.t = mmss(offset(g.part || 0) + g.start); });
       const had = rec.segs.filter(g => g.fr).length, lost = had && found.segs.some(g => !g.fr);
       rec.segs.splice(0, rec.segs.length, ...found.segs);
       if (lost) Reel.warn = 'Les voix ont été écoutées. Certains passages ont été découpés : leur traduction est à refaire, avec « Traduire en français ».';
-      rec.guessed = 'voix'; Voix.undo = null;
+      rec.guessed = 'voix';
       if (current() === rec) S.sel = null;
       await Base.save(rec); refreshRow(rec);
     }
   } catch (e) {
     if (Reel.job !== job) return;
     stopJob();
-    Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? 'L’écoute des voix a besoin d’Internet la première fois (18 Mo). Les voix proposées n’ont pas changé.' : 'L’écoute des voix n’a pas pu se faire sur cet appareil. Les voix proposées n’ont pas changé : elles se vérifient à la main.';
+    Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? 'L’écoute des voix a besoin d’Internet la première fois (18 Mo). Pour changer qui parle, touchez le carré de couleur.' : 'L’appareil n’a pas pu écouter les voix. Pour changer qui parle, touchez le carré de couleur.';
     console.warn('Écoute des voix :', e);
   }
   draw();
@@ -348,51 +361,21 @@ Voix.ecouter = async (rec, seul) => {
 if (coupe) {
   const off = coupe > 1 && auto();
   if (off) { Reel.settings.ecoute = false; remember(); }
-  Reel.warn = `La dernière écoute des voix a été interrompue : l’application a été fermée, ou le téléphone a manqué de mémoire. Le texte est gardé. ${off ? 'Comme cela s’est répété, l’écoute est désactivée ; vous pouvez la remettre dans Réglages.' : '« Écouter les voix » la relance.'}`;
+  Reel.warn = `La dernière écoute des voix a été interrompue : l’application a été fermée, ou le téléphone a manqué de mémoire. Le texte est gardé. ${off ? 'Comme cela s’est répété, l’écoute est désactivée ; vous pouvez la remettre dans Réglages.' : ''}`.trim();
 }
 // Tout arrêt voulu (bouton « Arrêter », autre calcul, suppression) efface la trace : ce n'est pas une panne.
 const plainStop = stopJob;
 stopJob = note => { if (Reel.job && Reel.job.kind === 'voix') garde(''); plainStop(note); };
 
 // ---------- Gestes ----------
-const keep = rec => Base.save(rec).then(() => refreshRow(rec)).catch(fail);
 const plainAction = Reel.action;
 Reel.action = (a, el, i) => {
-  const rec = current();
   if (a === 'voixAuto') { Reel.settings.ecoute = !auto(); remember(); draw(); return true; }
   if (a === 'voixAide') { Voix.aide = !Voix.aide; draw(); return true; }
-  if (!/^voix/.test(a) || !rec || Reel.busy) return plainAction(a, el, i);
-  if (a === 'voixInfo') { Voix.open = Voix.open === rec.id ? null : rec.id; draw(); return true; }
-  if (a === 'voixOk') {
-    const g = S.segs[i]; if (!g) return true;
-    g.ok = 1; keep(rec);
-    // Seuls ce passage et le compteur sont redessinés : la page ne bouge pas sous le doigt.
-    const read = document.getElementById('read'), node = read && read.querySelector(`.seg[data-i="${i}"]`), left = document.getElementById('vleft'), n = reste(rec);
-    if (!node || !left || !n) draw(); else { node.outerHTML = segHtml(g, i, norm(S.find.trim())); left.textContent = compte(n); }
-    return true;
-  }
-  if (a === 'voixAll') {
-    const list = S.segs.filter(g => !g.ok);
-    list.forEach(g => { g.ok = 1; }); Voix.undo = { id: rec.id, list };
-    keep(rec); draw(); return true;
-  }
-  if (a === 'voixUndo') { if (Voix.undo) Voix.undo.list.forEach(g => { delete g.ok; }); Voix.undo = null; keep(rec); draw(); return true; }
-  if (a === 'voixNext') {
-    const read = document.getElementById('read'), top = read.getBoundingClientRect().top, all = [...read.querySelectorAll('.seg.vdoute')];
-    const z = zoom(), next = all.find(n => (n.getBoundingClientRect().top - top) / z > 40) || all[0];
-    if (next) read.scrollTop += (next.getBoundingClientRect().top - top) / z - 12;
-    return true;
-  }
-  if (a === 'voixEcoute') { Voix.ecouter(rec).catch(fail); return true; }
   return plainAction(a, el, i);
 };
-const plainTools = Reel.tools;
-Reel.tools = rec => plainTools(rec) + Voix.bandeau(rec);
 
 const css = document.createElement('style');
-css.textContent = `.vbox{background:var(--soft);border-left:3px solid var(--warn);border-radius:4px;padding:9px 10px 9px 12px;margin-top:8px;font-size:13px}.vtop{display:flex;justify-content:space-between;align-items:center;gap:8px}.vtop .infobtn{flex:none;margin:0}
-.vacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.vacts button{background:var(--card);color:var(--acc);border-radius:10px;padding:0 8px;min-height:40px;font-size:13px;font-weight:600}
-.seg.vdoute .av{outline:2px dashed var(--warn);outline-offset:2px}.seg .vok{float:right;background:var(--card);color:var(--warn);border:1px solid var(--line);border-radius:10px;padding:7px 11px;margin:-7px 0 -8px 8px;font-size:12.5px;font-weight:700;position:relative}.seg .vok::after{content:"";position:absolute;inset:-6px}#read{padding-top:8px}
-.vchoix{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}.vchoix p{margin-top:4px;color:var(--mut)}.vchoix p b{color:var(--ink)}`;
+css.textContent = '#read{padding-top:8px}';
 document.head.appendChild(css);
 })();

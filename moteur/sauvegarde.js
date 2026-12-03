@@ -30,11 +30,11 @@ const Sauve = {
   label(rec) {
     const s = Sauve.status(rec);
     // L'appli remet un fichier ; elle ne peut pas savoir s'il a vraiment été rangé. Seule une reprise le prouve.
-    return s === 'none' ? 'Pas encore sauvegardée' : s === 'changed' ? `Modifiée depuis la sauvegarde du ${Sauve.when(rec.backup.at)}`
-      : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}` : `Fichier ${rec.backup.how === 'downloaded' ? 'téléchargé' : 'remis à l’iPhone'} le ${Sauve.when(rec.backup.at)} · à vérifier dans Fichiers`;
+    return s === 'none' ? 'Dans l’application' : s === 'changed' ? `Modifiée depuis la sauvegarde du ${Sauve.when(rec.backup.at)}`
+      : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}` : `Fichier ${rec.backup.how === 'downloaded' ? 'téléchargé' : 'remis à l’iPhone'} le ${Sauve.when(rec.backup.at)} · à vérifier`;
   },
   // Rappel affiché avant de supprimer une interview
-  delNote: rec => Sauve.status(rec) === 'none' ? 'Elle n’a pas de fichier de sauvegarde.' : Sauve.status(rec) === 'changed' ? 'Elle a été modifiée depuis sa dernière sauvegarde.' : 'Vérifiez d’abord que son fichier de sauvegarde est bien dans Fichiers.',
+  delNote: rec => Sauve.status(rec) === 'none' ? 'Elle n’a pas de fichier de sauvegarde.' : Sauve.status(rec) === 'changed' ? 'Elle a été modifiée depuis sa dernière sauvegarde.' : 'Vérifiez d’abord que vous avez bien son fichier de sauvegarde.',
   mo: bytes => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} Go` : bytes >= 1e7 ? `${Math.round(bytes / 1e6)} Mo` : `${Math.max(0.1, bytes / 1e6).toFixed(1).replace('.', ',')} Mo`,
   live: rec => !!(Micro.r && !Micro.r.closed && Micro.r.interview.id === rec.id),
   mine: () => DATA.filter(d => d.rec && d.rec.parts.length).map(d => d.rec),
@@ -79,7 +79,22 @@ const Sauve = {
 
   // ---------- Fichier ZIP, construit par morceaux ----------
   crcTable: (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })(),
-  async crc(blob) {
+  // Le son d'une fiche ouverte est préparé d'avance : au clic, l'iPhone n'accepte d'ouvrir son menu que si le fichier vient vite.
+  sums: new WeakMap(), sounds: new Map(),
+  warm(rec) {
+    if (!rec || !rec.parts.length || Sauve.live(rec)) return;
+    const key = rec.parts.map(p => `${p.bytes || 0}-${p.ms || 0}`).join('/'), had = Sauve.sounds.get(rec.id);
+    if (had && had.key === key) return;
+    Sauve.sounds.clear();
+    const blobs = []; Sauve.sounds.set(rec.id, { key, blobs });
+    (async () => { for (let k = 0; k < rec.parts.length; k++) { const b = Sauve.readBlob(rec, k); blobs[k] = b; const v = await b; if (v) await Sauve.crc(v); } })().catch(() => Sauve.sounds.delete(rec.id));
+  },
+  partBlob(rec, k) {
+    const had = Sauve.sounds.get(rec.id), key = rec.parts.map(p => `${p.bytes || 0}-${p.ms || 0}`).join('/');
+    return had && had.key === key && had.blobs[k] ? had.blobs[k] : Sauve.readBlob(rec, k);
+  },
+  crc(blob) { if (!Sauve.sums.has(blob)) { const p = Sauve.crcNow(blob); p.catch(() => Sauve.sums.delete(blob)); Sauve.sums.set(blob, p); } return Sauve.sums.get(blob); },
+  async crcNow(blob) {
     const T = Sauve.crcTable; let c = -1;
     for (let o = 0; o < blob.size; o += 4194304) {
       const u = new Uint8Array(await blob.slice(o, o + 4194304).arrayBuffer());
@@ -137,7 +152,7 @@ const Sauve = {
 
   // ---------- Fabrication du fichier d'une interview ----------
   ext: type => /webm/.test(type) ? 'webm' : /wav/.test(type) ? 'wav' : /mpeg/.test(type) ? 'mp3' : /ogg/.test(type) ? 'ogg' : 'm4a',
-  async partBlob(rec, k) {
+  async readBlob(rec, k) {
     const list = await Base.run('chunks', 'readonly', s => s.getAll(IDBKeyRange.bound([rec.id, k], [rec.id, k, Infinity])));
     list.sort((a, b) => a.n - b.n);
     return list.length ? new Blob(list.map(c => c.data), { type: ((rec.parts[k] && rec.parts[k].type) || 'audio/mp4').split(';')[0] }) : null;
@@ -204,7 +219,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     for (const it of items) await Sauve.mark(it, how);
     Sauve.ready = null;
     for (const it of items) refreshRow(it.rec);
-    Sauve.report(items, how === 'shared' ? 'Fichier remis à l’iPhone. Ouvrez l’appli Fichiers pour vérifier qu’il est bien rangé : l’application ne peut pas le voir.' : 'Fichier téléchargé : vérifiez qu’il est bien dans Téléchargements (appli Fichiers).');
+    Sauve.report(items, how === 'shared' ? 'Fichier remis à l’iPhone. Vérifiez qu’il est bien arrivé : l’application ne peut pas le voir.' : 'Fichier téléchargé : vérifiez qu’il est bien dans Téléchargements (appli Fichiers).');
   },
   report(items, text) { Sauve.note = text; Sauve.noteId = items.length === 1 ? items[0].rec.id : 'all'; },
   fail(rec, e) {
@@ -212,20 +227,41 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     Sauve.noteId = rec ? rec.id : 'all';
   },
 
-  async saveOne(rec) {
+  // 3 déc. 2026 (demande) : trois chemins, dans cet ordre. Tous ouvrent le même menu de l'iPhone : une page web ne peut pas y choisir à
+  // la place de la personne, seulement dire quoi toucher. AirDrop d'abord : aucun serveur entre le téléphone et le Mac. Les messageries
+  // refusent les fichiers de plus de 20 à 25 Mo : dit avant d'ouvrir le menu.
+  MAIL_MAX: 20e6,
+  WAYS: [['air', 'AirDrop', 'Direct vers votre Mac, sans Internet', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
+    ['drive', 'Google Drive', 'Une copie en ligne, chez Google', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
+    ['mail', 'Mail', 'Pour une interview courte : moins de 20 Mo', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
+  ways: (act, but) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
+    : `<h3>${but ? 'Ou bien' : 'Sauvegarder cette interview'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row" data-act="${act}" data-way="${w[0]}"><span style="text-align:left"><b>${w[1]}</b><br><span class="small mut">${w[2]}</span></span><span>›</span></button>`).join('')}</div>`,
+  async saveOne(rec, way) {
     if (Sauve.working) return;
+    Sauve.way = way || 'air'; const mail = Sauve.way === 'mail';
     if (Sauve.live(rec)) { Sauve.note = 'Terminez d’abord l’enregistrement en cours.'; Sauve.noteId = rec.id; return draw(); }
     Sauve.working = rec.id; Sauve.note = ''; Sauve.ready = null; Sauve.say = 'Préparation du fichier…'; draw();
     try {
       const item = await Sauve.build(rec);
+      if (mail && item.file.size > Sauve.MAIL_MAX) { Sauve.ready = { items: [item], pending: true, heavy: true }; Sauve.working = null; return draw(); }
       await Sauve.finishDeliver([item], await Sauve.deliver([item]));
     } catch (e) { Sauve.fail(rec, e); }
-    Sauve.working = null; draw();
+    Sauve.working = null; Sauve.done(rec); draw();
+  },
+  // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
+  done(rec) { if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = null; },
+  sheet(rec) {
+    const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending, heavy = wait && Sauve.ready.heavy;
+    const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0];
+    return `<h2>${PHONE ? w[1] : 'Sauvegarder cette interview'}</h2><p class="mut" style="margin:8px 0 14px" role="status">${busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : la plupart des messageries refusent plus de 20 à 25 Mo.` : wait ? 'Le fichier est prêt.' : esc(Sauve.note)}</p>
+    ${busy ? '' : `<button class="btn ${heavy ? 'soft' : ''}" data-act="${wait ? 'bkReady' : 'bkOne'}" data-way="${w[0]}">${heavy ? 'Essayer quand même' : wait ? 'Ouvrir le menu de l’iPhone' : 'Réessayer'}</button>`}
+    ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[3]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
   },
   async saveReady() {
     const r = Sauve.ready;
     if (!r || Sauve.working) return;
     try { Sauve.ready = null; await Sauve.finishDeliver(r.items, await Sauve.deliver(r.items)); } catch (e) { Sauve.fail(r.items[0].rec, e); }
+    Sauve.done(r.items[0].rec);
     draw();
   },
   async saveAll() {
@@ -327,23 +363,11 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
 
   // ---------- Écrans ----------
   stateColor: s => s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--mut)',
-  // Carte sur la page d'une interview (juste après l'enregistrement, et avant la transcription)
-  card(rec) {
-    if (!rec.parts.length) return '';
-    const s = Sauve.status(rec), busy = Sauve.working === rec.id, w = Sauve.sizes.get(rec.id);
-    if (!Sauve.sizes.has(rec.id) && !Sauve.measuredAt) Sauve.refresh();
-    const note = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : Sauve.noteId === rec.id ? esc(Sauve.note) : '';
-    return `<div class="card pad"><b style="color:${Sauve.stateColor(s)}">${esc(Sauve.label(rec))}</b>${w ? `<span class="small mut"> · ${Sauve.mo(w)}</span>` : ''}
-    <p class="small mut" style="margin:6px 0 10px">Un seul fichier (son, texte, noms des voix, fiche), à ranger où vous voulez.</p>
-    ${Sauve.ready && Sauve.ready.pending && Sauve.ready.items.some(i => i.rec === rec) ? '<button class="btn" data-act="bkReady">Choisir où le ranger</button>'
-      : `<button class="btn soft" data-act="bkOne" ${busy ? 'disabled' : ''}>${busy ? 'Préparation…' : s === 'none' ? 'Sauvegarder cette interview' : s === 'changed' ? 'Sauvegarder les modifications' : 'Sauvegarder de nouveau'}</button>`}
-    ${note ? `<p class="small mut" style="margin-top:8px" role="status">${note}</p>` : ''}</div>`;
-  },
   // Petite pastille sur la page du texte
   chip(rec) {
-    if (!rec.parts.length) return '';
+    if (!rec.parts.length || Sauve.status(rec) === 'none') return '';
     const s = Sauve.status(rec), busy = Sauve.working === rec.id, wait = Sauve.ready && Sauve.ready.pending && Sauve.ready.items.some(i => i.rec === rec);
-    return `<div class="chips tools2"><button data-act="${wait ? 'bkReady' : 'bkOne'}" style="white-space:normal;text-align:left;color:${s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--acc)'}">${busy ? esc(Sauve.say) : wait ? 'Fichier prêt · Choisir où le ranger' : esc(Sauve.label(rec)) + (s === 'ok' ? '' : ' · Sauvegarder')}</button></div>${Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin-top:6px" role="status">${esc(Sauve.note)}</p>` : ''}`;
+    return `<div class="chips tools2"><button data-act="${wait ? 'bkReady' : 'bkOne'}" style="white-space:normal;text-align:left;color:${s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--acc)'}">${busy ? esc(Sauve.say) : wait ? 'Fichier prêt · Choisir où le ranger' : s === 'none' ? 'Sauvegarder cette interview' : esc(Sauve.label(rec)) + (s === 'ok' ? '' : ' · Sauvegarder')}</button></div>${Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin-top:6px" role="status">${esc(Sauve.note)}</p>` : ''}`;
   },
   menuRow: rec => rec.parts.length ? `<button class="row" data-act="bkOne"><span style="text-align:left">Sauvegarder cette interview<br><span class="small mut">${esc(Sauve.label(rec))}</span></span>›</button>` : '',
   // Bloc des Réglages
@@ -378,7 +402,8 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
 
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
-    if (a === 'bkOne' && rec) { Sauve.fromSettings = false; Sauve.saveOne(rec); return true; }
+    // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
+    if (a === 'bkOne' && rec) { Sauve.fromSettings = false; if (PHONE && !el.dataset.way) { S.sheet = { t: 'ways' }; draw(); return true; } S.sheet = { t: 'bk' }; Sauve.saveOne(rec, el.dataset.way); return true; }
     if (a === 'bkAt') { const r = DATA.map(d => d.rec).find(x => x && x.id === +el.dataset.id); if (r) { Sauve.fromSettings = true; Sauve.saveOne(r); } return true; }
     if (a === 'bkReady') { Sauve.saveReady(); return true; }
     if (a === 'bkAll') { Sauve.fromSettings = true; Sauve.saveAll(); return true; }

@@ -3,17 +3,13 @@
 
 const PHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches;
 const MODELS = {
-  // [identifiant, nom, en une phrase (page de l'interview), explication complète (Réglages)]
+  // [identifiant, nom, description : 3 lignes au plus sur un téléphone, la même partout]
   voice: [
-    ['groq', 'Via Groq (service tiers)', '⚡ Le texte en quelques secondes, gratuitement. Données envoyées à un service tiers (Groq, États-Unis), et traitées de manière confidentielle.',
-      'Rapide et gratuit avec votre clé : une heure d’interview est transcrite en moins d’une minute. Très bon texte, mais Groq ne reconnaît pas les voix : l’application les propose, à vérifier. Données envoyées à un service tiers (Groq, États-Unis), et traitées de manière confidentielle : son contrat lui interdit de s’en servir pour entraîner une IA.'],
-    ['scribe', 'Via ElevenLabs (service tiers)', '🎯 Le plus précis. Il reconnaît les voix en les écoutant. Données envoyées à un service tiers (ElevenLabs, États-Unis), qui peut s’en servir pour améliorer ses modèles, sauf si vous le refusez dans votre compte.',
-      'Le plus précis, et il reconnaît les voix en les écoutant (il peut se tromper). Un peu plus lent (environ une minute par heure d’interview). Offre gratuite limitée, payante ensuite. Données envoyées à un service tiers (ElevenLabs, États-Unis), qui peut s’en servir pour améliorer ses modèles, sauf si vous le refusez dans votre compte (« Data use »).'],
+    ['groq', 'Via Groq (service tiers)', '⚡ Gratuit et très rapide : une heure en moins d’une minute. Ne reconnaît pas les voix. Le son est envoyé à Groq (États-Unis).'],
+    ['scribe', 'Via ElevenLabs (service tiers)', '🎯 Le plus précis, et il reconnaît les voix. 4 h 30 gratuites par mois. Le son est envoyé à ElevenLabs (États-Unis), qui peut s’en servir.'],
     ...(PHONE
-      ? [['computer', 'Via mon ordinateur (confidentiel)', '🔒 Rien n’est envoyé à un service : votre ordinateur transcrit.',
-        'Confidentiel : rien n’est envoyé à un service. Vous envoyez le son à votre ordinateur (AirDrop), qui le transcrit lui-même avec le modèle Whisper « small », téléchargé une seule fois (environ 250 Mo). Bonne qualité ; quelques étapes à la main, et le texte reste sur l’ordinateur.']]
-      : [['local', 'Via cet ordinateur (confidentiel)', '🔒 Rien ne quitte cet ordinateur.',
-        'Confidentiel : rien ne quitte cet ordinateur. Il transcrit lui-même avec le modèle Whisper « small », téléchargé une seule fois (environ 250 Mo). Bonne qualité, plus lent qu’en ligne.']])],
+      ? [['computer', 'Via mon ordinateur (confidentiel)', '🔒 Vous envoyez le son à votre ordinateur, qui le transcrit lui-même avec le modèle Whisper (d’OpenAI), téléchargé une seule fois en local.']]
+      : [['local', 'Via cet ordinateur (confidentiel)', '🔒 Votre ordinateur transcrit lui-même avec le modèle Whisper (d’OpenAI), téléchargé une seule fois en local. Rien n’est envoyé.']])],
   text: [
     ['onnx-community/Qwen2.5-0.5B-Instruct', 'Léger', 'Qwen 2.5 0,5B · environ 510 Mo · réponses simples, erreurs fréquentes'],
     ['onnx-community/Qwen2.5-1.5B-Instruct', 'Plus capable', 'Qwen 2.5 1,5B · environ 1,6 Go · très lent, peut échouer']]
@@ -37,12 +33,12 @@ Reel.settings.demo = true; Reel.settings.places = true; Reel.settings.v = 4;
 const ONLINE = {
   groq: { name: 'Groq', store: 'a-voix-haute.groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', max: 24 * 1024 * 1024,
     hint: 'gsk_…',
-    info: 'Rapide et gratuit : une heure d’interview est transcrite en moins d’une minute, avec un très bon texte. Par rapport à ElevenLabs : Groq ne reconnaît pas les voix (l’application les propose, à vérifier) et il est un peu moins précis ; en échange, son offre gratuite est large.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers. Le contrat de Groq les traite comme confidentielles et lui interdit d’entraîner une IA avec. Le son n’est pas conservé, sauf en cas de panne ou d’abus suspecté (30 jours au plus). L’étape « Zero Data Retention » des instructions supprime aussi cette exception.',
+    info: 'Rapide et gratuit : une heure d’interview est transcrite en moins d’une minute, avec un très bon texte. Par rapport à ElevenLabs : Groq ne reconnaît pas les voix (l’application les propose, à vérifier) et il est un peu moins précis ; en échange, son offre gratuite est large.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers. Le contrat de Groq lui interdit d’entraîner une IA avec. Le son n’est pas conservé, sauf en cas de panne ou d’abus suspecté (30 jours au plus). L’étape « Zero Data Retention » des instructions supprime aussi cette exception.',
     steps: ['Ouvrez console.groq.com et créez un compte gratuit.', 'Dans le menu, touchez « API Keys », puis « Create API Key ».', 'Copiez la clé affichée : elle commence par « gsk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé ».', 'Touchez « Tester la clé », mode Avion désactivé.', 'Conseillé : sur console.groq.com, dans « Settings », ouvrez « Data Controls » et activez « Zero Data Retention » : Groq ne garde alors plus rien du son ni du texte.'],
     auth: key => ({ Authorization: `Bearer ${key}` }), check: 'https://api.groq.com/openai/v1/models' },
   scribe: { name: 'ElevenLabs', store: 'a-voix-haute.eleven', url: 'https://api.elevenlabs.io/v1/speech-to-text', max: 0,
     hint: 'sk_…',
-    info: 'Le plus précis, et il reconnaît les voix en les écoutant (il peut se tromper). Par rapport à Groq : il est un peu plus lent (environ une minute par heure d’interview), son offre gratuite est petite et réservée à un usage non professionnel, et il devient payant ensuite.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers, qui les conserve et peut s’en servir pour entraîner ses modèles. Vous pouvez refuser l’entraînement (dernière étape des instructions) ; la non-conservation est réservée à leur offre Entreprise.',
+    info: 'Le plus précis, et il reconnaît les voix en les écoutant. Par rapport à Groq : il est un peu plus lent (environ une minute par heure d’interview), 4 h 30 de transcription par mois sont gratuites, pour un usage non professionnel ; au-delà, il est payant.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers, qui les conserve et peut s’en servir pour entraîner ses modèles. Vous pouvez refuser l’entraînement (dernière étape des instructions) ; la non-conservation est réservée à leur offre Entreprise.',
     steps: ['Ouvrez elevenlabs.io et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé ».', 'Touchez « Tester la clé », mode Avion désactivé.', 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
     auth: key => ({ 'xi-api-key': key }), check: 'https://api.elevenlabs.io/v1/user' }
 };
@@ -163,7 +159,7 @@ async function begin(interview, agreed, quiet) {
     await Micro.start(interview);
   } catch (e) {
     if (e && e.name === 'Abandon') return false;
-    if (fresh) { await Base.erase(interview.id).catch(() => {}); Object.assign(S, { ready: false, screen: from === 'record' ? 'welcome' : from }); }
+    if (fresh) { await Base.erase(interview.id).catch(() => {}); Object.assign(S, { ready: false, screen: from }); }
     if (!quiet) { const [title, text] = micError(e); S.sheet = { t: 'error', title, text }; draw(); }
     return false;
   }
@@ -302,7 +298,8 @@ async function pcm(blob) {
 }
 // Aucun des moteurs ne dit qui parle. Proposition simple, À VÉRIFIER : un passage qui se termine par une question est
 // attribué à la première voix (celle qui interroge), les autres à la deuxième. La page le dit sous la transcription.
-function guessVoices(segs) { for (const g of segs) g.s = /\?[\s»"”']*$/.test(g.x) ? 0 : 1; }
+function guessVoices(segs, combien) { for (const g of segs) g.s = combien === 1 ? 0 : /\?[\s»"”']*$/.test(g.x) ? 0 : 1; }
+const enoughNames = rec => { while (rec.names.length < (rec.combien || 0)) rec.names.push(`Interlocuteur ${rec.names.length + 1}`); };
 // Ce que l'on sait déjà de l'interview (sujet, lieu, noms des voix) aide Whisper à bien écrire les noms propres.
 // Rien d'autre n'est ajouté ; sans information, aucune consigne n'est envoyée.
 function groqHint(rec) {
@@ -368,7 +365,7 @@ async function transcribeOnline(rec, svc) {
             ['timestamp_granularities[]', 'word'], ['timestamp_granularities[]', 'segment'], ...(hint ? [['prompt', hint]] : [])]);
         } else {
           // Le modèle le plus récent d'abord ; s'il est refusé (422), le précédent, cité en exemple dans leur documentation.
-          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word']];
+          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word'], ...(rec.combien ? [['num_speakers', String(rec.combien)]] : [])];
           r = await send(fields('scribe_v3'));
           if (r.status === 422 || r.status === 400) r = await send(fields('scribe_v2'));
         }
@@ -410,12 +407,14 @@ async function transcribeOnline(rec, svc) {
     if (detected) rec.lang = detected;
     if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
     // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
-    if (svc === 'groq') { guessVoices(found); rec.guessed = true; }
+    if (rec.combien === 1) { guessVoices(found, 1); rec.guessed = false; }
+    else if (svc === 'groq') { guessVoices(found); rec.guessed = true; }
     else {
       rec.guessed = n > 1 ? 'parts' : false;
       const most = found.reduce((m, g) => Math.max(m, g.s), 0);
       while (rec.names.length <= most) rec.names.push(`Interlocuteur ${rec.names.length + 1}`);
     }
+    enoughNames(rec);
     rec.segs = found; rec.ready = false;
     chapters(rec);
     await Base.save(rec);
@@ -463,13 +462,14 @@ async function transcribe(rec) {
     // L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète.
     delete rec.partial;
     if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return; }
-    guessVoices(found); rec.guessed = true;
+    guessVoices(found, rec.combien); rec.guessed = rec.combien !== 1; enoughNames(rec);
     rec.segs = found; rec.ready = false;
     chapters(rec);
     await Base.save(rec);
     refreshRow(rec);
     const i = DATA.findIndex(d => d.rec === rec);
     if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '' });
+    if (window.Voix) Voix.apres(rec);
   });
 }
 function translate(rec) {
@@ -566,10 +566,16 @@ draw = () => {
 // ---------- Écrans remplacés ----------
 const demo = { process: V.process, settings: V.settings, home: V.home };
 const SLEEPY = PHONE ? 'Cet iPhone peut éteindre l’écran, ce qui couperait le micro. Dans ses réglages : Luminosité et affichage > Verrouillage automatique > Jamais.' : 'L’écran peut s’éteindre, ce qui peut couper le micro : réglez la mise en veille de l’appareil.';
-V.record = () => S.ready && !S.live ? `${nav('home')}${message()}
+const AVION = 'Un appel, un message ou une alarme peut couper le micro et interrompre l’enregistrement.';
+// 3 déc. 2026 (demandes) : plus de fenêtre « Avant d'enregistrer ». « Enregistrer une interview » mène ici, prêt ; rien ne démarre
+// avant le bouton rouge.
+V.record = () => !S.ready && !S.live ? `${nav(S.back && S.back !== 'record' ? S.back : 'welcome')}${message()}
+ <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">PRÊT</b><div class="time">${clock(0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" style="padding:0 24px">${AVION}</p>${Reel.beforeStart()}</div>
+ <div class="ctl"><button class="main" data-act="start" aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button></div>`
+ : S.ready && !S.live ? `${nav('home')}${message()}
  <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">OUVERTURE DU MICRO…</b><div class="time">${clock(0)}</div><p class="mut small" style="padding:0 24px">Rien n’est encore enregistré. Si l’iPhone demande le micro, touchez « Autoriser ».</p></div>`
  : `${nav('home', '<button class="delbig" data-act="discard">Supprimer</button>')}${S.agreed ? '' : '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>'}${message()}
- <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:${S.stopped || S.paused ? '#ffc46b' : '#ff8173'};letter-spacing:1px;font-size:13px">${S.stopped ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : '● ENREGISTREMENT'}</b><div class="time" data-time>${clock(S.sec)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" id="saved">${S.stopped ? 'Reprenez : la suite s’ajoute à la fin.' : 'Sauvegarde sur cet appareil toutes les 3 secondes'}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !S.stopped ? `<p class="small" style="color:#ffc46b;padding:0 24px">${SLEEPY}</p>` : ''}</div>
+ <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:${S.stopped || S.paused ? '#ffc46b' : '#ff8173'};letter-spacing:1px;font-size:13px">${S.stopped ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : '● ENREGISTREMENT'}</b><div class="time" data-time>${clock(S.sec)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" id="saved" style="padding:0 24px">${S.stopped ? 'Reprenez : la suite s’ajoute à la fin.' : AVION}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !S.stopped ? `<p class="small" style="color:#ffc46b;padding:0 24px">${SLEEPY}</p>` : ''}</div>
  ${S.stopped ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn" style="background:#2a2745" data-act="finish">Terminer</button></div>`
  : `<div class="ctl"><button data-act="mark"><span>${ic.flag}</span>Repère</button><button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button><button data-act="finish"><span>${ic.stop}</span>Terminer</button></div>`}`;
 
@@ -579,16 +585,18 @@ const choose = (kind) => { const m = modelName(kind, Reel.settings[kind]); retur
 // Ligne ajoutée au menu d’une interview enregistrée : le modèle de transcription utilisé.
 Reel.menuExtra = () => { if (!current()) return ''; const m = modelName('voice', Reel.settings.voice);
   return `<button class="row" data-act="again"><span style="text-align:left">Reprendre l’enregistrement<br><span class="small mut">La suite s’ajoute à la fin de cette interview</span></span>›</button><button class="row" data-go="settings"><span style="text-align:left">Modèle de transcription<br><span class="small mut">${m[1]} : ${m[2]}.</span></span>›</button>${Sauve.menuRow(current())}`; };
+// 3 déc. 2026 (demande) : un seul choix visible ; un appui l'ouvre, et chaque mode touché montre sa description.
+const choices = rec => { const on = whereFor(rec), open = Reel.whereOpen === rec.id, list = open ? MODELS.voice : MODELS.voice.filter(m => m[0] === on);
+  return `<div class="card">${list.map(m => `<button class="row" data-act="${open && m[0] !== on ? 'where' : 'whereOpen'}" data-v="${m[0]}" aria-expanded="${open && m[0] === on}"><span style="text-align:left"><b>${m[1]}</b>${open && m[0] === on ? `<br><span class="small mut">${m[2]}</span>` : ''}</span><span>${open ? (m[0] === on ? '✓' : '') : '›'}</span></button>`).join('')}</div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
   const busy = Reel.job && Reel.job.id === rec.id && Reel.job.kind === 'transcribe';
   const redo = rec.segs.length > 0;
   return `${nav(redo ? 'text' : 'home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><div style="display:flex;align-items:center;gap:10px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview" style="flex:1;min-width:0"><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}</span></span></button>${redo ? '' : `<button class="round" data-act="delHere" aria-label="Supprimer cette interview" style="flex:none;color:var(--rec)">${ic.trash}</button>`}</div>
-  ${redo ? '' : player(rec)}${message()}${Sauve.card(rec)}
-  ${busy ? jobBox() : `<h3 style="margin-top:28px">Choix de la transcription</h3><div class="chips" style="flex-wrap:wrap">${MODELS.voice.map(m => `<button class="${whereFor(rec) === m[0] ? 'on' : ''}" data-act="where" data-v="${m[0]}">${m[1]}</button>`).join('')}</div>
+  ${redo ? '' : player(rec)}${message()}
+  ${busy ? jobBox() : `<h3 style="margin-top:28px">Choix de la transcription</h3>${choices(rec)}
   <button class="btn" data-act="transcribe" style="margin-top:16px">${whereFor(rec) === 'computer' ? 'Envoyer la bande audio' : rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
-  <p class="small mut" style="margin-top:10px">${(MODELS.voice.find(m => m[0] === whereFor(rec)) || MODELS.voice[0])[2]}</p>${window.Voix ? Voix.choix() : ''}
   ${rec.segs.length && whereFor(rec) !== 'computer' ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}</div>${tabs('home')}`;
 };
 
@@ -601,7 +609,6 @@ function player(rec) {
   <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button><input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>`;
 }
 Reel.beforeStart = () => `${Sauve.spaceWarn() ? `<p class="small" style="color:var(--warn);margin:12px 2px 0">${esc(Sauve.spaceWarn())}</p>` : ''}${Micro.sleepy ? `<p class="small" style="color:var(--warn);margin:12px 2px 0">${SLEEPY}</p>` : ''}`;
-Reel.placeNote = rec => ONLINE[whereFor(rec)] ? '<div class="field"><small>Le nom du lieu est envoyé à Wikipédia pour trouver une photo. Rien d’autre ne part.</small></div>' : '';
 Reel.player = player;
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
 Reel.trio = rec => Reel.job && Reel.job.id === rec.id ? '' : trio(rec.ready, true);
@@ -645,10 +652,10 @@ V.settings = () => {
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
   return `<div class="news"><div class="scroll"><h1 style="margin-top:10px">Réglages<button class="infobtn" data-act="info" aria-label="À propos des calculs" aria-expanded="${!!Reel.info}">i</button></h1>
   ${Reel.info ? '<p class="small mut" style="margin-top:6px">Le choix fait ici s’applique par défaut ; vous pouvez le changer pour chaque interview, sur sa page, avant de la transcrire.</p>' : ''}
-  <h3 class="section">Transcription par défaut</h3><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
-    ? `<button class="row" data-act="model" data-kind="voice" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[3]}</span></span><span>${Reel.settings.voice === m[0] ? '✓' : ''}</span></button>`
+  <h3 class="section">Transcription par défaut</h3><p class="small mut" style="margin:0 2px 8px">Choisissez le mode selon la qualité attendue, le nombre de voix à reconnaître et la confidentialité de vos données.</p><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
+    ? `<button class="row" data-act="model" data-kind="voice" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2]}</span></span><span>${Reel.settings.voice === m[0] ? '✓' : ''}</span></button>`
     : `<button class="row" data-act="voiceOpen" aria-expanded="false"><span style="text-align:left"><b>${m[1]}</b></span><span>›</span></button>`).join('')}</div>
-  ${window.Voix ? Voix.reglage() : ''}${keyRows()}
+  ${window.Voix && Reel.settings.voice === 'groq' ? Voix.reglage() : ''}${keyRows()}
   ${Sauve.settings()}${Sauve.qualityRow()}
   <h3 class="section">Importer un son<button class="infobtn" data-act="importInfo" aria-label="À quoi sert l’import" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<p class="small mut" style="margin:0 2px 8px">Pour faire entrer dans l’application un son enregistré ailleurs. C’est aussi l’étape 3 de « Via mon ordinateur » : sur l’ordinateur, on importe ici les fichiers envoyés depuis l’iPhone. Plusieurs fichiers choisis ensemble forment une seule interview.</p>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer une interview déjà enregistrée</span><span>↑</span><input id="import" type="file" multiple accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
   ${HorsLigne.row()}
@@ -660,6 +667,10 @@ sheet = () => {
   const k = S.sheet, rec = current();
   const wrap = h => `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`;
   if (k && k.t === 'error') return wrap(`<h2>${esc(k.title || 'Enregistrement impossible')}</h2><p class="mut" style="margin:8px 0 16px">${esc(k.text)}</p><button class="btn" data-act="close2">Compris</button>`);
+  if (k && k.t === 'combien' && rec) return wrap(`<h2>Combien de personnes ont parlé ?</h2><p class="mut small" style="margin:6px 0 14px">Vous compris.</p><div class="combien">${[1, 2, 3, 4, 5, 6].map(n => `<button data-act="combien" data-v="${n}" class="${rec.combien === n ? 'on' : ''}">${n}</button>`).join('')}</div><button class="textlink" data-act="combien" data-v="0" style="display:block;margin:16px auto 0">Je ne sais pas</button>`);
+  if (k && k.t === 'bk' && rec) return wrap(Sauve.sheet(rec));
+  if (k && k.t === 'ways' && rec) { Sauve.warm(rec); return wrap(Sauve.ways('bkOne').replace('<h3>', '<h2 style="margin-bottom:12px">').replace('</h3>', '</h2>')); }
+  if (k && k.t === 'meta' && rec) Sauve.warm(rec);
   if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Réglages → Importer une interview déjà enregistrée → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">« Via cet ordinateur », puis Transcrire. Modèle Whisper « small », téléchargé une fois. Le texte reste sur l’ordinateur.</span></span></div>${rec ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
   if (k && k.t === 'export' && !rec) {
     const row = (v, label) => `<button class="row" data-act="file" data-v="${v}"><span>${label}</span>↓</button>`;
@@ -734,7 +745,7 @@ Reel.action = (a, el, i) => {
   if (Reel.busy && a !== 'jobStop') return true;   // « Arrêter » doit marcher pendant un envoi
   const rec = current(), done = p => { Reel.busy = true; Promise.resolve(p).catch(fail).finally(() => { Reel.busy = false; }); return true; };
   if (Sauve.action(a, el, rec)) return true;
-  // « Démarrer l'enregistrement » démarre vraiment : une fois ce bouton touché, on peut poser le téléphone.
+  // Le bouton rouge « Démarrer » démarre vraiment : une fois touché, on peut poser le téléphone.
   if (a === 'start' || a === 'go') return done(record(null, true));
   if (a === 'quick') return done(record(null, false));
   if (a === 'again' && rec) { S.sheet = null; return done(record(rec, true)); }
@@ -788,11 +799,15 @@ Reel.action = (a, el, i) => {
     return true;
   }
   if (!rec) return false;
-  if (a === 'transcribe') { if (whereFor(rec) === 'computer') { S.sheet = { t: 'later' }; draw(); return true; } return done(transcribe(rec)); }
+  // 3 déc. 2026 (demande) : d'abord combien de personnes ont parlé. ElevenLabs reçoit ce nombre ; Whisper (Groq, ordinateur) n'a pas
+  // ce réglage : il sert à l'écoute des voix qui suit, sur l'appareil.
+  if (a === 'transcribe') { S.sheet = { t: whereFor(rec) === 'computer' ? 'later' : 'combien' }; draw(); return true; }
+  if (a === 'combien') { rec.combien = +el.dataset.v || 0; S.sheet = null; draw(); return done(Base.save(rec).then(() => transcribe(rec))); }
   if (a === 'later') { S.sheet = { t: 'later' }; draw(); return true; }
   if (a === 'translate') { translate(rec); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
   if (a === 'timing') { Reel.timingOpen = Reel.timingOpen === rec.id ? null : rec.id; draw(); return true; }
+  if (a === 'whereOpen' && rec) { Reel.whereOpen = Reel.whereOpen === rec.id ? null : rec.id; draw(); return true; }
   if (a === 'where') { rec.where = el.dataset.v; return done(Base.save(rec).then(() => draw())); }
   if (a === 'lang') { rec.lang = el.dataset.v; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'autoChap') {
@@ -817,6 +832,7 @@ Reel.action = (a, el, i) => {
     if (Lecteur.key === rec.id + '/' + k && !Lecteur.audio.paused) { Lecteur.audio.pause(); return true; }
     return done(Lecteur.play(rec, k));
   }
+  if (a === 'listen2') { S.sheet = null; a = 'listen'; }
   if (a === 'listen') {
     const g = S.segs[S.sel];
     Reel.part = { id: rec.id, k: g.part }; Lecteur.stop(); draw();
@@ -845,7 +861,9 @@ setInterval(() => {
   if (!running || level > 2 || !r.measure) heard = Date.now();
   const saved = document.getElementById('saved'), sound = document.getElementById('sound');
   if (running && saved) {
-    if (r.saved) saved.textContent = `Sauvegardé il y a ${Math.round((Date.now() - r.saved) / 1000)} s`;
+    // Le son est écrit toutes les 3 secondes ; on n'en parle que si cela tarde (3 déc. 2026, demande : la phrase du micro à la place).
+    const late = r.saved ? Math.round((Date.now() - r.saved) / 1000) : 0;
+    saved.textContent = late > 12 ? `Dernière sauvegarde il y a ${late} s` : AVION;
   }
   if (sound && Date.now() - heard > 5000) sound.textContent = 'Aucun son détecté : vérifiez le micro.';
 }, 150);
