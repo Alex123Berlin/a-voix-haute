@@ -38,7 +38,7 @@ h3{font-size:12px;font-weight:600;color:var(--mut);margin:18px 2px 8px;text-tran
 .search{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:11px 14px;margin:14px 0 10px;box-shadow:0 1px 6px #0000000a;color:var(--mut)}
 .search input{border:0;outline:0;background:transparent;width:100%;color:var(--ink)}
 .chips{display:flex;gap:7px;overflow-x:auto;flex:none}.chips::-webkit-scrollbar{display:none}
-.chips button{white-space:nowrap;border-radius:20px;padding:6px 13px;font-size:13px;background:var(--card);color:var(--mut)}.chips button.on{background:var(--ink);color:var(--bg)}.chips.filtres{flex-wrap:nowrap;gap:clamp(4px,1.4vw,6px)}.chips.filtres button{padding:6px clamp(6px,2.4vw,10px);font-size:clamp(11.5px,3.3vw,12.5px);flex:none}.chips.filtres .vue{width:34px;height:32px;padding:0;display:grid;place-items:center;border-radius:8px;color:var(--acc)}.chips .vue .ic{width:17px;height:17px}
+.chips button{white-space:nowrap;border-radius:20px;padding:6px 13px;font-size:13px;background:var(--card);color:var(--mut)}.chips button.on{background:var(--ink);color:var(--bg)}.chips.filtres{flex-wrap:nowrap;justify-content:space-between;margin:0 2px;gap:clamp(4px,1.4vw,6px)}.chips.filtres button{padding:6px clamp(6px,2.4vw,10px);font-size:clamp(11.5px,3.3vw,12.5px);flex:none}.chips.filtres .vue{width:34px;height:32px;padding:0;display:grid;place-items:center;border-radius:8px;color:var(--acc)}.chips .vue .ic{width:17px;height:17px}
 .item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}.item:last-child{border:0}
 .av{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none;color:#1c1a2e}
 .item .t{min-width:0;flex:1}.item .t>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -53,7 +53,14 @@ h3{font-size:12px;font-weight:600;color:var(--mut);margin:18px 2px 8px;text-tran
 .rec{background:#17152b;color:#fff}.rec .mut{color:#a7a3c4}
 .time{font-size:64px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-1px}
 .meter{display:flex;align-items:center;justify-content:center;gap:4px;height:130px}.meter i{width:5px;height:6px;border-radius:3px;background:linear-gradient(#ffb4a8,#ef5b4c);transition:height .13s}
-.ctl{display:flex;justify-content:space-around;align-items:center;padding:0 24px 40px}
+/* Le bouton rouge reste toujours à l'écran : s'il manque de la hauteur, la jauge du son se réduit, puis le milieu défile. */
+.recmid{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:14px}.recmid>*{flex:none}.recmid>.meter{flex:0 1 130px;min-height:10px;overflow:hidden}.recmid>.placebox{margin:0 20px}.recmid .warn,.recmid .warnc{color:#ffc46b}
+/* Zone de toucher d'au moins 44 points, invisible, autour des petits boutons dont le dessin ne change pas. */
+.round,.infobtn,.find button,.seg button.av,.trio button,.undo button,.textlink,.joint button{position:relative}
+.round::before,.infobtn::before,.find button::before,.seg button.av::before,.xclose::before,.star::before,.sw::before,.trio button::before,.undo button::before,button.textlink::before,.joint button::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.chips button{min-height:40px}
+.joint{display:flex;flex-direction:column;gap:4px;margin:4px 0 16px;padding:10px 12px;border-radius:8px;border-left:4px solid var(--warn);background:var(--soft);font-size:13px}.joint div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.joint button{padding:9px 12px;border-radius:18px;background:var(--card);color:var(--acc);font-weight:700;font-size:13px}
+.ctl{flex:none;display:flex;justify-content:space-around;align-items:center;padding:14px 24px 40px}
 .ctl button{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;color:#c9c6e0}
 .ctl span{width:62px;height:62px;border-radius:50%;background:#2a2745;display:grid;place-items:center;color:#fff}
 .ctl .main span{width:104px;height:104px;background:var(--rec);box-shadow:0 0 0 10px #ef5b4c2e}.ctl .main .ic{width:38px;height:38px}
@@ -204,9 +211,19 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 #tx{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:16px/1.45 -apple-system,sans-serif;resize:vertical}
 .combien{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.combien button{height:52px;border-radius:14px;background:var(--card);font-size:20px;font-weight:700;box-shadow:0 1px 6px #0000000a}.combien button.on{background:var(--acc);color:#fff}
 /* 3 déc. 2026 (demande) : balayer une ligne avec le doigt pour la supprimer, comme dans une boîte mail. */
-.mag.rows .story{touch-action:pan-y}.story.glisse{background:var(--rec)}.story.glisse::before,.story.glisse::after{content:"Supprimer";position:absolute;top:50%;transform:translateY(-50%);color:#fff;font:700 13px/1 -apple-system,sans-serif;opacity:.75}
-.story.glisse::before{left:16px}.story.glisse::after{right:16px}.story.glisse.assez::before,.story.glisse.assez::after{opacity:1;font-size:15px}
+.mag.rows .story{touch-action:pan-y}.story.glisse{background:var(--rec)}.story.glisse::after{content:"Supprimer";position:absolute;top:50%;transform:translateY(-50%);color:#fff;font:700 13px/1 -apple-system,sans-serif;opacity:.75}
+.story.glisse::after{right:16px}.story.glisse.assez::after{opacity:1;font-size:15px}
 .story.glisse .open{position:relative;z-index:1;background:var(--card);border-radius:4px}.story.glisse .star{z-index:2}.story.lache .open,.story.lache .star{transition:transform .18s}
+/* 3 déc. 2026 (demande) : « Récupérer » pendant 5 minutes ; filtres répartis sur toute la largeur du trait noir */
+#gone{max-height:150px;overflow-y:auto}#gone .undo span{min-width:0}#gone .undo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#gone .undo button{min-height:44px}
+/* 3 déc. 2026 (demande) : page Interviews, bouton rouge à gauche du logo ; même effet que le logo */
+.recdot{position:absolute;top:4px;right:60px;z-index:1;width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}.recdot i{width:26px;height:26px;border-radius:50%;border:2px solid #c8102e;background:radial-gradient(circle,#c8102e 0 7.5px,transparent 8px)}
+@media (max-width:500px){.recdot{top:calc(20px + env(safe-area-inset-top))}}
+/* Accueil : plus petit à l'œil, mais toujours 44 points à toucher, sans agrandir la ligne */
+.duo{display:flex;align-items:center;gap:2px}.recdot.mini{position:relative;top:auto;right:auto;margin:-13px 0}.recdot.mini i{width:18px;height:18px;border-width:1.5px;background:radial-gradient(circle,#c8102e 0 5px,transparent 5.5px)}
+.placebox{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:12px 14px;border-radius:8px;background:#fdecea;color:#171410;border-left:4px solid #c8102e;text-align:left;font-size:13.5px;line-height:1.4}.placebox b{font-size:16px;color:#c8102e}.placebox .btn{margin-top:4px;padding:11px}
+.bkrow{display:flex;align-items:center;border-top:1px solid var(--line)}.bkrow .pick{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 4px 12px 14px;text-align:left}.bkrow .pick i{flex:none;width:24px;height:24px;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;font:700 15px/1 -apple-system,sans-serif;color:#fff}.bkrow .pick[aria-checked=true] i{background:var(--acc);border-color:var(--acc)}.bkrow .pick span{min-width:0}.bkrow .pick b,.bkrow .pick span span{display:block}.bkrow .jeter{flex:none;width:48px;height:48px;display:grid;place-items:center;color:var(--rec)}
+.bkrow.ask{flex-wrap:wrap;gap:8px;padding:12px 14px}.bkrow.ask p{width:100%;margin:0}.bkrow.ask button{border-radius:4px;padding:10px 16px;font-weight:700}.bkrow .yes{background:var(--rec);color:#fff}.bkrow .no{background:var(--soft);color:var(--acc)}.bkfoot{border-top:1px solid var(--line);padding:14px}
 /* Sur un téléphone : plein écran, sans le cadre dessiné, en respectant l'encoche et la barre du bas. */
 @media (max-width:500px){
  body{padding:0;background:var(--bg)}
@@ -322,22 +339,24 @@ const LIBRARY = [
  ['photos/14.jpg','Énergie','solaire energie climat start entreprise innov panneau ecolog'],
  ['photos/15.jpg','Micro','micro radio podcast emission']]
 // Image par défaut : toujours une photo (jamais le logo), carnet ou conversation selon l'interview.
-const DEFAULTS = LIBRARY.map(p=>p[0])
+const DEFAULTS = [...LIBRARY.map(p=>p[0]),'photos/16.jpg','photos/17.jpg']
 // Choix de l'image, sans texte : les mots du titre, puis un thème qui revient dans les paroles (au moins 3 fois ;
 // une seule fois suffit dans une interview de moins de 300 mots),
 // puis la photo du lieu si elle a été trouvée, sinon le dessin par défaut.
-function pickPhoto(title, place, segs, seed, placeSrc){
+const pickPhoto = (title, place, segs, seed, placeSrc) => themes(title,segs)[0] || placeSrc || DEFAULTS[Math.abs(Math.floor(+seed||0))%DEFAULTS.length]
+// Les photos qui vont avec le sujet, de la meilleure à la moins bonne.
+function themes(title, segs){
   const words = v => String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+/g)||[]
   const named = words(title), said = words((segs||[]).map(g=>g.x).join(' ').slice(0,20000))
-  let best='', top=0
+  const found=[]
   for(const [src,,keys] of LIBRARY){ const k=keys.split(' ').filter(Boolean); if(!k.length) continue
     const hits = list => list.filter(w=>k.some(key=>key.length<=3?w==key:w.startsWith(key))).length
     const spoken = hits(said), score = hits(named)*50 + (spoken>=(said.length<300?1:3)?spoken:0)
-    if(score>top){top=score;best=src} }
-  return best || placeSrc || DEFAULTS[Math.abs(Math.floor(+seed||0))%DEFAULTS.length]
+    if(score>0) found.push([score,src]) }
+  return found.sort((a,b)=>b[0]-a[0]).map(x=>x[1])
 }
 const TINT = ['#d9d4fb','#ffd9d2','#cdeedd','#ffe7b8','#cfe6fb','#f5d5ee']
-const ini = n => n.replace('Dr. ','').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase()
+const ini = n => String(n||'?').replace('Dr. ','').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase()
 const esc = v => String(v).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
 const norm = v => v.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()
 const clock = n => [n/3600,n%3600/60,n%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')
@@ -381,7 +400,7 @@ const talks = SAID.map((x,i)=> i===0 ? S.first : [{s:0,t:'00:03',x:'Pouvez-vous 
 S.segs = talks[0]
 const COL = ['#d9d4fb','#ffd9d2','#cdeedd','#ffe7b8','#cfe6fb','#f5d5ee']
 const nav = (go,right='') => `<div class="nav"><button class="round" data-go="${go}" aria-label="Retour">${ic.back}</button>${right||'<span></span>'}</div>`
-const STATE = {'à transcrire':'var(--acc)','à compléter':'var(--rec)','prête':'var(--ok)','à relire':'var(--warn)','en cours':'var(--acc)'}
+const STATE = {'suite à transcrire':'var(--acc)','à transcrire':'var(--acc)','à compléter':'var(--rec)','prête':'var(--ok)','à relire':'var(--warn)','en cours':'var(--acc)'}
 function excerpt(d,lines){
   const q=norm(S.q.trim()); if(!q||norm(d.slice(0,6).join(' ')).includes(q)) return ''
   const line=lines.find(l=>norm(l).includes(q)); if(!line) return ''
@@ -399,8 +418,9 @@ const frameOf = q => (window.CADRAGE||{})[(window.PORTRAITS||{})[q[1].replace(/^
 let QUOTE = QUOTES[Math.floor(Math.random()*QUOTES.length)], FACE = faceOf(QUOTE), NEXT = null
 try{ const k=JSON.parse(localStorage.getItem(NEXT_KEY)||'null'), q=k&&QUOTES.find(x=>x[0]===k.q)
   if(q&&/^data:image\//.test(k.src)){ QUOTE=q; FACE=k.src } }catch(e){}
-function prepareNext(){ let q; do q=QUOTES[Math.floor(Math.random()*QUOTES.length)]; while(q===QUOTE&&QUOTES.length>1)
-  const next=NEXT={q,src:faceOf(q)}, pre=new Image(); pre.src=next.src; next.pre=pre
+// Un portrait absent ou injoignable n'est jamais montré : une autre phrase est essayée (6 fois au plus), puis la photo de rue.
+function prepareNext(tries=6){ let q; do q=QUOTES[Math.floor(Math.random()*QUOTES.length)]; while(q===QUOTE&&QUOTES.length>1)
+  const next=NEXT={q,src:faceOf(q)}, pre=new Image(); pre.onerror=()=>{ if(NEXT!==next) return; if(tries>1) prepareNext(tries-1); else next.src=STREET }; pre.src=next.src; next.pre=pre
   fetch(next.src).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{ const f=new FileReader()
     f.onload=()=>{ if(NEXT!==next) return; next.src=f.result; try{ localStorage.setItem(NEXT_KEY,JSON.stringify({q:q[0],src:f.result})) }catch(e){} }
     f.readAsDataURL(b) }).catch(()=>{}) }
@@ -409,7 +429,8 @@ prepareNext()
 // Les anciennes adresses de portraits (Wikipédia) gardées sur l'appareil ne servent plus.
 try{ Object.keys(localStorage).filter(k=>k.startsWith('face:')).forEach(k=>localStorage.removeItem(k)) }catch(e){}
 // En lignes par défaut (3 déc. 2026) ; nouveau nom de réglage, pour que ce défaut vaille aussi pour qui avait l'ancien.
-try{S.view=localStorage.getItem('avh.vue')||'rows'}catch(e){S.view='rows'}
+S.view='rows'   // 3 déc. 2026 (demande) : en lignes à chaque ouverture ; le bouton change l'affichage jusqu'à la fermeture
+try{localStorage.removeItem('avh.vue')}catch(e){}
 const tabs = on => `<div class="tabs"><button class="${on=='welcome'?'on':''}" data-go="welcome">${ic.house}Accueil</button><button class="${on=='home'?'on':''}" data-go="home">${ic.file}Interviews</button><button class="${on=='settings'?'on':''}" data-go="settings">${ic.gear}Réglages</button></div>`
 const liveBar = () => S.live?`<div class="liverow"><button class="live" data-act="back"><span>●</span><b>${S.stopped?'Enregistrement arrêté':S.paused?'En pause':'Enregistrement en cours'}</b><span data-time style="color:#fff;font-weight:400">${clock(S.sec)}</span>›</button><button class="round" data-act="discard" aria-label="Supprimer l’enregistrement en cours" style="color:var(--rec)">${ic.trash}</button></div>`:''
 const marked = (text,q) => { if(!q) return esc(text); const n=norm(text); let out='', from=0, at
@@ -444,7 +465,7 @@ const cutSeg=(g,i,k)=>{ // coupe un passage après sa phrase n° k : rend [avant
 function dropAt(ti,tk){ const m=S.move, L=S.segs, g=L[m.i]; S.move=null; if(!g) return
   const all=sentences(g.x), whole=m.all||all.length<2, T=ti<0?null:L[ti]
   if(whole&&T===g) return
-  S.moved={cur:S.cur,segs:JSON.parse(JSON.stringify(L))}
+  S.moved={of:S.segs,segs:JSON.parse(JSON.stringify(L))}
   const heading=at=>{ const n=L[at+1]; if(g.ch&&n&&!n.ch) n.ch=g.ch }   // le titre de chapitre reste à sa place
   if(whole){ heading(m.i); const one={...g,ch:undefined}; L.splice(m.i,1)
     if(!T){ if(L[0]&&L[0].ch){ one.ch=L[0].ch; delete L[0].ch } L.unshift(one); return }
@@ -474,7 +495,7 @@ function fixSheet(){ const f=S.fix
   return `<h2>« ${esc(f.from)} » → « ${esc(f.to)} »</h2><p class="small mut" style="margin-top:4px">${esc(S.names[g.s])} · ${esc(g.t)} · encore ${left} endroit${left>1?'s':''}</p><div class="fixbox">${a?'…':''}${esc(g.x.slice(a,f.cur.at))}<mark>${esc(g.x.substr(f.cur.at,f.cur.len))}</mark>${esc(g.x.slice(f.cur.at+f.cur.len,b))}${b<g.x.length?'…':''}</div><button class="btn" data-act="fixYes">Remplacer</button><button class="btn soft" data-act="fixNo" style="margin-top:8px">Ne pas remplacer ici</button><button class="btn soft" data-act="fixStop" style="margin-top:8px">Ne plus me montrer ce mot</button>${left>1?`<button class="textlink" data-act="fixAll" style="display:block;margin:12px auto 0">Remplacer les ${left} d’un coup</button>`:''}` }
 const segHtml=(g,i,q)=>`<div class="seg ${(S.move&&S.move.i===i)||(S.sel===i&&S.sheet)?'sel':''}" data-act="sel" data-i="${i}" data-t="${esc(g.t)}"><button class="av" data-act="who" data-i="${i}" style="background:${COL[g.s%COL.length]}" aria-label="Qui parle : ${esc(S.names[g.s])}">${esc(ini(S.names[g.s]))}</button><div class="body"><button class="who-name" data-act="rename" data-i="${g.s}" data-seg="${i}" aria-label="Renommer ${esc(S.names[g.s])} partout">${esc(S.names[g.s])}</button> <span class="small mut">${esc(g.t)}</span><p>${marked(g.x,q)}</p>${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}</div></div>`
 function segs(){ const q=norm(S.find.trim())
-  return S.segs.map((g,i)=>`${g.ch?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview · touchez deux fois un texte pour le modifier ou le déplacer, le carré de couleur pour dire qui parle, un nom pour le changer partout</p>`
+  return S.segs.map((g,i)=>`${g.ch?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview · touchez deux fois un texte pour le modifier ou le déplacer, le carré de couleur pour dire qui parle, un nom pour le changer partout</p>`
 }
 // résultats de la recherche dans l'interview : compteur et passage d'un résultat à l'autre
 function hits(move){ const read=document.getElementById('read'); if(!read) return
@@ -499,38 +520,40 @@ function wireReader(){ const read=document.getElementById('read'), rail=document
   rail.addEventListener('pointerdown',e=>{rail.setPointerCapture(e.pointerId);drag(e);rail.onpointermove=drag})
   rail.addEventListener('pointerup',()=>rail.onpointermove=null)
   follow() }
-function list(){
+// En bas de la liste, toujours : « Importer un enregistrement ».
+const list = () => rowsList()+(window.Reel&&Reel.importBox?Reel.importBox():'')
+function rowsList(){
   const said = i => talks[i].map(g=>[g.x,g.fr].filter(Boolean)).flat()
   let r = DATA.map((d,i)=>[d,i]).filter(([d,i])=>norm([...d.slice(0,6),...said(i)].join(' ')).includes(norm(S.q.trim())) && (S.f=='Toutes'||(S.f=='Favoris'&&d[8])||(S.f=='À relire'&&d[6]=='à relire')))
-  if(!DATA.length) return `<div class="center" style="padding-top:48px">${ART.blank}<h2 style="margin-top:16px;font-family:Georgia,serif">Aucune interview</h2><p class="mut small" style="margin-top:28px">Pour commencer, touchez le logo,<br>en haut à droite. ↑</p></div>`
+  if(!DATA.length) return `<div class="center" style="padding-top:48px">${ART.blank}<h2 style="margin-top:16px;font-family:Georgia,serif">Aucune interview</h2><p class="mut small" style="margin-top:28px">Pour commencer, touchez le bouton rouge<br>ou le logo, en haut à droite. ↑</p></div>`
   if(!r.length) return `<div class="center" style="padding-top:30px">${ART.empty}<h2 style="margin-top:12px">Rien trouvé</h2><p class="mut small">Essayez un nom, un sujet, un lieu ou un mot prononcé.</p></div>`
   if(S.sort=='nom') r.sort((a,b)=>a[0][0].localeCompare(b[0][0]))
   const groups = {}; r.forEach(x=>{const k=S.sort=='nom'?'De A à Z':x[0][5];(groups[k]??=[]).push(x)})
   const card = ([d,i],lead) => S.del===i
-    ? `<div class="story ask-box"><p>Supprimer <b>${esc(d[0])}</b> et son enregistrement ? C’est définitif. ${window.Reel&&Reel.delNote?Reel.delNote(d):''}</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
+    ? `<div class="story ask-box"><p>La suppression est définitive après 5 minutes.</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
     : `<article class="story ${lead?'lead':''}"><button class="open" data-act="open" data-i="${i}"><span class="pic"><img src="${esc(d[9])}" alt="">${d.rec?'':'<span class="tag demo">Démo</span>'}<span class="tag state"><i style="background:${STATE[d[6]]}"></i>${d[6]=='prête'?'✓ relue':d[6]}</span></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}${S.view=='rows'?` · ${d[6]=='prête'?'✓ relue':d[6]}`:''}</span>${excerpt(d,said(i))}</span></button><button class="star ${d[8]?'on':''}" data-act="favAt" data-i="${i}" aria-pressed="${!!d[8]}" aria-label="${d[8]?'Retirer des favoris':'Mettre en favori'}">${d[8]?'★':'☆'}</button></article>`
   return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
 }
 const V = {
-welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édition du ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ')}</span><button data-act="${S.live?'back':'consent'}" aria-label="Enregistrer" style="background:none;border:0;padding:0">${mark(26)}</button></div>
+welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édition du ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ')}</span><span class="duo"><button class="recdot mini" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button><button data-act="${S.live?'back':'consent'}" aria-label="Enregistrer" style="background:none;border:0;padding:0">${mark(26)}</button></span></div>
  <h1>À Voix<br>Haute</h1><div class="double"></div>
  <p class="kicker">${esc(QUOTE[1])} <span style="white-space:nowrap">(${esc(QUOTE[2]||'date inconnue')})</span></p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">« ${esc(QUOTE[0])} »</h2>
- <figure><img id="face" src="${FACE}" decoding="sync" alt="" style="object-position:center ${frameOf(QUOTE)}%"></figure>
+ <figure><img id="face" src="${FACE}" onerror="this.onerror=null;this.src=FACE=STREET" decoding="sync" alt="" style="object-position:center ${frameOf(QUOTE)}%"></figure>
  <button class="enter rec" data-act="${S.live?'back':'consent'}"><i></i>${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}</button>
  <div><div class="cols"><p><b>Enregistrer</b>En deux gestes.</p><p><b>Transcrire</b>Un texte à corriger.</p><p><b>Transférer</b>Vers votre ordinateur.</p></div></div></div></div>${tabs('welcome')}`,
 home:()=>`<div class="news"><div style="padding:6px 20px 0"><h1>Mes interviews</h1>${liveBar()}
  <div class="finder"><label class="search">${ic.search}<input id="q" placeholder="Rechercher" value="${esc(S.q)}"></label><button class="sift ${S.filters||S.f!='Toutes'?'on':''}" data-act="filters" aria-label="Filtrer et trier">${ic.gear}</button></div>
- ${S.filters?`<div class="chips filtres"><button class="vue" data-act="view" aria-label="${S.view=='rows'?'Afficher en carrés':'Afficher en lignes'}">${S.view=='rows'?ic.grid:ic.rows}</button>${['Toutes','À relire','Favoris'].map(f=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button></div>`:''}</div>
+ ${S.filters?`<div class="chips filtres">${['Toutes','À relire','Favoris'].map((f,n)=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>${n?'':`<button class="vue" data-act="view" aria-label="${S.view=='rows'?'Afficher en carrés':'Afficher en lignes'}">${S.view=='rows'?ic.grid:ic.rows}</button>`}`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button></div>`:''}${window.Reel&&Reel.gone?Sauve.placeBox():''}<div id="gone">${window.Reel&&Reel.gone?Reel.gone():''}</div></div>
  <div class="scroll" id="list">${list()}</div>${tabs('home')}</div>`,
 record:()=>'',   // l'écran d'enregistrement est dans moteur/ecrans.js
 process:()=>`${nav('home',`<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`)}<div class="scroll center"><div style="margin-top:20px">${ART.work}</div><h2 style="margin-top:22px">Transcription en cours</h2><p class="mut">Sur votre iPhone · environ 14 min</p><div style="height:8px;background:var(--line);border-radius:4px;margin:22px 10px"><div style="width:42%;height:100%;background:var(--acc);border-radius:4px"></div></div>
- <div class="card" style="text-align:left">${[['✓','Audio enregistré'],['…','Transcription'],['○','Reconnaissance des voix'],['○','Traduction de l’anglais']].map(r=>`<div class="row" style="justify-content:flex-start"><b style="color:var(--acc);width:16px">${r[0]}</b>${r[1]}</div>`).join('')}</div><p class="small mut" style="margin-top:12px">Durée fictive : la vitesse réelle reste à mesurer.</p></div><div class="bottom" style="display:flex;flex-direction:column;gap:8px"><button class="btn soft" data-go="text">Voir le résultat (exemple)</button></div>`,
+ <div class="card" style="text-align:left">${[['✓','Audio enregistré'],['…','Transcription'],['○','Distinction des voix'],['○','Traduction de l’anglais']].map(r=>`<div class="row" style="justify-content:flex-start"><b style="color:var(--acc);width:16px">${r[0]}</b>${r[1]}</div>`).join('')}</div><p class="small mut" style="margin-top:12px">Durée fictive : la vitesse réelle reste à mesurer.</p></div><div class="bottom" style="display:flex;flex-direction:column;gap:8px"><button class="btn soft" data-go="text">Voir le résultat (exemple)</button></div>`,
 text:()=>{const d=DATA[S.cur], isLong=!d.rec&&S.segs.length>40
  return `<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}"><b id="count"></b><button data-act="prev" aria-label="Résultat précédent">‹</button><button data-act="next" aria-label="Résultat suivant">›</button></label><button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button></div>
- <div style="padding:0 20px"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${d.rec?'':'<b style="background:#171410;color:#fff;border-radius:2px;padding:1px 5px;margin-right:6px;font-size:9.5px;letter-spacing:.5px">DÉMO</b>'}${esc(d[1])}</span>${d[0].startsWith('À préciser')?'':`<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${d.rec&&d.rec.timing?'<button class="infobtn tinfo" data-act="timing" aria-label="Durée du dernier calcul">i</button>':''}</div>${d.rec?Reel.trio(d.rec):trio(d[6]=='prête',false)}</div>${S.undo&&S.undo.cur===S.cur?`<div class="undo"><span>${esc(S.undo.text)}</span><button data-act="undoName">↩ Annuler</button></div>`:''}${S.move?`<div class="undo"><span>Touchez la phrase après laquelle le placer</span><button data-act="moveTop">Au début</button><button data-act="moveNo">Annuler</button></div>`:S.moved&&S.moved.cur===S.cur?`<div class="undo"><span>Texte déplacé</span><button data-act="movedUndo">↩ Annuler</button></div>`:''}${d.rec?Reel.tools(d.rec):''}</div>
+ <div style="padding:0 20px"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${d.rec?'':'<b style="background:#171410;color:#fff;border-radius:2px;padding:1px 5px;margin-right:6px;font-size:9.5px;letter-spacing:.5px">DÉMO</b>'}${esc(d[1])}</span>${d[0].startsWith('À préciser')?'':`<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${d.rec&&d.rec.timing?'<button class="infobtn tinfo" data-act="timing" aria-label="Durée du dernier calcul">i</button>':''}</div>${d.rec?Reel.trio(d.rec):trio(d[6]=='prête',false)}</div>${S.undo&&S.undo.of===S.segs?`<div class="undo"><span>${esc(S.undo.text)}</span><button data-act="undoName">↩ Annuler</button></div>`:''}${S.move?`<div class="undo"><span>Touchez la phrase après laquelle le placer</span><button data-act="moveTop">Au début</button><button data-act="moveNo">Annuler</button></div>`:S.moved&&S.moved.of===S.segs?`<div class="undo"><span>Texte déplacé</span><button data-act="movedUndo">↩ Annuler</button></div>`:''}${d.rec?Reel.tools(d.rec):''}</div>
  <div class="reader">${isLong?'<div class="rail" id="rail"><b></b></div>':''}<button class="up jump top" data-act="top">↑ Début</button><button class="up jump" data-act="bottom">↓ Fin</button><div class="scroll ${isLong?'long':''}" id="read" style="margin-top:8px">${segs()}</div></div>
  ${d.rec?Reel.player(d.rec):''}${tabs('home')}`},
-word:()=>{const d=DATA[S.cur];return `${nav('text','<b class="small">Interview.docx</b>')}<div class="scroll"><div class="doc"><h4>${esc(d[1])}</h4><div style="color:#777">Entretien avec ${esc(d[0])} · ${esc(d[2])} · ${esc(d[3])} · ${esc(d[4])}${d.rec&&window.Voix?esc(Voix.export(d.rec,'').intro).replace('\n','<br>'):''}</div><hr style="border:0;border-top:2px solid #4338ca;margin:10px 0 2px">${(d.rec?(window.Voix?Voix.export(d.rec,'').segs:S.segs):S.segs.slice(0,12)).map(g=>`<p><b>${esc(S.names[g.s])}</b> <span style="color:#999">[${esc(g.t)}]</span><br>${esc(g.x)}${g.fr?`<br><i style="color:#4338ca">Traduction : ${esc(g.fr)}</i>`:''}</p>`).join('')}${!d.rec&&S.segs.length>12?'<p style="color:#999;text-align:center">… la suite du document (environ 30 pages)</p>':''}</div></div><div class="bottom"><button class="btn" data-act="export">${ic.share} Envoyer ce document</button></div>`},
+word:()=>{const d=DATA[S.cur];return `${nav('text','<b class="small">Interview.docx</b>')}<div class="scroll"><div class="doc"><h4>${esc(d[1])}</h4><div style="color:#777">${d[0].startsWith('À préciser')?'':`Entretien avec ${esc(d[0])} · `}${d[2].startsWith('À préciser')?'':esc(d[2])+' · '}${esc(d[3])} · ${esc(d[4])}${d.rec&&window.Voix?esc(Voix.export(d.rec,'').intro).replace('\n','<br>'):''}</div><hr style="border:0;border-top:2px solid #4338ca;margin:10px 0 2px">${(d.rec?(window.Voix?Voix.export(d.rec,'').segs:S.segs):S.segs.slice(0,12)).map(g=>`<p><b>${esc(S.names[g.s])}</b> <span style="color:#999">[${esc(g.t)}]</span><br>${esc(g.x)}${g.fr?`<br><i style="color:#4338ca">Traduction : ${esc(g.fr)}</i>`:''}</p>`).join('')}${!d.rec&&S.segs.length>12?'<p style="color:#999;text-align:center">… la suite du document (environ 30 pages)</p>':''}</div></div><div class="bottom"><button class="btn" data-act="file" data-v="docx">${ic.share} Envoyer ce document</button></div>`},
 settings:()=>`<div class="scroll"><h1 style="margin-top:6px">Réglages</h1><div class="center" style="margin-top:16px">${ART.safe}<h2 style="margin-top:8px">Tout reste sur l’iPhone</h2><p class="small mut">Un fichier ne sort que lorsque vous l’envoyez.</p></div>
  <h3>Interviews</h3><div class="card"><div class="row"><span>Langues</span><span class="mut">Français, anglais</span></div><div class="row"><span>Traduire l’anglais en français</span><button class="sw on" data-act="flip" aria-label="Traduire"></button></div><div class="row"><span>Conservation</span><span class="mut">90 jours ›</span></div></div>
  <h3>Apparence</h3><div class="card"><div class="row"><span>Mode sombre</span><button class="sw ${document.body.classList.contains('dark')?'on':''}" data-act="dark" aria-label="Mode sombre"></button></div><button class="row" data-go="brand"><span>Logo et illustrations</span>›</button></div>
@@ -543,12 +566,12 @@ function sheet(){
   let h=''
   if(k.t=='export') h=`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button><div class="row"><span>Texte simple (.txt)</span><span class="mut">›</span></div><div class="row"><span>Joindre l’audio (46 Mo)</span><button class="sw" data-act="flip" aria-label="Audio"></button></div></div><h3>Envoyer par</h3><div class="share">${[['mail','Mail'],['chat','Messages'],['air','AirDrop'],['file','Fichiers']].map(c=>`<button data-act="send"><span>${ic[c[0]]}</span>${c[1]}</button>`).join('')}</div><p class="small mut center" id="sent">Un fichier envoyé n’est plus protégé par l’application.</p>`
   if(k.t=='meta'){const d=DATA[S.cur], auto=v=>v.startsWith('À préciser')?'':v
-    h=`<h2>La fiche de l’interview</h2><div style="height:12px"></div><div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${LIBRARY.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Ma photo"><img src="${esc(d[9])}" alt=""></button>`}${LIBRARY.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div><div class="card" style="margin-bottom:14px">${[['m1','Sujet',d[1]],['m2','Lieu',d[2]]].map(f=>`<label class="field"><small>${f[1]}</small><input id="${f[0]}" value="${esc(auto(f[2]))}" placeholder="${esc(f[2])}"></label>`).join('')}<div class="field"><small>Date et durée (automatiques)</small>${d[3]} · ${d[4]}</div></div>${d.rec&&d.rec.parts.length?Sauve.ways('saveMeta'):'<button class="btn" data-act="saveMeta">Enregistrer la fiche</button>'}`}
+    h=`<h2>La fiche de l’interview</h2><div style="height:12px"></div><div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${LIBRARY.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Ma photo"><img src="${esc(d[9])}" alt=""></button>`}${LIBRARY.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div><div class="card" style="margin-bottom:14px">${[['m1','Sujet',d[1]],['m2','Lieu',d[2]]].map(f=>`<label class="field"><small>${f[1]}</small><input id="${f[0]}" value="${esc(auto(f[2]))}" placeholder="${esc(f[2])}"></label>`).join('')}<div class="field"><small>Date et durée (automatiques)</small>${d[3]} · ${d[4]}</div></div><button class="btn" data-act="saveMeta">Enregistrer la fiche</button>`}
   if(k.t=='toc') h=`<h2>Sommaire</h2><div class="card toc" style="margin-top:12px">${S.segs.map((g,i)=>g.ch?`<button class="row" data-act="jump" data-i="${i}"><span>${esc(g.ch)}</span><span class="mut">${esc(g.t)}</span></button>`:'').join('')}</div>`
   if(k.t=='menu') h=`<h2>Menu</h2><div class="card" style="margin-top:12px"><button class="row" data-act="fixOpen"><span>Corriger un mot partout<br><span class="small mut">Chaque endroit vous est montré : vous décidez</span></span>›</button>${window.Reel&&Reel.menuExtra?Reel.menuExtra():''}${S.segs.some(g=>g.ch)?'<button class="row" data-act="toc"><span>Sommaire</span>›</button>':''}${DATA[S.cur].rec&&S.segs.length?'<button class="row" data-act="autoChap"><span>Recréer les chapitres automatiques</span>›</button>':''}<button class="row" data-act="fav"><span>${DATA[S.cur][8]?'Retirer des favoris':'Ajouter aux favoris'}</span>★</button><button class="row" data-act="meta"><span>Infos</span>›</button><button class="row" data-act="export"><span>Exporter</span>›</button><button class="row" data-act="delHere" style="color:var(--rec)"><span>Supprimer</span>›</button></div>`
   if(k.t=='chap') h=`<h2>Chapitre</h2><label class="search"><input id="chname" value="${esc(S.segs[k.i].ch)}"></label><button class="btn" data-act="saveChap">Enregistrer</button><button class="btn soft" data-act="delChap" style="margin-top:8px">Supprimer ce chapitre</button>`
-  if(k.t=='discard') h=`<h2>Supprimer cet enregistrement ?</h2><p class="mut" style="margin:8px 0 16px">C’est définitif.</p><button class="btn red" data-act="discardYes">Supprimer définitivement</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
-  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">L’enregistrement, la transcription et la fiche seront effacés. C’est définitif. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer définitivement</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite ?':'Supprimer cet enregistrement ?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'La suppression est définitive après 5 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">L’enregistrement et la transcription seront effacés. La suppression est définitive après 5 minutes. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
   if(k.t=='rename') h=`<h2>Renommer</h2><label class="search"><input id="nm" value="${esc(S.names[k.i])}"></label><button class="btn" data-act="saveName">Renommer partout</button>${k.seg!==undefined&&S.segs[k.seg]?'<button class="btn soft" data-act="saveNameHere" style="margin-top:8px">Renommer seulement ce passage</button><p class="small mut" style="margin-top:8px">« Partout » change le nom de cette voix dans toute l’interview. « Seulement ce passage » attribue ce passage à une autre voix, qui porte ce nom.</p>':''}`
   if(k.t=='fix') h=fixSheet()
   if(k.t=='phrase'){ const g=S.segs[S.sel], all=sentences(g.x)
@@ -557,12 +580,18 @@ function sheet(){
   if(k.t=='who') h=`<h2>Qui parle ?</h2><p class="small mut">Touchez un nom pour ce passage. ✎ change le nom partout.</p><div class="card" style="margin-top:12px">${S.names.map((n,i)=>`<div class="voice"><button class="pick" data-act="assign" data-i="${i}"><span class="av" style="background:${COL[i%COL.length]}">${esc(ini(n))}</span><span>${esc(n)}</span>${S.segs[S.sel]?.s===i?'<b>✓</b>':''}</button><button class="pen" data-act="rename" data-i="${i}" aria-label="Renommer ${esc(n)}">✎</button></div>`).join('')}</div><label class="search"><input id="newvoice" placeholder="Nom du nouvel interlocuteur"></label><button class="btn soft" data-act="addVoice">+ Ajouter un interlocuteur</button>`
   return `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`
 }
-const phone = id => `<div class="phone ${id=='record'?'rec':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':id=='record'?`<span class="brand">${mark(34)}</span>`:`<button class="brand" data-act="${S.live?'back':'consent'}" aria-label="Enregistrer">${mark(34)}</button>`}${V[id]()}${sheet()}</div></div>`
+const phone = id => `<div class="phone ${id=='record'?'rec':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':id=='record'?`<span class="brand">${mark(34)}</span>`:`<button class="brand" data-act="${S.live?'back':'consent'}" aria-label="Enregistrer">${mark(34)}</button>${id=='home'||id=='settings'?`<button class="recdot" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button>`:''}`}${V[id]()}${sheet()}</div></div>`
 const stage=document.getElementById('stage')
 const fit = () => { stage.firstElementChild.style.zoom = Math.min(1, (innerHeight-24)/832) }
 function draw(){
   const keep=[...document.querySelectorAll('.scroll')].map(e=>e.scrollTop), before=stage.dataset.v
-  stage.innerHTML=phone(S.screen); fit()
+  // Même écran et même fenêtre : ce qui est en train d'être tapé est remis en place (une clé, un sujet…), avec le curseur.
+  const same=before==S.screen&&draw.sheet===S.sheet, FIELDS='input[id]:not([type=file]):not([type=range]),textarea[id]', el=document.activeElement
+  const typed=same?[...stage.querySelectorAll(FIELDS)].filter(e=>e.value!==e.defaultValue).map(e=>[e.id,e.value]):[]
+  const at=same&&el&&el.id&&el.matches(FIELDS)&&stage.contains(el)?[el.id,el.selectionStart,el.selectionEnd]:null
+  stage.innerHTML=phone(S.screen); fit(); draw.sheet=S.sheet
+  typed.forEach(([id,v])=>{const e=document.getElementById(id); if(e) e.value=v})
+  if(at){const e=document.getElementById(at[0]); if(e){ e.focus({preventScroll:true}); try{e.setSelectionRange(at[1],at[2])}catch(x){} }}
   queueMicrotask(()=>{ if(S.screen=='text'){ wireReader(); const c=document.getElementById('count'); if(c&&S.find) c.textContent=`${document.querySelectorAll('.hitw').length}` } })
   stage.dataset.v=S.screen; if(before==S.screen) document.querySelectorAll('.scroll').forEach((e,i)=>e.scrollTop=keep[i]||0)
 }
@@ -589,27 +618,27 @@ document.addEventListener('change',e=>{ if(e.target.id!='pick'||!e.target.files[
   reader.readAsDataURL(e.target.files[0]) })
 document.addEventListener('input',e=>{ if(e.target.id=='find'){S.find=e.target.value;document.getElementById('read').innerHTML=segs();hits();return} })
 document.addEventListener('input',e=>{ if(e.target.id=='q'){S.q=e.target.value;e.target.closest('.screen').querySelector('#list').innerHTML=list()} })
-// Balayage d'une ligne (vue en lignes) : au tiers de la largeur, la question « Supprimer ? » remplace la ligne. Rien n'est
-// effacé par le geste seul : une interview supprimée ne se retrouve pas. Le bord gauche est laissé au « retour » de l'iPhone.
+// Balayage d'une ligne vers la GAUCHE seulement (vue en lignes) : au tiers de la largeur, la question « Supprimer ? » remplace la ligne. Rien n'est
+// effacé par le geste seul, et une interview supprimée se récupère pendant 5 minutes (Corbeille, moteur/ecrans.js). Le bord gauche est laissé au « retour » de l'iPhone.
 let swipe=null, swiped=0, tap={at:0}
 document.addEventListener('touchstart',e=>{ const st=e.target.closest('.mag.rows .story:not(.ask-box)'), t=e.touches[0]
   swipe=st&&e.touches.length===1&&t.clientX>24?{st,x:t.clientX,y:t.clientY,dx:0,on:false}:null },{passive:true})
 document.addEventListener('touchmove',e=>{ const w=swipe; if(!w) return
   const t=e.touches[0], dx=t.clientX-w.x, dy=t.clientY-w.y
-  if(!w.on){ if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){ swipe=null; return } if(Math.abs(dx)<12) return; w.on=true; w.st.classList.add('glisse') }
+  if(!w.on){ if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){ swipe=null; return } if(dx>12){ swipe=null; return } if(dx>-12) return; w.on=true; w.st.classList.add('glisse') }
   if(e.cancelable) e.preventDefault()
-  w.dx=dx; w.st.classList.toggle('assez',Math.abs(dx)>w.st.offsetWidth/3)
-  w.st.querySelectorAll('.open,.star').forEach(x=>x.style.transform=`translateX(${dx}px)`) },{passive:false})
+  w.dx=Math.min(0,dx); w.st.classList.toggle('assez',-w.dx>w.st.offsetWidth/3)
+  w.st.querySelectorAll('.open,.star').forEach(x=>x.style.transform=`translateX(${w.dx}px)`) },{passive:false})
 const swipeEnd=cancel=>{ const w=swipe; swipe=null; if(!w||!w.on) return
   swiped=Date.now()
-  if(!cancel&&Math.abs(w.dx)>w.st.offsetWidth/3){ S.del=+w.st.querySelector('.open').dataset.i; return draw() }
+  if(!cancel&&-w.dx>w.st.offsetWidth/3){ S.del=+w.st.querySelector('.open').dataset.i; return draw() }
   w.st.classList.add('lache'); w.st.querySelectorAll('.open,.star').forEach(x=>x.style.transform='')
   setTimeout(()=>w.st.classList.remove('glisse','assez','lache'),190) }
 document.addEventListener('touchend',()=>swipeEnd(false)); document.addEventListener('touchcancel',()=>swipeEnd(true))
 document.addEventListener('click',e=>{
   if(Date.now()-swiped<350&&e.target.closest('.story')) return   // la fin d'un balayage n'ouvre pas l'interview
   const el=e.target.closest('[data-go],[data-act]'); if(!el||el.disabled) return
-  if(el.dataset.go){S.move=S.moved=null;if(el.dataset.go=='welcome')nextQuote();S.screen=el.dataset.go;S.sheet=null;return draw()}
+  if(el.dataset.go){if(S.ready&&!S.live&&window.Reel)Reel.giveUp();S.move=S.moved=null;if(el.dataset.go=='welcome')nextQuote();S.screen=el.dataset.go;S.sheet=null;return draw()}
   const a=el.dataset.act,i=+el.dataset.i,g=S.segs[S.sel]
   if(!window.APP_OK) return
   if(a=='none'||(a=='close'&&e.target!==el)) return
@@ -619,10 +648,10 @@ document.addEventListener('click',e=>{
   if(a=='photo'||a=='photoAuto'){const d=DATA[S.cur]; d.custom=a=='photo'; d[9]=d.custom?el.dataset.v:pickPhoto(d[1],d[2],talks[S.cur],d.rec?d.rec.id:S.cur,d.rec&&d.rec.placeImg&&d.rec.placeImg.src); if(a=='photoAuto'&&d.rec) d.rec.photo=null
     if(window.Reel) Reel.sync(true); return draw()}
   if(a=='send') return void(el.closest('.screen').querySelector('#sent').textContent='Exemple : rien n’est envoyé.')
-  if(a=='dark') document.body.classList.toggle('dark')
+  if(a=='dark'){ Reel.settings.dark=document.body.classList.toggle('dark'); remember() }
   if(a=='filter') S.f=el.dataset.v
   if(a=='filters') S.filters=!S.filters
-  if(a=='view'){S.view=S.view=='rows'?'grid':'rows';try{localStorage.setItem('avh.vue',S.view)}catch(e){}}
+  if(a=='view'){S.view=S.view=='rows'?'grid':'rows'}
   if(a=='favAt'){const d=DATA[i]; if(d.rec){d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
   if(a=='sort') S.sort=S.sort=='date'?'nom':'date'
   if(a=='open'){S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
@@ -657,10 +686,8 @@ document.addEventListener('click',e=>{
   if(a=='fixNo'){S.fix.at=S.fix.cur.at+S.fix.cur.len;fixNext()}
   if(a=='fixAll'){while(S.fix.cur){fixApply();fixNext()}}
   if(a=='fixStop'){S.fix.cur=null;S.fix.done=true}
-  if(a=='saveMeta'){const d=DATA[S.cur];[1,2].forEach(n=>{const v=document.getElementById('m'+n).value.trim();if(v)d[n]=v})
-    if(d[6]=='à compléter'&&!d.slice(1,3).some(v=>v.startsWith('À préciser')))d[6]='en cours';S.sheet=null
-    // 3 déc. 2026 (demande) : la fiche et tout le reste partent aussitôt dans un fichier ; l'iPhone demande seulement où le ranger
-    if(d.rec&&d.rec.parts.length){ Reel.sync(true); S.sheet={t:'bk'}; Sauve.saveOne(d.rec,el.dataset.way) } }
+  if(a=='saveMeta'){const d=DATA[S.cur];[1,2].forEach(n=>{const v=document.getElementById('m'+n).value.trim();if(v||n==2)d[n]=v||'À préciser : lieu'})
+    if(d[6]=='à compléter'&&!d.slice(1,3).some(v=>v.startsWith('À préciser')))d[6]='en cours';S.sheet=null }
   if(a=='mark') S.marks++
   if(a=='export'||a=='edit') S.sheet={t:a}
   if(a=='who'){S.sel=i;S.sheet={t:'who'}}
@@ -680,10 +707,12 @@ document.addEventListener('click',e=>{
   if(a=='saveName'||a=='saveNameHere'){ const v=document.getElementById('nm').value.trim(), k=S.sheet
     if(v&&v!==S.names[k.i]){ const g=a=='saveNameHere'?S.segs[k.seg]:null
       // de quoi revenir en arrière : les noms d'avant, et la voix d'avant pour le passage touché
-      S.undo={cur:S.cur,names:[...S.names],seg:g?k.seg:null,s:g?g.s:null,ok:g?g.ok:null,text:g?`Passage attribué à « ${v} »`:`« ${S.names[k.i]} » renommé « ${v} »`}
+      S.undo={of:S.segs,g,names:[...S.names],seg:g?k.seg:null,s:g?g.s:null,ok:g?g.ok:null,text:g?`Passage attribué à « ${v} »`:`« ${S.names[k.i]} » renommé « ${v} »`}
       if(g){ let j=S.names.indexOf(v); if(j<0){S.names.push(v);j=S.names.length-1} g.s=j; g.ok=1 } else S.names[k.i]=v }
     S.sheet=null }
-  if(a=='undoName'&&S.undo){ S.names.splice(0,S.names.length,...S.undo.names); if(S.undo.seg!==null&&S.segs[S.undo.seg]){ S.segs[S.undo.seg].s=S.undo.s; S.segs[S.undo.seg].ok=S.undo.ok } S.undo=null }
+  if(a=='undoName'&&S.undo){ const u=S.undo, had=[...S.names]; S.undo=null
+    if(u.of===S.segs){ if(u.g&&S.segs.includes(u.g)){ u.g.s=u.s; u.g.ok=u.ok }
+      S.names.splice(0,S.names.length,...u.names); const top=Math.max(0,...S.segs.map(x=>x.s)); while(S.names.length<=top) S.names.push(had[S.names.length]||`Interlocuteur ${S.names.length+1}`) } }
   if(a=='saveText'){const v=document.getElementById('tx').value.replace(/\s+/g,' ').trim(); if(v&&v!==g.x){g.x=v;g.fr=undefined} S.sheet=null}
   if(a=='assign'){g.s=i;g.ok=1;delete g.low;S.sheet=null}
   draw()

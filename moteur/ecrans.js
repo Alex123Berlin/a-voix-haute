@@ -5,8 +5,8 @@ const PHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 500px)
 const MODELS = {
   // [identifiant, nom, description : 3 lignes au plus sur un téléphone, la même partout]
   voice: [
-    ['groq', 'Via Groq (service tiers)', '⚡ Gratuit et très rapide : une heure en moins d’une minute. Ne reconnaît pas les voix. Le son est envoyé à Groq (États-Unis).'],
-    ['scribe', 'Via ElevenLabs (service tiers)', '🎯 Le plus précis, et il reconnaît les voix. 4 h 30 gratuites par mois. Le son est envoyé à ElevenLabs (États-Unis), qui peut s’en servir.'],
+    ['groq', 'Via Groq (service tiers)', '⚡ Gratuit et très rapide : une heure en moins d’une minute. Ne distingue pas correctement les voix des différents interlocuteurs. Le son est envoyé à Groq (États-Unis).'],
+    ['scribe', 'Via ElevenLabs (service tiers)', '🎯 Le plus précis, et il distingue les voix des différents interlocuteurs. Limitation du service : 4 h 30 gratuites max par mois. Le son est envoyé à ElevenLabs (États-Unis). Possibilité d’activer la confidentialité (refus de l’entraînement de l’IA) dans les paramètres de votre compte ElevenLabs.'],
     ...(PHONE
       ? [['computer', 'Via mon ordinateur (confidentiel)', '🔒 Vous envoyez le son à votre ordinateur, qui le transcrit lui-même avec le modèle Whisper (d’OpenAI), téléchargé une seule fois en local.']]
       : [['local', 'Via cet ordinateur (confidentiel)', '🔒 Votre ordinateur transcrit lui-même avec le modèle Whisper (d’OpenAI), téléchargé une seule fois en local. Rien n’est envoyé.']])],
@@ -28,17 +28,18 @@ if (!(Reel.settings.v >= 2) || !MODELS.voice.some(m => m[0] === Reel.settings.vo
 // Les interviews de démonstration et la photo du lieu (Wikipédia) restent toujours actives : leurs interrupteurs ont été
 // retirés des Réglages à la demande du propriétaire, qui veut garder les deux (2 déc. 2026).
 Reel.settings.demo = true; Reel.settings.places = true; Reel.settings.v = 4;
+if (Reel.settings.dark) document.body.classList.add('dark');
 // La clé Groq est saisie dans Réglages et ne quitte cet appareil que pour appeler Groq. Elle n'est jamais dans le code.
 // Les deux services en ligne. Chaque clé est saisie dans Réglages, gardée sur cet appareil, jamais dans le code.
 const ONLINE = {
   groq: { name: 'Groq', store: 'a-voix-haute.groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', max: 24 * 1024 * 1024,
     hint: 'gsk_…',
-    info: 'Rapide et gratuit : une heure d’interview est transcrite en moins d’une minute, avec un très bon texte. Par rapport à ElevenLabs : Groq ne reconnaît pas les voix (l’application les propose, à vérifier) et il est un peu moins précis ; en échange, son offre gratuite est large.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers. Le contrat de Groq lui interdit d’entraîner une IA avec. Le son n’est pas conservé, sauf en cas de panne ou d’abus suspecté (30 jours au plus). L’étape « Zero Data Retention » des instructions supprime aussi cette exception.',
+    info: '<b>Ce que Groq reçoit.</b> Le son seulement. Le sujet, le lieu et les noms des personnes restent sur votre téléphone : les noms propres peuvent donc être un peu moins bien écrits, à corriger dans le texte.<br><br>Rapide et gratuit : une heure d’interview est transcrite en moins d’une minute, avec un très bon texte. Par rapport à ElevenLabs : Groq ne distingue pas correctement les voix des différents interlocuteurs (l’application les propose, à vérifier) et il est un peu moins précis ; en échange, son offre gratuite est large.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers. Le contrat de Groq lui interdit d’entraîner une IA avec. Le son n’est pas conservé, sauf en cas de panne ou d’abus suspecté (30 jours au plus). L’étape « Zero Data Retention » des instructions supprime aussi cette exception.<br><br><b>Qui parle.</b> Après chaque transcription, votre appareil écoute le son et propose qui parle ; rien n’est envoyé pour cela. La première fois, il télécharge 18 Mo. Gardez la page ouverte : comptez environ un quart d’heure pour une heure de son (mesuré sur un ordinateur). Le texte, lui, est déjà là, et « Arrêter » interrompt l’écoute.<br>Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).',
     steps: ['Ouvrez console.groq.com et créez un compte gratuit.', 'Dans le menu, touchez « API Keys », puis « Create API Key ».', 'Copiez la clé affichée : elle commence par « gsk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé ».', 'Touchez « Tester la clé », mode Avion désactivé.', 'Conseillé : sur console.groq.com, dans « Settings », ouvrez « Data Controls » et activez « Zero Data Retention » : Groq ne garde alors plus rien du son ni du texte.'],
     auth: key => ({ Authorization: `Bearer ${key}` }), check: 'https://api.groq.com/openai/v1/models' },
   scribe: { name: 'ElevenLabs', store: 'a-voix-haute.eleven', url: 'https://api.elevenlabs.io/v1/speech-to-text', max: 0,
     hint: 'sk_…',
-    info: 'Le plus précis, et il reconnaît les voix en les écoutant. Par rapport à Groq : il est un peu plus lent (environ une minute par heure d’interview), 4 h 30 de transcription par mois sont gratuites, pour un usage non professionnel ; au-delà, il est payant.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers, qui les conserve et peut s’en servir pour entraîner ses modèles. Vous pouvez refuser l’entraînement (dernière étape des instructions) ; la non-conservation est réservée à leur offre Entreprise.',
+    info: 'Le plus précis, et il distingue les voix des différents interlocuteurs en les écoutant. Par rapport à Groq : il est un peu plus lent (environ une minute par heure d’interview), 4 h 30 de transcription par mois sont gratuites, pour un usage non professionnel ; au-delà, il est payant.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers, qui les conserve. Possibilité d’activer la confidentialité dans les paramètres de votre compte ElevenLabs : sans ce réglage, vos données peuvent servir à entraîner ses modèles (dernière étape des instructions). La non-conservation est réservée à leur offre Entreprise.',
     steps: ['Ouvrez elevenlabs.io et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé ».', 'Touchez « Tester la clé », mode Avion désactivé.', 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
     auth: key => ({ 'xi-api-key': key }), check: 'https://api.elevenlabs.io/v1/user' }
 };
@@ -64,25 +65,51 @@ const message = () => (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.wa
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
 for (let i = DATA.length - 1; i >= 0; i--) if (![0, 1, 3, 4, 6, 9, 10, 13].includes(i)) { DATA.splice(i, 1); talks.splice(i, 1); }
+// Une démonstration supprimée ne revient pas à la prochaine ouverture (revue, n° 29).
+for (let i = DATA.length - 1; i >= 0; i--) if ((Reel.settings.demoGone || []).includes(DATA[i][1])) { DATA.splice(i, 1); talks.splice(i, 1); }
 // Une démonstration de novembre est déplacée en septembre, à sa place dans l’ordre des dates.
-{ const from = DATA.findIndex(d => d[0] === 'Aïcha Benali'), row = DATA.splice(from, 1)[0], talk = talks.splice(from, 1)[0];
+{ const from = DATA.findIndex(d => d[0] === 'Aïcha Benali'); if (from >= 0) { const row = DATA.splice(from, 1)[0], talk = talks.splice(from, 1)[0];
   row[3] = '12 sept.'; row[5] = 'Septembre 2026';
   const to = DATA.findIndex(d => d[5] === 'Septembre 2026');
-  DATA.splice(to, 0, row); talks.splice(to, 0, talk); }
+  DATA.splice(to < 0 ? DATA.length : to, 0, row); talks.splice(to < 0 ? talks.length : to, 0, talk); } }
 for (const d of DATA) d[3] = d[3].startsWith('Auj') ? '30 nov. 2026' : d[3] === 'Hier' ? '29 nov. 2026' : d[3] + ' 2026';
 
 // ---------- Lien entre une interview enregistrée et la liste affichée ----------
 // Dernier état écrit sur l’appareil, pour repérer les corrections.
 const written = new WeakMap(), state = rec => JSON.stringify([rec.meta, rec.names, rec.photo, rec.segs]);
+// 3 déc. 2026 (demande) : deux interviews n'ont jamais la même photo tant qu'il en reste une libre. L'ordre : le sujet, le lieu, puis une
+// image quelconque. Le choix est gardé avec l'interview (rec.auto) : il ne change que si le sujet ou le lieu change. Quand toutes les
+// images sont prises, on reprend la moins utilisée, celle dont l'interview est la plus ancienne. Une photo choisie à la main reste.
+let reserved = [];   // au démarrage : les photos des interviews pas encore remises dans la liste
+function photoFor(rec) {
+  if (rec.photo) return rec.photo;
+  const place = rec.placeImg && rec.placeImg.place === norm(rec.meta[2].trim()) ? rec.placeImg.src : '';
+  const liked = [...themes(rec.meta[1], rec.segs), place].filter(Boolean), wish = (liked[0] || '').slice(0, 200);
+  const others = [...DATA.filter(d => d.rec && d.rec.id !== rec.id).map(d => [d.rec.id, d[9]]), ...reserved.filter(x => x[0] !== rec.id)];
+  const taken = new Set(others.map(x => x[1])), demo = new Set(DATA.filter(d => !d.rec).map(d => d[9]));
+  if (rec.auto && rec.auto.wish === wish && !taken.has(rec.auto.src)) return rec.auto.src;
+  const from = Math.floor(rec.id / 1000) % DEFAULTS.length, all = [...new Set([...liked, ...DEFAULTS.slice(from), ...DEFAULTS.slice(0, from)])];
+  const last = src => Math.max(...others.filter(x => x[1] === src).map(x => x[0])), times = src => others.filter(x => x[1] === src).length;
+  const src = all.find(s => !taken.has(s) && !demo.has(s)) || all.find(s => !taken.has(s)) || [...all].sort((a, b) => times(a) - times(b) || last(a) - last(b))[0];
+  rec.auto = { src, wish };
+  if (rec.done && Base.db) Base.save(rec).catch(() => {});
+  return src;
+}
+const whoIn = rec => (rec.names || []).filter(n => n && !/^(Interlocuteur( \d+)?|Vous|Voix \d+)$/.test(n)).join(' · ') || 'À préciser : interlocuteur';
+// 3 déc. 2026 (demande) : « Transcrire seulement la suite ». `rec.heard` = nombre de parties déjà transcrites ; pour une interview plus
+// ancienne, il est déduit du texte. Rend la première partie à transcrire, ou 0 quand il n'y a pas de suite en attente.
+const suiteFrom = rec => { if (!rec.segs.length || Sauve.live(rec)) return 0;
+  const done = rec.segs.reduce((m, g) => Math.max(m, (g.part || 0) + 1), rec.heard || 0); return done < rec.parts.length ? done : 0; };
+const suiteTime = rec => short(rec.parts.slice(suiteFrom(rec)).reduce((sum, p) => sum + (p.ms || 0), 0));
+const started = (rec, from) => !!rec.partial && (rec.partial.from || 0) === from && !!(rec.partial.done || rec.partial.part > from);
 function row(rec) {
   written.set(rec, state(rec));
   const date = new Date(rec.id);
   const month = date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-  const named = (rec.names || []).filter(n => n && !/^(Interlocuteur( \d+)?|Vous|Voix \d+)$/.test(n));
-  const d = [named.length ? named.join(' · ') : 'À préciser : interlocuteur', rec.meta[1], rec.meta[2],
+  const d = [whoIn(rec), rec.meta[1], rec.meta[2],
     date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }),
     short(rec.ms), month[0].toUpperCase() + month.slice(1),
-    rec.segs.length ? (rec.ready ? 'prête' : 'à relire') : 'à transcrire', rec.lang === 'english' ? 'EN' : 'FR', rec.fav ? 1 : 0, rec.photo || pickPhoto(rec.meta[1], rec.meta[2], rec.segs, rec.id, rec.placeImg && rec.placeImg.place === norm(rec.meta[2].trim()) ? rec.placeImg.src : '')];
+    suiteFrom(rec) ? 'suite à transcrire' : rec.segs.length ? (rec.ready ? 'prête' : 'à relire') : 'à transcrire', rec.lang === 'english' ? 'EN' : 'FR', rec.fav ? 1 : 0, photoFor(rec)];
   d.rec = rec;
   d.custom = !!rec.photo;
   return d;
@@ -92,6 +119,8 @@ function refreshRow(rec) {
   if (i < 0) return;
   DATA[i] = row(rec);
   talks[i] = rec.segs;
+  // Photo choisie à la main et déjà portée par une autre interview : c'est l'autre qui change.
+  if (rec.photo) DATA.forEach((d, k) => { if (k !== i && d.rec && !d.rec.photo && d[9] === rec.photo) DATA[k] = row(d.rec); });
 }
 // Après chaque geste sur l'interview affichée, les corrections sont écrites sur l'appareil.
 // « quiet » : sans redessiner, pour ne pas effacer ce qui est en cours de saisie dans la fiche.
@@ -99,8 +128,8 @@ Reel.sync = async quiet => {
   const d = DATA[S.cur], rec = d && d.rec;
   if (!rec || !['text', 'word', 'process'].includes(S.screen)) return;
   if (d.custom) rec.photo = d[9];
-  rec.meta = [d[0], d[1], d[2]];
   rec.names = [...S.names];
+  rec.meta = [whoIn(rec), d[1], d[2]];
   rec.segs = talks[S.cur];
   if (written.get(rec) !== state(rec)) { await Base.save(rec); refreshRow(rec); if (!quiet) draw(); }
   lookupPlace(rec);
@@ -146,6 +175,8 @@ const micError = e => {
 };
 async function begin(interview, agreed, quiet) {
   stopJob(); Lecteur.stop(); Alerte.ready();
+  Sauve.sounds.clear();   // le son préparé pour une copie ne reste pas en mémoire pendant un enregistrement (revue, n° 22)
+  if (Micro.r && Micro.r.closed && (!interview || Micro.r.interview.id !== interview.id)) { stopRetry(); await putAway(); }
   const fresh = !interview, from = S.screen;
   if (fresh) {
     const id = Date.now(), day = new Date(id);
@@ -160,7 +191,8 @@ async function begin(interview, agreed, quiet) {
   } catch (e) {
     if (e && e.name === 'Abandon') return false;
     if (fresh) { await Base.erase(interview.id).catch(() => {}); Object.assign(S, { ready: false, screen: from }); }
-    if (!quiet) { const [title, text] = micError(e); S.sheet = { t: 'error', title, text }; draw(); }
+    if (e && e.name === 'QuotaExceededError') Sauve.full = true;
+    if (!quiet) { const [title, text] = micError(e); S.sheet = { t: 'error', title, text }; if (Sauve.full) Sauve.openPlace(); draw(); }
     return false;
   }
   Object.assign(S, { screen: 'record', ready: false, live: true, stopped: false, paused: false, sec: interview.ms / 1000, marks: interview.marks.length, agreed });
@@ -168,6 +200,8 @@ async function begin(interview, agreed, quiet) {
   draw();
   return true;
 }
+// « Retour » pendant que l'iPhone ouvre le micro : le démarrage est abandonné (revue, n° 10).
+Reel.giveUp = () => { Micro.cancel(); starting = null; Reel.busy = false; S.ready = false; };
 // Coupure : l'appli essaie de repartir seule, plusieurs fois, de plus en plus espacées. Si le premier essai échoue, elle
 // sonne : le téléphone est souvent posé sur la table, personne ne regarde l'écran.
 // Une coupure dans les 5 secondes qui suivent un démarrage compte comme un essai manqué (sinon : coupures en rafale).
@@ -179,7 +213,7 @@ Micro.onInterrupt = text => {
   const r = Micro.r, full = r.full, mine = ++wave, held = S.paused;
   if (Date.now() - r.begun >= 5000) tries = 0;
   Object.assign(S, { stopped: true, ready: false, screen: 'record', sheet: null });
-  const giveUp = () => { Reel.warn = text + (full ? ' Libérez de la place (supprimez une interview dont vous avez vérifié le fichier de sauvegarde), puis touchez « Reprendre ».' : ' L’enregistrement ne repart pas seul : touchez « Reprendre ».'); Alerte.ring(); draw(); };
+  const giveUp = () => { Reel.warn = text + (full ? ' Envoyez une copie d’une interview, supprimez-la, puis touchez « Reprendre ».' : ' L’enregistrement ne repart pas seul : touchez « Reprendre ».'); Alerte.ring(); if (full) { Sauve.full = true; Sauve.openPlace(); } draw(); };
   if (full) return giveUp();
   // En pause, l'appli ne rallume jamais le micro d'elle-même.
   if (held) { S.paused = false; Reel.warn = text + ' Vous étiez en pause : touchez « Reprendre » pour continuer.'; return draw(); }
@@ -200,6 +234,32 @@ Micro.onInterrupt = text => {
   plan();
 };
 
+// 3 déc. 2026 (revue, n° 3) : pendant une reprise, « Supprimer » n'efface que ce qui vient d'être ajouté, jamais l'interview d'avant.
+Reel.addition = () => Reel.suite && Micro.r && Micro.r.interview.id === Reel.suite.id && DATA.some(d => d.rec && d.rec.id === Reel.suite.id) ? Reel.suite : null;
+async function dropSuite(rec, suite) {
+  Reel.suite = null;
+  Micro.lost = Micro.lost.filter(l => l.interview.id !== rec.id || l.chunk.part < suite.parts);
+  rec.parts.length = suite.parts; rec.marks.length = Math.min(rec.marks.length, suite.marks);
+  rec.ms = rec.parts.reduce((sum, p) => sum + (p.ms || 0), 0); rec.done = true;
+  await Base.save(rec);   // la fiche d'abord : si l'effacement du son échoue, rien ne manque à l'interview
+  await Base.run('chunks', 'readwrite', s => s.delete(IDBKeyRange.bound([rec.id, suite.parts], [rec.id, []]))).catch(() => {});
+  refreshRow(rec);
+  const i = DATA.findIndex(d => d.rec === rec);
+  Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], sheet: null, screen: rec.segs.length ? 'text' : 'process' });
+  Sauve.measuredAt = 0; Sauve.refresh(); draw();
+}
+// 3 déc. 2026 (revue, n° 11) : un enregistrement coupé et jamais « Terminé » est rangé dans la liste avant d'en commencer un autre.
+async function putAway() {
+  const r = Micro.r; if (!r || !r.closed) return;
+  const rec = r.interview;
+  await r.closing; await Micro.flush().catch(() => {});
+  rec.done = true; await Base.save(rec).catch(() => {});
+  Micro.r = null;
+  if (DATA.some(d => d.rec && d.rec.id === rec.id)) return refreshRow(rec);
+  const open = DATA[S.cur];
+  DATA.unshift(row(rec)); talks.unshift(rec.segs); S.cur = Math.max(0, DATA.indexOf(open));
+}
+
 async function finish() {
   stopRetry(); Micro.cancel(); starting = null;
   const r = Micro.r;
@@ -215,23 +275,86 @@ async function finish() {
     rec.done = false;
     Object.assign(S, { stopped: true, screen: 'record', sheet: null });
     Reel.warn = e && e.name === 'QuotaExceededError' ? 'Le micro est arrêté, mais il n’y a plus assez de place pour écrire la fin. Ce qui était déjà écrit est gardé. Libérez de la place, puis touchez « Terminer ».' : 'Le micro est arrêté, mais la fin n’a pas pu être écrite. Ce qui était déjà écrit est gardé. Touchez « Terminer » pour réessayer, sans fermer l’appli.';
+    if (e && e.name === 'QuotaExceededError') { Sauve.full = true; Sauve.openPlace(); }
     return draw();
   }
-  Micro.r = null;
+  Micro.r = null; Reel.suite = null;
   let i = DATA.findIndex(d => d.rec && d.rec.id === rec.id);
   if (i < 0) { DATA.unshift(row(rec)); talks.unshift(rec.segs); i = 0; } else refreshRow(rec);
-  Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: { t: 'meta' } });
+  Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: null });
   Reel.warn = '';
+  Sauve.refresh();   // place restante, à jour après chaque enregistrement
   draw();
 }
-async function remove(id) {
-  if (Reel.job && Reel.job.id === id) stopJob();
+// ---------- Corbeille : une interview supprimée se récupère pendant 5 minutes ----------
+// Le son et la fiche restent sur l'appareil ; seule une marque (numéro et heure, dans localStorage) les cache. Elle ne
+// prend pas de place dans la base : on peut donc supprimer même quand la mémoire est pleine. Passé 5 minutes, tout est
+// effacé, ou à la prochaine ouverture si l'appli était fermée.
+const Corbeille = {
+  KEY: 'avh.supprimees', DELAY: 5 * 60000, list: [],   // { d, talk, at, next }
+  marks() { try { return JSON.parse(localStorage.getItem(Corbeille.KEY)) || {}; } catch (e) { return {}; } },
+  write() { try { localStorage.setItem(Corbeille.KEY, JSON.stringify(Object.fromEntries(Corbeille.list.filter(g => g.d.rec).map(g => [g.d.rec.id, g.at])))); } catch (e) { /* sans marque, l'interview réapparaît au prochain démarrage : rien n'est perdu */ } },
+  left: g => Corbeille.DELAY - (Date.now() - g.at),
+  has: id => Corbeille.list.some(g => g.d.rec && g.d.rec.id === id),
+  // L'appareil manque de place : attendre 5 minutes empêcherait d'enregistrer, on propose donc d'effacer tout de suite.
+  tight: () => Sauve.short(),
+  time: g => { const m = Math.ceil(Corbeille.left(g) / 60000); return m > 1 ? `encore ${m} minutes` : 'encore moins d’une minute'; },
+  html: () => Corbeille.list.map(g => `<div class="undo"><span><b>${esc(g.d[1])}</b>Supprimée · <i style="font-style:normal" data-left="${g.at}">${Corbeille.time(g)}</i></span><span style="flex:none">${g.d.rec && Corbeille.tight() ? `<button data-act="goneNow" data-at="${g.at}" style="color:var(--rec);margin-right:12px">Effacer</button>` : ''}<button data-act="goneBack" data-at="${g.at}">↩ Récupérer</button></span></div>`).join(''),
+  put(d, talk, next) {
+    let at = Date.now();
+    while (Corbeille.list.some(g => g.at === at)) at++;   // l'heure sert aussi de numéro
+    Corbeille.list.unshift({ d, talk, at, next });
+    if (!d.rec) { Reel.settings.demoGone = [...(Reel.settings.demoGone || []), d[1]]; remember(); }
+    Corbeille.write();
+  },
+  back(at) {
+    const g = Corbeille.list.find(x => x.at === at);
+    if (!g) return;
+    Corbeille.list = Corbeille.list.filter(x => x !== g);
+    Corbeille.write();
+    const rec = g.d.rec;
+    if (!rec) { Reel.settings.demoGone = (Reel.settings.demoGone || []).filter(t => t !== g.d[1]); remember(); }
+    let i = rec ? DATA.findIndex(d => !d.rec || d.rec.id < rec.id) : DATA.indexOf(g.next);
+    if (i < 0) i = DATA.length;
+    DATA.splice(i, 0, rec ? row(rec) : g.d); talks.splice(i, 0, rec ? rec.segs : g.talk);
+    Object.assign(S, { cur: 0, segs: talks[0] || [], del: null, undo: null, moved: null });
+  },
+  async purge(g) {
+    Corbeille.list = Corbeille.list.filter(x => x !== g);
+    if (g.d.rec) {
+      const id = g.d.rec.id;
+      Micro.lost = Micro.lost.filter(l => l.interview.id !== id);
+      // La marque n'est retirée qu'une fois l'effacement réussi : sinon l'interview réapparaîtrait.
+      try { await Base.erase(id); } catch (e) { Corbeille.list.push(g); throw e; }
+      Sauve.full = false;   // de la place vient d'être rendue ; un nouvel échec le redirait
+      Sauve.measuredAt = 0; Sauve.refresh();
+    }
+    Corbeille.write();
+  },
+  working: false,
+  async tick() {
+    document.querySelectorAll('[data-left]').forEach(e => { const g = Corbeille.list.find(x => x.at === +e.dataset.left); if (g) e.textContent = Corbeille.time(g); });
+    if (Corbeille.working) return;
+    const old = Corbeille.list.filter(g => Corbeille.left(g) <= 0);
+    if (!old.length) return;
+    Corbeille.working = true;
+    try { for (const g of old) await Corbeille.purge(g); } catch (e) { /* nouvel essai au prochain passage */ }
+    Corbeille.working = false;
+    const zone = document.getElementById('gone');   // seul le bandeau change : une recherche en cours de saisie n'est pas touchée
+    if (zone) zone.innerHTML = Corbeille.html();
+  }
+};
+Reel.gone = Corbeille.html;
+setInterval(Corbeille.tick, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Corbeille.tick(); });
+function remove(d, stay) {
+  const rec = d.rec;
+  if (rec && Reel.job && Reel.job.id === rec.id) stopJob();
   Lecteur.stop();
-  Micro.lost = Micro.lost.filter(l => l.interview.id !== id);
-  await Base.erase(id);
-  const i = DATA.findIndex(d => d.rec && d.rec.id === id);
+  const i = rec ? DATA.findIndex(x => x.rec && x.rec.id === rec.id) : DATA.indexOf(d);
+  Corbeille.put(d, i >= 0 ? talks[i] : rec ? rec.segs : [], DATA[i + 1]);
   if (i >= 0) { DATA.splice(i, 1); talks.splice(i, 1); }
-  Object.assign(S, { cur: 0, segs: talks[0] || [], del: null, sheet: null, screen: 'home' });
+  Object.assign(S, { cur: 0, segs: talks[0] || [], del: null, undo: null, moved: null, sheet: null, screen: stay || 'home' });
   draw();
 }
 
@@ -299,15 +422,17 @@ async function pcm(blob) {
 // Aucun des moteurs ne dit qui parle. Proposition simple, À VÉRIFIER : un passage qui se termine par une question est
 // attribué à la première voix (celle qui interroge), les autres à la deuxième. La page le dit sous la transcription.
 function guessVoices(segs, combien) { for (const g of segs) g.s = combien === 1 ? 0 : /\?[\s»"”']*$/.test(g.x) ? 0 : 1; }
+// 3 déc. 2026 (revue, n° 1) : ElevenLabs numérote les voix à sa façon dans CHAQUE envoi (une partie = 10 minutes). Au début de chaque
+// partie, le texte le dit et propose d'échanger deux voix à partir de là. « C'est juste » retire le message.
+Reel.joint = i => {
+  const rec = current(), g = S.segs[i], before = S.segs[i - 1];
+  if (!rec || !before || !(g.part > before.part) || !(rec.guessed === 'parts' || (rec.check || []).includes(g.part)) || (rec.joints || []).includes(g.part)) return '';
+  const used = [...new Set(S.segs.map(x => x.s))].sort((a, b) => a - b).slice(0, 4), pairs = used.flatMap((a, n) => used.slice(n + 1).map(b => [a, b]));
+  if (!pairs.length) return '';
+  return `<div class="joint"><b>${(rec.check || []).includes(g.part) ? 'Suite de l’interview' : 'Nouvelle partie du son'}</b><span>Les voix ont pu s’inverser ici. Vérifiez qui parle.</span><div>${pairs.map(([a, b]) => `<button data-act="swapVoices" data-i="${i}" data-x="${a}" data-y="${b}">⇄ ${pairs.length === 1 ? 'Inverser à partir d’ici' : `${esc(S.names[a])} et ${esc(S.names[b])}`}</button>`).join('')}<button data-act="jointOk" data-i="${i}">C’est juste</button></div></div>`;
+};
 const enoughNames = rec => { while (rec.names.length < (rec.combien || 0)) rec.names.push(`Interlocuteur ${rec.names.length + 1}`); };
-// Ce que l'on sait déjà de l'interview (sujet, lieu, noms des voix) aide Whisper à bien écrire les noms propres.
-// Rien d'autre n'est ajouté ; sans information, aucune consigne n'est envoyée.
-function groqHint(rec) {
-  const known = v => v && !/^(À préciser|Interview du |Enregistrement importé)/.test(v) && !/^interview-\d{4}/i.test(v);
-  const names = (rec.names || []).filter(n => n && !/^(Interlocuteur( \d+)?|Vous|Voix \d+)$/.test(n));
-  const bits = [known(rec.meta[1]) ? rec.meta[1] : '', known(rec.meta[2]) ? rec.meta[2] : '', names.join(', ')].filter(Boolean);
-  return bits.length ? `${bits.join('. ')}.`.slice(0, 600) : '';
-}
+// 3 déc. 2026 (revue, n° 2) : Groq ne reçoit QUE le son. Avant, le sujet, le lieu et les noms des voix partaient aussi, sans que l'appli le dise.
 // ElevenLabs rend une liste de mots, chacun avec son heure et sa voix (« speaker_0 », « speaker_1 »…). On en fait des
 // passages : un nouveau passage à chaque changement de voix, ou en fin de phrase quand le passage dépasse 45 mots.
 // `voices` garde, pour CET envoi, la correspondance entre la voix du service et le numéro d'interlocuteur.
@@ -328,13 +453,43 @@ function scribeSegments(words, part, base, voices) {
   close();
   return out;
 }
-async function transcribeOnline(rec, svc) {
+// Qui parle dans la suite, avant l'écoute : celui qui posait les questions continue de les poser, celui qui parlait le plus répond.
+function suiteVoices(rec, found, combien) {
+  const words = new Map(), asks = new Map();
+  for (const g of rec.segs) { words.set(g.s, (words.get(g.s) || 0) + g.x.split(/\s+/).length); if (/\?[\s»"”']*$/.test(g.x)) asks.set(g.s, (asks.get(g.s) || 0) + 1); }
+  const known = [...words.keys()], rate = s => (asks.get(s) || 0) / words.get(s);
+  const ask = known.length > 1 ? [...known].sort((a, b) => rate(b) - rate(a) || words.get(a) - words.get(b))[0] : 0;
+  const talk = known.filter(s => s !== ask || known.length < 2).sort((a, b) => words.get(b) - words.get(a))[0];
+  const other = known.length > 1 ? talk : 1;
+  for (const g of found) g.s = combien === 1 ? talk : /\?[\s»"”']*$/.test(g.x) ? ask : other;
+}
+// La suite s'ajoute APRÈS le texte déjà là : passages, corrections, noms et chapitres d'avant ne changent pas.
+async function addSuite(rec, P, n, listened) {
+  const found = P.segs, from = P.from;
+  delete rec.partial; rec.heard = n;
+  if (!found.length) { Reel.warn = 'Aucune parole reconnue dans la suite. Votre texte n’a pas changé.'; await Base.save(rec); refreshRow(rec); return false; }
+  if (!listened) suiteVoices(rec, found, P.combien);
+  const most = found.reduce((m, g) => Math.max(m, g.s), (P.combien || 1) - 1);
+  while (rec.names.length <= most) rec.names.push(`Interlocuteur ${rec.names.length + 1}`);
+  // ElevenLabs numérote les voix à sa façon dans chaque partie : l'avertissement est à chaque partie ; sinon, au début de la suite.
+  const parts = [...new Set(found.map(g => g.part))];
+  rec.check = [...(rec.check || []), ...(listened ? parts : parts.slice(0, 1))];
+  if (rec.segs.some(g => g.ch)) found[0].ch = 'Suite';
+  rec.guessed = rec.guessed || new Set([...rec.segs, ...found].map(g => g.s)).size > 1;
+  rec.segs = [...rec.segs, ...found]; rec.ready = false;
+  await Base.save(rec); refreshRow(rec);
+  const i = DATA.findIndex(d => d.rec === rec);
+  if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen });
+  return true;
+}
+async function transcribeOnline(rec, svc, suite) {
   stopJob(); Reel.warn = '';
   const S0 = ONLINE[svc], key = keyOf(svc);
   if (!key) { Reel.warn = `Pour transcrire via ${S0.name}, ajoutez votre clé ${S0.name} dans Réglages. Sinon, choisissez un autre choix.`; return draw(); }
   if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
-  const same = rec.partial && rec.partial.v === 2 && rec.partial.model === svc && rec.partial.lang === rec.lang;
-  if (!same) rec.partial = { v: 2, model: svc, lang: rec.lang, part: 0, done: 0, segs: [] };
+  const from = suite ? suite.from : 0, same = rec.partial && rec.partial.v === 2 && (rec.partial.from || 0) === from && rec.partial.model === svc && rec.partial.lang === rec.lang;
+  if (!same) rec.partial = { v: 2, model: svc, lang: rec.lang, part: from, from, done: 0, segs: [] };
+  if (suite) rec.partial.combien = suite.combien;
   const P = rec.partial, found = P.segs, n = rec.parts.length;
   const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
   let detected = '';
@@ -359,13 +514,12 @@ async function transcribeOnline(rec, svc) {
         };
         let r;
         if (svc === 'groq') {
-          const hint = groqHint(rec);
           // L'heure de chaque mot est demandée : elle sert à garder les heures justes quand une phrase change de passage.
           r = await send([['model', 'whisper-large-v3'], ['response_format', 'verbose_json'], ['temperature', '0'],
-            ['timestamp_granularities[]', 'word'], ['timestamp_granularities[]', 'segment'], ...(hint ? [['prompt', hint]] : [])]);
+            ['timestamp_granularities[]', 'word'], ['timestamp_granularities[]', 'segment']]);
         } else {
           // Le modèle le plus récent d'abord ; s'il est refusé (422), le précédent, cité en exemple dans leur documentation.
-          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word'], ...(rec.combien ? [['num_speakers', String(rec.combien)]] : [])];
+          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word'], ...((suite ? suite.combien : rec.combien) ? [['num_speakers', String(suite ? suite.combien : rec.combien)]] : [])];
           r = await send(fields('scribe_v3'));
           if (r.status === 422 || r.status === 400) r = await send(fields('scribe_v2'));
         }
@@ -401,9 +555,10 @@ async function transcribeOnline(rec, svc) {
     }
     if (Reel.job !== job) return;
     const took = (Date.now() - job.start) / 1000;
-    delete rec.partial;
     stopJob();
     rec.timing = `Dernier calcul : ${mmss(took)}, en ligne (${S0.name}).`;
+    if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && svc === 'groq' && window.Voix) Voix.apres(rec, suite); return draw(); }
+    delete rec.partial; rec.heard = n;
     if (detected) rec.lang = detected;
     if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
     // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
@@ -415,7 +570,7 @@ async function transcribeOnline(rec, svc) {
       while (rec.names.length <= most) rec.names.push(`Interlocuteur ${rec.names.length + 1}`);
     }
     enoughNames(rec);
-    rec.segs = found; rec.ready = false;
+    rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
     chapters(rec);
     await Base.save(rec);
     refreshRow(rec);
@@ -430,16 +585,17 @@ async function transcribeOnline(rec, svc) {
   }
   draw();
 }
-async function transcribe(rec) {
-  if (ONLINE[voiceFor(rec)]) return transcribeOnline(rec, voiceFor(rec));
+async function transcribe(rec, suite) {
+  if (ONLINE[voiceFor(rec)]) return transcribeOnline(rec, voiceFor(rec), suite);
   stopJob(); Reel.warn = '';
   if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
   // Garde-fou : chaque bloc transcrit est écrit aussitôt. Si la page est fermée, le calcul reprend au bloc suivant
   // de la partie en cours. Le son n'est lu qu'une partie à la fois (10 minutes au plus pour un nouvel enregistrement).
   const voice = voiceFor(rec);
-  const same = rec.partial && rec.partial.v === 2 && rec.partial.model === voice && rec.partial.lang === rec.lang;
-  if (!same) rec.partial = { v: 2, model: voice, lang: rec.lang, part: 0, done: 0, segs: [] };
-  const P = rec.partial, found = P.segs;
+  const from = suite ? suite.from : 0, same = rec.partial && rec.partial.v === 2 && (rec.partial.from || 0) === from && rec.partial.model === voice && rec.partial.lang === rec.lang;
+  if (!same) rec.partial = { v: 2, model: voice, lang: rec.lang, part: from, from, done: 0, segs: [] };
+  if (suite) rec.partial.combien = suite.combien;
+  const P = rec.partial, found = P.segs, n = rec.parts.length;
   const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
   startJob('transcribe', rec, { count: rec.parts.length, first: P.part, model: voice, language: rec.lang, skip: P.done }, async (data, job) => {
     if (data.need !== undefined) {
@@ -459,11 +615,12 @@ async function transcribe(rec) {
     P.done++;
     await Base.save(rec);
   }, async () => {
+    if (suite) { if (await addSuite(rec, P, n, false) && window.Voix) Voix.apres(rec, suite); return; }
     // L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète.
-    delete rec.partial;
+    delete rec.partial; rec.heard = n;
     if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return; }
     guessVoices(found, rec.combien); rec.guessed = rec.combien !== 1; enoughNames(rec);
-    rec.segs = found; rec.ready = false;
+    rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
     chapters(rec);
     await Base.save(rec);
     refreshRow(rec);
@@ -567,15 +724,17 @@ draw = () => {
 const demo = { process: V.process, settings: V.settings, home: V.home };
 const SLEEPY = PHONE ? 'Cet iPhone peut éteindre l’écran, ce qui couperait le micro. Dans ses réglages : Luminosité et affichage > Verrouillage automatique > Jamais.' : 'L’écran peut s’éteindre, ce qui peut couper le micro : réglez la mise en veille de l’appareil.';
 const AVION = 'Un appel, un message ou une alarme peut couper le micro et interrompre l’enregistrement.';
+// Le mode Avion ne bloque ni les alarmes, ni les appels par Internet si le Wi-Fi reste allumé : c'est dit.
+const AVANT = 'Un appel ou un message peut couper le micro et interrompre l’enregistrement. Le mode Avion les bloque, si le Wi-Fi est coupé aussi. Une alarme peut quand même sonner.';
 // 3 déc. 2026 (demandes) : plus de fenêtre « Avant d'enregistrer ». « Enregistrer une interview » mène ici, prêt ; rien ne démarre
 // avant le bouton rouge.
 V.record = () => !S.ready && !S.live ? `${nav(S.back && S.back !== 'record' ? S.back : 'welcome')}${message()}
- <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">PRÊT</b><div class="time">${clock(0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" style="padding:0 24px">${AVION}</p>${Reel.beforeStart()}</div>
+ <div class="center recmid">${Sauve.placeBox()}<h2 style="font-size:28px;line-height:1.15;padding:0 20px;margin:0">Mode avion activé ?</h2><p class="mut" style="padding:0 28px;margin:0 0 ${Sauve.short() ? 4 : 18}px;font-size:15px;line-height:1.45">${AVANT}</p>${Reel.beforeStart()}<b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">PRÊT</b><div class="time">${clock(0)}</div>${Sauve.short() ? '' : `<div class="meter">${'<i></i>'.repeat(30)}</div>`}</div>
  <div class="ctl"><button class="main" data-act="start" aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button></div>`
  : S.ready && !S.live ? `${nav('home')}${message()}
- <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">OUVERTURE DU MICRO…</b><div class="time">${clock(0)}</div><p class="mut small" style="padding:0 24px">Rien n’est encore enregistré. Si l’iPhone demande le micro, touchez « Autoriser ».</p></div>`
+ <div class="center recmid"><b style="color:#c9c6e0;letter-spacing:1px;font-size:13px">OUVERTURE DU MICRO…</b><div class="time">${clock(0)}</div><p class="mut small" style="padding:0 24px">Rien n’est encore enregistré. Si l’iPhone demande le micro, touchez « Autoriser ».</p></div>`
  : `${nav('home', '<button class="delbig" data-act="discard">Supprimer</button>')}${S.agreed ? '' : '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>'}${message()}
- <div class="center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px"><b style="color:${S.stopped || S.paused ? '#ffc46b' : '#ff8173'};letter-spacing:1px;font-size:13px">${S.stopped ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : '● ENREGISTREMENT'}</b><div class="time" data-time>${clock(S.sec)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" id="saved" style="padding:0 24px">${S.stopped ? 'Reprenez : la suite s’ajoute à la fin.' : AVION}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !S.stopped ? `<p class="small" style="color:#ffc46b;padding:0 24px">${SLEEPY}</p>` : ''}</div>
+ <div class="center recmid"><b style="color:${S.stopped || S.paused ? '#ffc46b' : '#ff8173'};letter-spacing:1px;font-size:13px">${S.stopped ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : '● ENREGISTREMENT'}</b><div class="time" data-time>${clock(S.sec)}</div><div class="meter">${'<i></i>'.repeat(30)}</div><p class="mut small" id="saved" style="padding:0 24px">${S.stopped ? 'Reprenez : la suite s’ajoute à la fin.' : AVION}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !S.stopped ? `<p class="small" style="color:#ffc46b;padding:0 24px">${SLEEPY}</p>` : ''}</div>
  ${S.stopped ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn" style="background:#2a2745" data-act="finish">Terminer</button></div>`
  : `<div class="ctl"><button data-act="mark"><span>${ic.flag}</span>Repère</button><button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button><button data-act="finish"><span>${ic.stop}</span>Terminer</button></div>`}`;
 
@@ -583,21 +742,27 @@ const jobBox = () => `<div class="card pad"><b id="job-step">${esc(Reel.job.step
 const choose = (kind) => { const m = modelName(kind, Reel.settings[kind]); return `<p class="small mut">${m[1]} : ${m[2]}. <button class="textlink" data-go="settings">Changer</button></p>`; };
 
 // Ligne ajoutée au menu d’une interview enregistrée : le modèle de transcription utilisé.
-Reel.menuExtra = () => { if (!current()) return ''; const m = modelName('voice', Reel.settings.voice);
+Reel.menuExtra = () => { if (!current()) return ''; const m = modelName('voice', whereFor(current()));
   return `<button class="row" data-act="again"><span style="text-align:left">Reprendre l’enregistrement<br><span class="small mut">La suite s’ajoute à la fin de cette interview</span></span>›</button><button class="row" data-go="settings"><span style="text-align:left">Modèle de transcription<br><span class="small mut">${m[1]} : ${m[2]}.</span></span>›</button>${Sauve.menuRow(current())}`; };
 // 3 déc. 2026 (demande) : un seul choix visible ; un appui l'ouvre, et chaque mode touché montre sa description.
 const choices = rec => { const on = whereFor(rec), open = Reel.whereOpen === rec.id, list = open ? MODELS.voice : MODELS.voice.filter(m => m[0] === on);
   return `<div class="card">${list.map(m => `<button class="row" data-act="${open && m[0] !== on ? 'where' : 'whereOpen'}" data-v="${m[0]}" aria-expanded="${open && m[0] === on}"><span style="text-align:left"><b>${m[1]}</b>${open && m[0] === on ? `<br><span class="small mut">${m[2]}</span>` : ''}</span><span>${open ? (m[0] === on ? '✓' : '') : '›'}</span></button>`).join('')}</div>`; };
+// 3 déc. 2026 (demande) : plus de fiche à remplir après l'enregistrement ; les copies (AirDrop, Drive, Mail) sont sous « Transcrire ».
+const copies = rec => { if (!rec.parts.length) return ''; Sauve.warm(rec);
+  return `<h3 style="margin-top:30px">Sauvegarder une copie</h3><p class="small mut" style="margin:4px 2px 10px">✓ L’interview est déjà enregistrée dans l’appli. Une copie ailleurs la protège si le téléphone est perdu ou l’appli effacée.</p>${Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '').replace('class="btn"', 'class="btn soft"')}${Sauve.status(rec) === 'none' ? '' : `<p class="small mut" style="margin:8px 2px 0">${esc(Sauve.label(rec))}</p>`}`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
   const busy = Reel.job && Reel.job.id === rec.id && Reel.job.kind === 'transcribe';
   const redo = rec.segs.length > 0;
-  return `${nav(redo ? 'text' : 'home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><div style="display:flex;align-items:center;gap:10px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview" style="flex:1;min-width:0"><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}</span></span></button>${redo ? '' : `<button class="round" data-act="delHere" aria-label="Supprimer cette interview" style="flex:none;color:var(--rec)">${ic.trash}</button>`}</div>
+  return `${nav(redo ? 'text' : 'home', `<button class="sift" data-act="menu" aria-label="Menu de l’interview" style="margin:0">${ic.gear}</button>`)}<div class="scroll"><div style="display:flex;align-items:center;gap:10px"><button class="headcard" data-act="meta" aria-label="Infos de l’interview" style="flex:1;min-width:0"><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]} · <b style="color:var(--acc)">✎ Modifier</b></span></span></button>${redo ? '' : `<button class="round" data-act="delHere" aria-label="Supprimer cette interview" style="flex:none;color:var(--rec)">${ic.trash}</button>`}</div>
   ${redo ? '' : player(rec)}${message()}
   ${busy ? jobBox() : `<h3 style="margin-top:28px">Choix de la transcription</h3>${choices(rec)}
-  <button class="btn" data-act="transcribe" style="margin-top:16px">${whereFor(rec) === 'computer' ? 'Envoyer la bande audio' : rec.partial && (rec.partial.done || rec.partial.part) ? 'Reprendre la transcription là où elle s’est arrêtée' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
-  ${rec.segs.length && whereFor(rec) !== 'computer' ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}</div>${tabs('home')}`;
+  ${suiteFrom(rec) ? (whereFor(rec) === 'computer' ? '<p class="small mut" style="margin-top:12px">Pour transcrire seulement la suite, choisissez Groq ou ElevenLabs ci-dessus.</p>'
+    : `<button class="btn" data-act="suite" style="margin-top:16px">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 10px">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>`) : ''}
+  <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:16px">${whereFor(rec) === 'computer' ? 'Envoyer la bande audio' : started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
+  ${rec.segs.length && whereFor(rec) !== 'computer' ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}
+  ${redo ? '' : copies(rec)}`}</div>${tabs('home')}`;
 };
 
 function player(rec) {
@@ -608,7 +773,7 @@ function player(rec) {
   return `${rec.parts.length > 1 ? `<div class="chips parts">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}">Partie ${k + 1}</button>`).join('')}</div>` : ''}
   <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button><input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>`;
 }
-Reel.beforeStart = () => `${Sauve.spaceWarn() ? `<p class="small" style="color:var(--warn);margin:12px 2px 0">${esc(Sauve.spaceWarn())}</p>` : ''}${Micro.sleepy ? `<p class="small" style="color:var(--warn);margin:12px 2px 0">${SLEEPY}</p>` : ''}`;
+Reel.beforeStart = () => `${Micro.sleepy ? `<p class="small" style="color:#ffc46b;margin:0;padding:0 24px">${SLEEPY}</p>` : ''}`;
 Reel.player = player;
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
 Reel.trio = rec => Reel.job && Reel.job.id === rec.id ? '' : trio(rec.ready, true);
@@ -616,7 +781,8 @@ Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
   const marks = rec.marks.length ? `<div class="chips tools2">${rec.marks.map((m, k) => `<button data-act="markPlay" data-i="${k}" aria-label="Écouter le repère ${k + 1}">⚑ ${mmss(m / 1000)}</button>`).join('')}</div>` : '';
   const timing = rec.timing && Reel.timingOpen === rec.id ? `<p class="small mut" style="margin-top:6px">${esc(rec.timing)}</p>` : '';
-  return `${message()}${Sauve.chip(rec)}${marks}${timing}${busy ? jobBox() : `${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
+  const more = !busy && suiteFrom(rec) ? `<div class="joint" style="margin:10px 0 0"><b>La suite n’est pas encore transcrite (${suiteTime(rec)})</b><div><button data-act="suite">Transcrire la suite</button></div></div>` : '';
+  return `${message()}${more}${Sauve.chip(rec)}${marks}${timing}${busy ? jobBox() : `${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
 };
 Lecteur.onChange = () => {
   const a = Lecteur.audio, seek = document.getElementById('seek'), pos = document.getElementById('pos');
@@ -625,6 +791,12 @@ Lecteur.onChange = () => {
   seek.value = a.currentTime;
   pos.textContent = `${mmss(a.currentTime)} / ${mmss(+seek.max)}`;
   if (button) button.innerHTML = a.paused ? ic.play : ic.pause;
+};
+// À la fin d'une partie (10 minutes), la suivante part toute seule (revue, n° 19).
+Lecteur.onEnd = (rec, k) => {
+  if (k + 1 >= rec.parts.length || (Micro.r && !Micro.r.closed)) return;
+  Reel.part = { id: rec.id, k: k + 1 };
+  Lecteur.play(rec, k + 1, 0).then(() => { if (current() === rec && S.screen === 'text') draw(); }).catch(() => draw());
 };
 
 V.ia = () => {
@@ -650,14 +822,13 @@ V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
-  return `<div class="news"><div class="scroll"><h1 style="margin-top:10px">Réglages<button class="infobtn" data-act="info" aria-label="À propos des calculs" aria-expanded="${!!Reel.info}">i</button></h1>
-  ${Reel.info ? '<p class="small mut" style="margin-top:6px">Le choix fait ici s’applique par défaut ; vous pouvez le changer pour chaque interview, sur sa page, avant de la transcrire.</p>' : ''}
-  <h3 class="section">Transcription par défaut</h3><p class="small mut" style="margin:0 2px 8px">Choisissez le mode selon la qualité attendue, le nombre de voix à reconnaître et la confidentialité de vos données.</p><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
+  return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages<button class="infobtn" data-act="info" aria-label="À propos des calculs" aria-expanded="${!!Reel.info}">i</button></h1></div><div class="scroll">
+  ${Reel.info ? '<p class="small mut" style="margin-top:6px">Le choix fait ici s’applique par défaut ; vous pouvez le changer pour chaque interview, sur sa page, avant de la transcrire.<br>Le lieu écrit dans la fiche est demandé à Wikipédia pour trouver une photo, sauf en mode confidentiel. Laissez-le vide s’il doit rester secret.<br>Groq et ElevenLabs reçoivent le son seulement, jamais le sujet, le lieu ni les noms des personnes. Les noms propres peuvent donc être un peu moins bien écrits.</p>' : ''}
+  <h3 class="section">Transcription par défaut</h3><p class="small mut" style="margin:0 2px 8px">Choisissez le mode selon la qualité attendue, le nombre de voix à distinguer et la confidentialité de vos données.</p><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
     ? `<button class="row" data-act="model" data-kind="voice" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2]}</span></span><span>${Reel.settings.voice === m[0] ? '✓' : ''}</span></button>`
     : `<button class="row" data-act="voiceOpen" aria-expanded="false"><span style="text-align:left"><b>${m[1]}</b></span><span>›</span></button>`).join('')}</div>
-  ${window.Voix && Reel.settings.voice === 'groq' ? Voix.reglage() : ''}${keyRows()}
-  ${Sauve.settings()}${Sauve.qualityRow()}
-  <h3 class="section">Importer un son<button class="infobtn" data-act="importInfo" aria-label="À quoi sert l’import" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<p class="small mut" style="margin:0 2px 8px">Pour faire entrer dans l’application un son enregistré ailleurs. C’est aussi l’étape 3 de « Via mon ordinateur » : sur l’ordinateur, on importe ici les fichiers envoyés depuis l’iPhone. Plusieurs fichiers choisis ensemble forment une seule interview.</p>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer une interview déjà enregistrée</span><span>↑</span><input id="import" type="file" multiple accept="audio/*,.m4a,.mp4,.webm,.wav,.mp3" hidden></label></div>
+  ${keyRows()}
+  ${Sauve.settings()}
   ${HorsLigne.row()}
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div></div>${tabs('settings')}</div>`;
 };
@@ -667,11 +838,14 @@ sheet = () => {
   const k = S.sheet, rec = current();
   const wrap = h => `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`;
   if (k && k.t === 'error') return wrap(`<h2>${esc(k.title || 'Enregistrement impossible')}</h2><p class="mut" style="margin:8px 0 16px">${esc(k.text)}</p><button class="btn" data-act="close2">Compris</button>`);
-  if (k && k.t === 'combien' && rec) return wrap(`<h2>Combien de personnes ont parlé ?</h2><p class="mut small" style="margin:6px 0 14px">Vous compris.</p><div class="combien">${[1, 2, 3, 4, 5, 6].map(n => `<button data-act="combien" data-v="${n}" class="${rec.combien === n ? 'on' : ''}">${n}</button>`).join('')}</div><button class="textlink" data-act="combien" data-v="0" style="display:block;margin:16px auto 0">Je ne sais pas</button>`);
+  if (k && k.t === 'combien' && rec) return wrap(`<h2>${k.suite ? 'Combien de personnes parlent dans la suite ?' : 'Combien de personnes ont parlé ?'}</h2><p class="mut small" style="margin:6px 0 14px">Vous compris.</p><div class="combien">${[1, 2, 3, 4, 5, 6].map(n => `<button data-act="combien" data-v="${n}" class="${rec.combien === n ? 'on' : ''}">${n}</button>`).join('')}</div><button class="textlink" data-act="combien" data-v="0" style="display:block;margin:16px auto 0">Je ne sais pas</button>`);
+  if (k && k.t === 'place') return wrap(Sauve.placeSheet());
+  if (k && k.t === 'copied') return wrap(Sauve.copiedSheet(k.id));
+  if (k && k.t === 'nokey') return wrap(`<h2>Il manque la clé ${ONLINE[k.svc].name}</h2><p class="mut" style="margin:8px 0 16px">Pour transcrire via ${ONLINE[k.svc].name}, collez d’abord votre clé dans Réglages. Votre enregistrement est gardé.</p><button class="btn" data-act="keyGo" data-svc="${k.svc}">Ouvrir les Réglages</button>`);
+  if (k && k.t === 'rechap') return wrap('<h2>Recréer les chapitres ?</h2><p class="mut" style="margin:8px 0 16px">Les titres de chapitre actuels, y compris ceux que vous avez écrits, seront remplacés.</p><button class="btn" data-act="autoChapYes">Recréer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder les miens</button>');
   if (k && k.t === 'bk' && rec) return wrap(Sauve.sheet(rec));
   if (k && k.t === 'ways' && rec) { Sauve.warm(rec); return wrap(Sauve.ways('bkOne').replace('<h3>', '<h2 style="margin-bottom:12px">').replace('</h3>', '</h2>')); }
-  if (k && k.t === 'meta' && rec) Sauve.warm(rec);
-  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Réglages → Importer une interview déjà enregistrée → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">« Via cet ordinateur », puis Transcrire. Modèle Whisper « small », téléchargé une fois. Le texte reste sur l’ordinateur.</span></span></div>${rec ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
+  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Interviews, tout en bas → Importer un enregistrement → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">« Via cet ordinateur », puis Transcrire. Modèle Whisper « small », téléchargé une fois. Le texte reste sur l’ordinateur.</span></span></div>${rec && S.screen !== 'settings' ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
   if (k && k.t === 'export' && !rec) {
     const row = (v, label) => `<button class="row" data-act="file" data-v="${v}"><span>${label}</span>↓</button>`;
     return wrap(`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button></div><div class="card" style="margin-top:12px">${row('docx', 'Document Word (.docx)')}${row('txt', 'Texte simple (.txt)')}</div><p class="small mut center">Démonstration : texte inventé, sans enregistrement audio.</p>`);
@@ -679,14 +853,15 @@ sheet = () => {
   if (k && k.t === 'export' && rec) {
     const row = (attributes, label, sign) => `<button class="row" ${attributes}><span>${label}</span>${sign}</button>`;
     return wrap(`<h2>Exporter</h2>${rec.segs.length ? `<div class="card" style="margin-top:12px">${row('data-go="word"', 'Aperçu du document Word', '›')}</div>` : ''}
-    <div class="card" style="margin-top:12px">${rec.segs.length ? row('data-act="file" data-v="docx"', 'Document Word (.docx)', '↓') + row('data-act="file" data-v="txt"', 'Texte simple (.txt)', '↓') : ''}${row('data-act="file" data-v="audio"', Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : `Audio (${rec.parts.length} fichier${rec.parts.length > 1 ? 's' : ''})`, '↓')}</div><p class="small mut center">Word et texte : le fichier arrive dans Téléchargements. Audio : l’iPhone demande où l’envoyer. Une fois sortis, ces fichiers ne sont plus protégés par l’application.</p>`);
+    <div class="card" style="margin-top:12px">${rec.segs.length ? row('data-act="file" data-v="docx"', 'Document Word (.docx)', '↓') + row('data-act="file" data-v="txt"', 'Texte simple (.txt)', '↓') : ''}${row('data-act="file" data-v="audio"', Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : `Audio (${rec.parts.length} fichier${rec.parts.length > 1 ? 's' : ''})`, '↓')}</div><p class="small mut center">${PHONE ? 'L’iPhone demande où envoyer le fichier : AirDrop, Mail, Fichiers…' : 'Word et texte : le fichier arrive dans Téléchargements.'} Une fois sortis, ces fichiers ne sont plus protégés par l’application.</p>`);
   }
   return demoSheet();
 };
 
+const entete = rec => [rec.meta[0], rec.meta[2]].filter(v => v && !v.startsWith('À préciser')).concat(new Date(rec.id).toLocaleString('fr-FR'), short(rec.ms)).join(' · ');
 async function exportFile(rec, kind) {
   const stem = (rec.meta[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'interview').slice(0, 60);
-  const { intro, segs } = Voix.export(rec, `${rec.meta[0]} · ${rec.meta[2]} · ${new Date(rec.id).toLocaleString('fr-FR')} · ${short(rec.ms)}`);
+  const { intro, segs } = Voix.export(rec, entete(rec));
   if (kind === 'audio') {
     const kept = Reel.audioReady && Reel.audioReady.id === rec.id ? Reel.audioReady.files : null, files = kept || [];
     for (let k = 0; !kept && k < rec.parts.length; k++) {
@@ -703,8 +878,8 @@ async function exportFile(rec, kind) {
     }
     Reel.audioReady = null;
     files.forEach(f => Fichiers.download(f, f.name));
-  } else if (kind === 'docx') Fichiers.download(Fichiers.docx(rec.meta[1], intro, segs, rec.names), stem + '.docx');
-  else Fichiers.download(new Blob([Fichiers.text(rec.meta[1], intro, segs, rec.names)], { type: 'text/plain;charset=utf-8' }), `${stem}.${kind}`);
+  } else if (kind === 'docx') await Fichiers.give(Fichiers.docx(rec.meta[1], intro, segs, rec.names), stem + '.docx');
+  else await Fichiers.give(new Blob([Fichiers.text(rec.meta[1], intro, segs, rec.names)], { type: 'text/plain;charset=utf-8' }), `${stem}.${kind}`);
 }
 
 // Importe un fichier audio (par exemple enregistré sur le téléphone) comme une nouvelle interview.
@@ -713,7 +888,7 @@ async function importAudio(files) {
   const id = Date.now(), first = files[0];
   const rec = { id, meta: ['À préciser : interlocuteur', first.name.replace(/\.[^.]+$/, '').replace(/-partie-\d+$/, '').slice(0, 80) || 'Enregistrement importé', 'À préciser : lieu'],
     names: ['Interlocuteur 1', 'Interlocuteur 2', 'Interlocuteur 3'], parts: [], ms: 0, segs: [], marks: [], lang: 'french', ai: {}, done: true };
-  for (const [k, file] of files.entries()) {
+  try { for (const [k, file] of files.entries()) {
     const part = { type: file.type || 'audio/mp4', ms: 0 };
     try {
       const a = new Audio(URL.createObjectURL(file));
@@ -725,12 +900,37 @@ async function importAudio(files) {
     await Base.chunk({ id, part: k, n: 0, data: await file.arrayBuffer() });
   }
   rec.ms = rec.parts.reduce((sum, p) => sum + p.ms, 0);
-  await Base.save(rec);
+  await Base.save(rec); } catch (e) {
+    // revue, n° 17 : rien ne reste caché dans la mémoire, et le message est sous le bouton d'import
+    await Base.erase(id).catch(() => {});
+    const full = e && e.name === 'QuotaExceededError'; if (full) Sauve.full = true;
+    Sauve.restoreNote = { text: full ? 'Il n’y a pas assez de place sur le téléphone pour importer ce son. Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.', ok: false };
+    return draw();
+  }
   DATA.unshift(row(rec)); talks.unshift(rec.segs);
   Object.assign(S, { cur: 0, segs: talks[0], names: [...rec.names], screen: 'process', sheet: null });
   Reel.warn = ''; draw();
 }
-document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAudio([...e.target.files]).catch(fail); });
+// 3 déc. 2026 (demande) : un seul bouton, en bas de « Mes interviews ». Il accepte un son, ou une copie .zip faite par l'appli (son, texte, noms).
+// Le contenu décide, pas le nom : un fichier ZIP commence toujours par « PK ».
+const SOUND = /\.(m4a|mp4|mp3|wav|webm|aac|ogg|opus|flac|aiff?|caf|mov|amr|3gp)$/i;
+async function importAny(files) {
+  Sauve.restoreNote = null;
+  const zips = [], sounds = [], other = [];
+  for (const f of files) {
+    const b = new Uint8Array(await f.slice(0, 2).arrayBuffer());
+    (b[0] === 0x50 && b[1] === 0x4b ? zips : /^(audio|video)\//.test(f.type) || SOUND.test(f.name) ? sounds : other).push(f);
+  }
+  const notes = [];
+  for (const f of zips) { await Sauve.restore(f); if (Sauve.restoreNote) notes.push(Sauve.restoreNote); }
+  other.forEach(f => notes.push({ text: `« ${f.name} » n’est ni un son, ni une copie faite par À Voix Haute.`, ok: false }));
+  Sauve.restoreNote = notes.length ? { text: notes.map(n => n.text).join(' '), ok: notes.every(n => n.ok === true) } : null;
+  if (sounds.length) return importAudio(sounds);
+  draw();
+}
+Reel.importBox = () => { const n = Sauve.restoreNote;
+  return `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<p class="small mut" style="margin:0 2px 8px"><b>Un son</b> enregistré ailleurs (Dictaphone, ordinateur). Plusieurs sons choisis ensemble forment une seule interview.<br><b>Une copie .zip</b> envoyée par cette appli (AirDrop, Google Drive, Mail) : l’interview revient avec le son, le texte et les noms, même sur un nouveau téléphone.</p>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}`; };
+document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAny([...e.target.files]).catch(x => { Sauve.restoreNote = { text: 'L’import a échoué : ' + (x && x.message), ok: false }; draw(); }); });
 
 // ---------- Gestes : renvoie « vrai » quand le geste est entièrement traité ici ----------
 const hidden = [];
@@ -748,7 +948,7 @@ Reel.action = (a, el, i) => {
   // Le bouton rouge « Démarrer » démarre vraiment : une fois touché, on peut poser le téléphone.
   if (a === 'start' || a === 'go') return done(record(null, true));
   if (a === 'quick') return done(record(null, false));
-  if (a === 'again' && rec) { S.sheet = null; return done(record(rec, true)); }
+  if (a === 'again' && rec) { if (!Micro.r || (Micro.r.closed && Micro.r.interview.id !== rec.id)) Reel.suite = { id: rec.id, parts: rec.parts.length, marks: rec.marks.length }; S.sheet = null; return done(record(rec, true)); }
   if (a === 'back') { S.screen = 'record'; draw(); return true; }
   if (a === 'pause') { if (S.paused) Micro.resume(); else Micro.pause(); S.paused = !S.paused; draw(); return true; }
   if (a === 'stop') return done(Micro.close().then(() => { S.stopped = true; draw(); }));
@@ -757,12 +957,15 @@ Reel.action = (a, el, i) => {
   if (a === 'mark') { Micro.r.interview.marks.push(Micro.r.before + Micro.elapsed(Micro.r)); }
   if (a === 'discardYes') {
     // « live » : la demande vient de l’enregistrement en cours (son écran ou son bandeau), pas d’une interview ouverte.
-    if (S.sheet && S.sheet.live && Micro.r) { stopRetry(); Micro.cancel(); starting = null; const id = Micro.r.interview.id; return done(Micro.close().then(() => { Micro.r = null; S.live = false; S.stopped = false; return remove(id); })); }
-    if (rec) return done(remove(rec.id));
+    if (S.sheet && S.sheet.live && Micro.r) { stopRetry(); Micro.cancel(); starting = null; const r = Micro.r.interview, suite = Reel.addition(); return done(Micro.close().then(() => { Micro.r = null; S.live = false; S.stopped = false; return suite ? dropSuite(r, suite) : remove(row(r)); })); }
+    if (rec) { remove(DATA[S.cur]); return true; }
   }
-  if (a === 'delYes' && DATA[i] && DATA[i].rec) {
-    if (Micro.r && Micro.r.interview.id === DATA[i].rec.id) { stopRetry(); Micro.cancel(); starting = null; return done(Micro.close().then(() => { Micro.r = null; S.live = false; return remove(DATA[i].rec.id); })); }
-    return done(remove(DATA[i].rec.id));
+  if (a === 'goneBack') { Corbeille.back(+el.dataset.at); draw(); return true; }
+  if (a === 'goneNow') { const g = Corbeille.list.find(x => x.at === +el.dataset.at); return g ? done(Corbeille.purge(g).then(() => draw())) : true; }
+  if (a === 'delYes' && DATA[i]) {
+    const gone = DATA[i];
+    if (gone.rec && Micro.r && Micro.r.interview.id === gone.rec.id) { stopRetry(); Micro.cancel(); starting = null; return done(Micro.close().then(() => { Micro.r = null; S.live = false; return remove(gone); })); }
+    remove(gone); return true;
   }
   if (a === 'open' && DATA[i].rec) {
     const r = DATA[i].rec;
@@ -776,6 +979,7 @@ Reel.action = (a, el, i) => {
   if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); Reel.voiceOpen = false; if (el.dataset.v === 'computer') S.sheet = { t: 'later' }; draw(); return true; }
   if (a === 'keySave') { Reel.keyDraft = ''; const svc = el.dataset.svc, f = document.getElementById('key-' + svc), v = f ? f.value.trim() : ''; if (v) { try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { /* sans mémoire */ } } draw(); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
+  if (a === 'keyGo') { Object.assign(Reel, { keyOpen: el.dataset.svc, keyTab: 'steps', keyAsk: null, keyDraft: '' }); Object.assign(S, { sheet: null, screen: 'settings' }); draw(); const f = document.getElementById('key-' + el.dataset.svc); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'keyOpen') { Reel.keyOpen = Reel.keyOpen === el.dataset.svc ? null : el.dataset.svc; Reel.keyAsk = null; Reel.keyTab = null; Reel.keyDraft = ''; draw(); return true; }
   if (a === 'keyTab') { const f = document.querySelector('[id^="key-"]'); Reel.keyDraft = f ? f.value : ''; Reel.keyTab = Reel.keyTab === el.dataset.v ? null : el.dataset.v; draw(); return true; }
   if (a === 'keyInfo') { Reel.keyInfo = Reel.keyInfo === el.dataset.svc ? null : el.dataset.svc; draw(); return true; }
@@ -787,7 +991,7 @@ Reel.action = (a, el, i) => {
     const svc = el.dataset.svc, o = ONLINE[svc], set = v => { (Reel.keyTest = Reel.keyTest || {})[svc] = v; };
     set({ text: 'Test en cours…' }); draw();
     fetch(o.check, { headers: o.auth(keyOf(svc)) })
-      .then(r => set(r.ok ? { ok: true, text: `✓ ${o.name} accepte cette clé.` } : r.status === 401 || r.status === 403 ? { ok: false, text: `${o.name} refuse cette clé (ou elle est limitée à certaines fonctions) : supprimez-la et collez-la de nouveau, en entier.` } : { ok: false, text: `${o.name} a répondu ${r.status} : réessayez dans un moment.` }))
+      .then(r => set(r.ok ? { ok: true, text: `✓ ${o.name} accepte cette clé.` } : r.status === 401 || r.status === 403 ? { ok: false, text: svc === 'scribe' ? 'Le test n’a pas abouti. Si votre clé est limitée à « Speech to Text », c’est normal : essayez de transcrire. Sinon, collez-la de nouveau, en entier.' : `${o.name} refuse cette clé : supprimez-la et collez-la de nouveau, en entier.` } : { ok: false, text: `${o.name} a répondu ${r.status} : réessayez dans un moment.` }))
       .catch(() => set({ ok: false, text: `${o.name} est injoignable : vérifiez la connexion Internet (le mode Avion la coupe).` }))
       .then(() => draw());
     return true;
@@ -795,22 +999,30 @@ Reel.action = (a, el, i) => {
   if (a === 'jobStop') { stopJob('Calcul arrêté.'); draw(); return true; }
   if (a === 'file' && !rec) {
     const d = DATA[S.cur], stem = d[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60), intro = `${d[0]} · ${d[2]} · ${d[3]} · ${d[4]}`;
-    Fichiers.download(el.dataset.v === 'docx' ? Fichiers.docx(d[1], intro, S.segs, S.names) : new Blob([Fichiers.text(d[1], intro, S.segs, S.names)], { type: 'text/plain;charset=utf-8' }), `${stem}.${el.dataset.v}`);
+    Fichiers.give(el.dataset.v === 'docx' ? Fichiers.docx(d[1], intro, S.segs, S.names) : new Blob([Fichiers.text(d[1], intro, S.segs, S.names)], { type: 'text/plain;charset=utf-8' }), `${stem}.${el.dataset.v}`);
     return true;
   }
   if (!rec) return false;
   // 3 déc. 2026 (demande) : d'abord combien de personnes ont parlé. ElevenLabs reçoit ce nombre ; Whisper (Groq, ordinateur) n'a pas
   // ce réglage : il sert à l'écoute des voix qui suit, sur l'appareil.
+  if (a === 'suite') { const svc = whereFor(rec);
+    if (svc === 'computer') S.screen = 'process'; else S.sheet = ONLINE[svc] && !keyOf(svc) ? { t: 'nokey', svc } : { t: 'combien', suite: true };
+    draw(); return true; }
+  if (a === 'combien' && S.sheet && S.sheet.suite) { const from = suiteFrom(rec), combien = +el.dataset.v || 0; S.sheet = null; draw(); if (from) transcribe(rec, { from, combien }).catch(fail); return true; }
+  if (a === 'transcribe' && ONLINE[whereFor(rec)] && !keyOf(whereFor(rec))) { S.sheet = { t: 'nokey', svc: whereFor(rec) }; draw(); return true; }
   if (a === 'transcribe') { S.sheet = { t: whereFor(rec) === 'computer' ? 'later' : 'combien' }; draw(); return true; }
-  if (a === 'combien') { rec.combien = +el.dataset.v || 0; S.sheet = null; draw(); return done(Base.save(rec).then(() => transcribe(rec))); }
+  if (a === 'combien') { rec.combien = +el.dataset.v || 0; S.sheet = null; draw(); Base.save(rec).then(() => transcribe(rec)).catch(fail); return true; }   // pas « done » : l'appli reste utilisable pendant l'envoi (revue, n° 6)
   if (a === 'later') { S.sheet = { t: 'later' }; draw(); return true; }
+  if (a === 'swapVoices') { const x = +el.dataset.x, y = +el.dataset.y; S.segs.slice(i).forEach(g => { g.s = g.s === x ? y : g.s === y ? x : g.s; }); draw(); Reel.sync(true); return true; }
+  if (a === 'jointOk') { rec.joints = [...(rec.joints || []), S.segs[i].part]; Base.save(rec).catch(fail); draw(); return true; }
   if (a === 'translate') { translate(rec); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
   if (a === 'timing') { Reel.timingOpen = Reel.timingOpen === rec.id ? null : rec.id; draw(); return true; }
   if (a === 'whereOpen' && rec) { Reel.whereOpen = Reel.whereOpen === rec.id ? null : rec.id; draw(); return true; }
   if (a === 'where') { rec.where = el.dataset.v; return done(Base.save(rec).then(() => draw())); }
   if (a === 'lang') { rec.lang = el.dataset.v; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
-  if (a === 'autoChap') {
+  if (a === 'autoChap' && S.segs.some(g => g.ch)) { S.sheet = { t: 'rechap' }; draw(); return true; }
+  if (a === 'autoChap' || a === 'autoChapYes') {
     S.sheet = null;
     if (!chapters(rec)) Reel.warn = 'Interview trop courte pour être découpée en chapitres (moins de 5 minutes environ).';
     return done(Base.save(rec).then(() => { refreshRow(rec); draw(); }));
@@ -849,7 +1061,8 @@ document.addEventListener('input', e => {
 });
 
 // Chronomètre, niveau sonore et alertes pendant l'enregistrement.
-let heard = Date.now();
+// 3 déc. 2026 : plus de « Aucun son détecté ». Sur l'iPhone, cette mesure peut rester à zéro alors que le son s'enregistre. Une vraie
+// coupure du micro est signalée par l'iPhone lui-même (Micro.interrupt).
 setInterval(() => {
   const r = Micro.r;
   if (!S.live || !r) return;
@@ -858,14 +1071,12 @@ setInterval(() => {
   const running = !r.closed && r.recorder.state === 'recording';
   const level = running && r.measure ? r.measure() : 0;
   document.querySelectorAll('.meter i').forEach((b, k) => b.style.height = 6 + Math.min(110, level * 2) * Math.abs(Math.sin((k + 1) * 1.7 + Date.now() / 200)) + 'px');
-  if (!running || level > 2 || !r.measure) heard = Date.now();
-  const saved = document.getElementById('saved'), sound = document.getElementById('sound');
+  const saved = document.getElementById('saved');
   if (running && saved) {
     // Le son est écrit toutes les 3 secondes ; on n'en parle que si cela tarde (3 déc. 2026, demande : la phrase du micro à la place).
     const late = r.saved ? Math.round((Date.now() - r.saved) / 1000) : 0;
     saved.textContent = late > 12 ? `Dernière sauvegarde il y a ${late} s` : AVION;
   }
-  if (sound && Date.now() - heard > 5000) sound.textContent = 'Aucun son détecté : vérifiez le micro.';
 }, 150);
 
 document.addEventListener('visibilitychange', () => {
@@ -895,7 +1106,7 @@ const HorsLigne = {
   },
   row() {
     const k = HorsLigne.state;
-    return `<h3 class="section">Sans réseau</h3><div class="card pad"><p style="margin:0">${k === 'ready' || k === 'update' ? '✓ L’appli est gardée sur ce téléphone : elle s’ouvre et enregistre en mode Avion.' : k === 'loading' ? 'L’appli se range sur ce téléphone… Gardez le réseau quelques secondes.' : 'L’appli n’est pas encore gardée sur ce téléphone. Ouvrez-la avec du réseau avant de passer en mode Avion.'}</p>
+    return `<h3 class="section">Enregistrer sans Internet</h3><div class="card pad"><p style="margin:0">${k === 'ready' || k === 'update' ? '✓ Prêt. Vous pouvez ouvrir l’appli et enregistrer même en mode Avion. Il faudra Internet ensuite, pour transcrire avec Groq ou ElevenLabs.' : k === 'loading' ? 'Préparation… Gardez Internet quelques secondes.' : 'Pas encore prêt. Ouvrez l’appli une fois avec Internet avant de passer en mode Avion.'}</p>
     ${k === 'update' ? `<p class="small mut" style="margin:8px 0">Une nouvelle version est prête. ${HorsLigne.busy() ? 'Terminez d’abord l’enregistrement ou le calcul en cours.' : 'Vos interviews ne changent pas.'}</p><button class="btn soft" data-act="appUpdate" ${HorsLigne.busy() ? 'disabled' : ''}>Mettre à jour</button>` : ''}</div>`;
   }
 };
@@ -907,13 +1118,19 @@ Reel.ready = (async () => {
     await Base.recover();
     const saved = (await Base.all()).sort((a, b) => a.id - b.id);
     const OLD = { 0: ['Vous'], 1: ['Interlocuteur', 'Voix 2'], 2: ['Voix 3'] };
+    const marks = Corbeille.marks();
+    reserved = saved.filter(x => !marks[x.id] && (x.photo || x.auto)).map(x => [x.id, x.photo || x.auto.src]);
     for (const rec of saved) {
+      // Supprimée avant la fermeture de l'appli : encore récupérable, ou effacée si les 5 minutes sont passées (tick).
+      if (marks[rec.id]) { Corbeille.list.unshift({ d: row(rec), talk: rec.segs, at: marks[rec.id] }); continue; }
       const before = (rec.names || []).join('|');
       rec.names = (rec.names || []).map((n, k) => OLD[k] && OLD[k].includes(n) ? `Interlocuteur ${k + 1}` : n);
       if (rec.names.join('|') !== before) Base.save(rec).catch(() => {});
       DATA.unshift(row(rec)); talks.unshift(rec.segs);
     }
+    reserved = [];
     showExamples(!!Reel.settings.demo);
+    await Corbeille.tick();
     Sauve.init();   // demande le stockage persistant, mesure la place
   } catch (e) {
     S.sheet = { t: 'error', title: 'N’enregistrez rien ici', text: 'La mémoire de l’appli ne s’ouvre pas : rien ne serait gardé. Fermez l’appli et rouvrez-la. Si le message revient, n’utilisez pas ce navigateur (la navigation privée empêche aussi de garder les interviews).' };

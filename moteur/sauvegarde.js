@@ -34,7 +34,8 @@ const Sauve = {
       : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}` : `Fichier ${rec.backup.how === 'downloaded' ? 'téléchargé' : 'remis à l’iPhone'} le ${Sauve.when(rec.backup.at)} · à vérifier`;
   },
   // Rappel affiché avant de supprimer une interview
-  delNote: rec => Sauve.status(rec) === 'none' ? 'Elle n’a pas de fichier de sauvegarde.' : Sauve.status(rec) === 'changed' ? 'Elle a été modifiée depuis sa dernière sauvegarde.' : 'Vérifiez d’abord que vous avez bien son fichier de sauvegarde.',
+  // (l'appli sait qu'un fichier a été remis à l'iPhone, jamais par quel chemin ni s'il est arrivé)
+  delNote: rec => Sauve.status(rec) === 'none' ? 'Aucune copie de sauvegarde n’a été envoyée depuis l’appli.' : Sauve.status(rec) === 'changed' ? `Elle a été modifiée depuis la copie du ${Sauve.when(rec.backup.at)}.` : `Il existe une copie du ${Sauve.when(rec.backup.at)} : vérifiez que vous l’avez bien, l’appli ne peut pas le voir.`,
   mo: bytes => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} Go` : bytes >= 1e7 ? `${Math.round(bytes / 1e6)} Mo` : `${Math.max(0.1, bytes / 1e6).toFixed(1).replace('.', ',')} Mo`,
   live: rec => !!(Micro.r && !Micro.r.closed && Micro.r.interview.id === rec.id),
   mine: () => DATA.filter(d => d.rec && d.rec.parts.length).map(d => d.rec),
@@ -74,7 +75,25 @@ const Sauve = {
   // Avertissement discret : la place accordée à l'appli (maximum) moins ce qu'elle utilise ne suffit plus pour une heure.
   spaceWarn() {
     const e = Sauve.est;
-    return e && e.quota - e.usage < Sauve.hour() * 1.3 ? `Il reste peu de place pour l’appli (environ ${Sauve.mo(Math.max(0, e.quota - e.usage))}) : une heure d’enregistrement en demande ${Sauve.mo(Sauve.hour())}. Sauvegardez vos interviews, vérifiez les fichiers, puis supprimez les plus anciennes.` : '';
+    return e && e.quota - e.usage < Sauve.hour() * 1.3 ? `Il reste peu de place pour l’appli (environ ${Sauve.mo(Math.max(0, e.quota - e.usage))}) : une heure d’enregistrement en demande ${Sauve.mo(Sauve.hour())}.` : '';
+  },
+  // 3 déc. 2026 (demande) : message clair quand la place manque, avec les trois chemins de copie. Une page web ne voit pas la place libre
+  // de l'iPhone : elle connaît le maximum accordé à l'appli (spaceWarn) et l'échec d'une écriture (full).
+  full: false,
+  short: () => Sauve.full || !!Sauve.spaceWarn(),
+  // La prochaine à copier : d'abord celles sans copie à jour, de la plus ancienne à la plus récente.
+  toCopy: () => Sauve.mine().filter(r => !Sauve.live(r) && Sauve.status(r) !== 'ok').sort((a, b) => a.id - b.id)[0],
+  placeBox: () => Sauve.short() ? `<div class="placebox" role="alert"><b>L’iPhone manque de place</b><span>${Sauve.toCopy() ? 'Envoyez une copie de vos interviews, puis supprimez les plus anciennes.' : 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.'}</span>${Sauve.toCopy() ? '<button class="btn" data-act="place">Envoyer une copie</button>' : ''}</div>` : '',
+  openPlace() {
+    const r = Sauve.toCopy(), i = r ? DATA.findIndex(d => d.rec === r) : -1;
+    if (i >= 0) Object.assign(S, { cur: i, segs: talks[i], names: [...r.names] });
+    S.sheet = { t: 'place', id: r ? r.id : null };
+  },
+  placeSheet() {
+    const r = Sauve.toCopy(), head = '<h2>L’iPhone manque de place</h2>', why = Sauve.spaceWarn();
+    if (!r) return `${head}<p class="mut" style="margin:8px 0 16px">${Sauve.mine().length ? 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.' : 'Libérez de la place dans les réglages de l’iPhone : Général > Stockage iPhone.'} Rien de ce qui est déjà enregistré n’est perdu.</p><button class="btn" data-act="close2">Compris</button>`;
+    Sauve.warm(r);
+    return `${head}<p class="mut" style="margin:8px 0 12px">${why ? esc(why) + ' ' : ''}Envoyez une copie de cette interview, vérifiez qu’elle est arrivée, puis supprimez-la de l’appli.</p><p style="margin:0 0 10px"><b>${esc(r.meta[1])}</b> <span class="small mut">· ${short(r.ms)}</span></p>${Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '')}`;
   },
 
   // ---------- Fichier ZIP, construit par morceaux ----------
@@ -139,7 +158,7 @@ const Sauve = {
       if (p + 46 > cd.byteLength || cd.getUint32(p, true) !== 0x02014b50) throw bad('damaged');
       const method = cd.getUint16(p + 10, true), crc = cd.getUint32(p + 16, true), len = cd.getUint32(p + 24, true), nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true), off = cd.getUint32(p + 42, true);
       const name = dec.decode(new Uint8Array(cd.buffer, p + 46, nl));
-      if (method !== 0) throw bad('damaged');
+      if (method !== 0) throw bad('packed');
       const lh = new DataView(await file.slice(off, off + 30).arrayBuffer());
       if (lh.byteLength < 30 || lh.getUint32(0, true) !== 0x04034b50) throw bad('damaged');
       const from = off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
@@ -160,12 +179,12 @@ const Sauve = {
   readme: () => `À VOIX HAUTE — sauvegarde d'une interview (format ${Sauve.FORMAT}, version ${Sauve.VERSION})
 
 Ce fichier est une archive ZIP sans compression. Pour retrouver l'interview dans l'application :
-Réglages > « Reprendre une interview sauvegardée » > choisissez ce fichier tel quel (ne le décompressez pas).
+Interviews > tout en bas, « Importer un enregistrement » > choisissez ce fichier tel quel (ne le décompressez pas).
 
 Contenu :
 - interview.json : la fiche (sujet, lieu, date), les noms des voix, la transcription par passages, les repères, les corrections.
-- transcription.txt : le texte lisible, avec les noms des voix et les heures. « voix à vérifier » : un logiciel a deviné
-  qui parle et personne ne l'a encore contrôlé ; ne citez pas sans réécouter.
+- transcription.txt : le texte lisible, avec les noms des voix et les heures. Si une ligne en tête dit que les voix ont
+  été distinguées par un logiciel, réécoutez avant de citer.
 - son-1.m4a, son-2.m4a… : le son, une partie par fichier (lisible par un lecteur audio ordinaire).
 Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
 `,
@@ -182,7 +201,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const copy = { ...rec }; delete copy.partial; delete copy.backup;
     const json = JSON.stringify({ format: Sauve.FORMAT, version: Sauve.VERSION, app: 'À Voix Haute', savedAt: Date.now(), interview: copy, audio });
     for (const svc of Object.keys(ONLINE)) { const k = keyOf(svc); if (k && json.includes(k)) throw new Error('une clé se trouvait dans les données : sauvegarde annulée par sécurité'); }
-    const intro = `${rec.meta[0]} · ${rec.meta[2]} · ${new Date(rec.id).toLocaleString('fr-FR')} · ${short(rec.ms)}`;
+    const intro = entete(rec);
     const text = Voix.export(rec, intro);   // dit quelles voix n'ont pas été vérifiées
     const head = [['LISEZ-MOI.txt', new Blob([Sauve.readme()], { type: 'text/plain;charset=utf-8' })], ['interview.json', new Blob([json], { type: 'application/json' })]];
     if (rec.segs.length) head.push(['transcription.txt', new Blob([Fichiers.text(rec.meta[1], text.intro, text.segs, rec.names)], { type: 'text/plain;charset=utf-8' })]);
@@ -196,7 +215,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   mark(item, how) { item.rec.backup = { at: Date.now(), stamp: item.stamp, how, size: item.file.size }; return Base.save(item.rec); },
 
   // Donne le fichier à l'iPhone (menu de partage) ; sinon téléchargement. Un partage annulé NE compte PAS.
-  // Rend 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
+  // Rend 'shared' | 'downloaded' | 'cancelled' | 'needs-tap' | 'failed'
   async deliver(items) {
     const files = items.map(i => i.file);
     if (navigator.canShare && navigator.share) {
@@ -206,7 +225,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
         catch (e) {
           if (e && e.name === 'AbortError') return 'cancelled';
           if (e && e.name === 'NotAllowedError') return 'needs-tap';
-          /* autre erreur : repli par téléchargement */
+          if (PHONE) return 'failed';   // revue, n° 7 : sur un téléphone, rien ne prouve qu'un « téléchargement » aboutit
         }
       }
     }
@@ -214,7 +233,8 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     return 'downloaded';
   },
   async finishDeliver(items, how) {
-    if (how === 'cancelled') return Sauve.report(items, 'Partage annulé : l’interview n’est pas sauvegardée.');
+    if (how === 'cancelled') return Sauve.report(items, items.length > 1 ? 'Partage annulé : ces interviews ne sont pas sauvegardées.' : 'Partage annulé : l’interview n’est pas sauvegardée.');
+    if (how === 'failed') return Sauve.report(items, 'Le menu de l’iPhone ne s’est pas ouvert : rien n’est sauvegardé. Réessayez.');
     if (how === 'needs-tap') { Sauve.ready = { items, pending: true }; return Sauve.report(items, 'Le fichier est prêt. Touchez « Choisir où le ranger » pour finir.'); }
     for (const it of items) await Sauve.mark(it, how);
     Sauve.ready = null;
@@ -249,7 +269,11 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     Sauve.working = null; Sauve.done(rec); draw();
   },
   // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
-  done(rec) { if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = null; },
+  done(rec) { if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = S.sheet.place ? { t: 'copied', id: rec.id } : null; },
+  copiedSheet(id) {
+    const d = DATA.find(x => x.rec && x.rec.id === id);
+    return d ? `<h2>Copie envoyée</h2><p class="mut" style="margin:8px 0 16px">Ouvrez le fichier là où vous l’avez envoyé : l’appli ne peut pas voir s’il est arrivé. Ensuite, supprimez « ${esc(d[1])} » pour libérer ${Sauve.mo(Sauve.sizes.get(id) || 0)}. Elle sera effacée tout de suite et pour de bon.</p><button class="btn red" data-act="bkFree" data-id="${id}">J’ai vérifié la copie : supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder pour l’instant</button>` : '<h2>Copie envoyée</h2>';
+  },
   sheet(rec) {
     const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending, heavy = wait && Sauve.ready.heavy;
     const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0];
@@ -267,16 +291,16 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   async saveAll() {
     if (Sauve.working) return;
     Sauve.listOpen = true; Sauve.note = ''; Sauve.noteId = 'all'; Sauve.ready = null;
-    const todo = Sauve.mine().filter(r => Sauve.status(r) !== 'ok' && !Sauve.live(r));
+    const todo = Sauve.todo().filter(r => !Sauve.sel.size || Sauve.sel.has(r.id));
     if (!todo.length) { Sauve.note = 'Toutes vos interviews sont déjà sauvegardées.'; return draw(); }
     const weight = todo.reduce((s, r) => s + (Sauve.sizes.get(r.id) || 0), 0);
-    if (weight > Sauve.BIG) { Sauve.note = `Ensemble, elles pèsent ${Sauve.mo(weight)} : c’est trop pour un seul envoi. Sauvegardez-les une par une avec les boutons ci-dessous.`; return draw(); }
+    if (weight > Sauve.BIG) { Sauve.note = `Ensemble, elles pèsent ${Sauve.mo(weight)} : c’est trop pour un seul envoi. Cochez-en moins à la fois.`; return draw(); }
     Sauve.working = 'all'; Sauve.say = 'Préparation des fichiers…'; draw();
     try {
       const items = [];
       for (const [k, r] of todo.entries()) { Sauve.progress(`Interview ${k + 1} sur ${todo.length}…`); items.push(await Sauve.build(r)); }
       await Sauve.finishDeliver(items, await Sauve.deliver(items));
-      if (Sauve.note.startsWith('Fichier')) Sauve.note = `${items.length} fichier${items.length > 1 ? 's' : ''} : ${Sauve.note}`;
+      if (Sauve.note.startsWith('Fichier') && items.length > 1) Sauve.note = `${items.length} fichiers remis à l’iPhone. Vérifiez qu’ils sont bien arrivés : l’application ne peut pas le voir.`;
     } catch (e) { Sauve.fail(null, e); }
     Sauve.working = null; draw();
   },
@@ -303,6 +327,8 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
       ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: r.lang === 'english' ? 'english' : 'french', ai: {}, done: true };
     for (const k of Object.keys(TASKS)) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };
     if (r.fav) rec.fav = true; if (r.ready) rec.ready = true;
+    if (int(r.heard)) rec.heard = Math.min(int(r.heard), rec.parts.length);
+    for (const k of ['joints', 'check']) if (Array.isArray(r[k])) rec[k] = r[k].filter(n => Number.isInteger(n) && n >= 0).slice(0, 500);
     if ([true, 'voix', 'parts'].includes(r.guessed)) rec.guessed = r.guessed;
     if (MODELS.voice.some(m => m[0] === r.where)) rec.where = r.where;
     set(rec, 'timing', str(r.timing, 200)); set(rec, 'photo', img(r.photo));
@@ -318,7 +344,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     try {
       let zip;
       try { zip = await Sauve.unzip(file); }
-      catch (e) { return stop(e.code === 'incomplete' ? 'Ce fichier est incomplet (il a peut-être été coupé pendant un transfert) ou ce n’est pas une sauvegarde de À Voix Haute.' : 'Ce fichier est abîmé : il ne se lit pas comme une sauvegarde de À Voix Haute.'); }
+      catch (e) { return stop(e.code === 'packed' ? 'Ce fichier .zip a été recompressé (souvent en l’ouvrant sur un ordinateur). Utilisez le fichier d’origine, tel que l’appli l’a envoyé.' : e.code === 'incomplete' ? 'Ce fichier est incomplet (il a peut-être été coupé pendant un transfert) ou ce n’est pas une sauvegarde de À Voix Haute.' : 'Ce fichier est abîmé : il ne se lit pas comme une sauvegarde de À Voix Haute.'); }
       const entry = zip['interview.json'];
       if (!entry || entry.size > 40e6) return stop('Ce fichier n’est pas une sauvegarde de À Voix Haute.');
       let doc;
@@ -336,6 +362,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
         say(`Vérification du son (${k + 1} sur ${audio.length})…`);
         if (z.crc !== a.crc || await Sauve.crc(z.blob) !== a.crc) return stop('Ce fichier est abîmé : le son ne correspond plus à ce qui a été sauvegardé.');
       }
+      if (Corbeille.has(r.id)) { Sauve.restoreNote = { text: `« ${r.meta[1]} » vient d’être supprimée : touchez « Récupérer ».`, ok: false }; return; }
       if ((await Base.all()).some(x => x.id === r.id)) { Sauve.restoreNote = { text: `« ${r.meta[1]} » est déjà dans l’appli : rien n’a été changé.`, ok: false }; return; }
       // Écriture : le son d'abord, la fiche en dernier (sans fiche, rien n'apparaît dans la liste). En cas d'échec, tout est retiré.
       id = r.id;
@@ -351,9 +378,10 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
       id = null;
       let at = DATA.findIndex(d => !d.rec || d.rec.id < rec.id);
       if (at < 0) at = DATA.length;
+      const open = DATA[S.cur];   // la liste se décale : l'interview ouverte reste la même (revue, n° 4)
       DATA.splice(at, 0, row(rec)); talks.splice(at, 0, rec.segs);
-      S.cur = Math.min(S.cur, DATA.length - 1); S.segs = talks[S.cur] || [];
-      Sauve.restoreNote = { text: `Interview reprise : « ${rec.meta[1]} ». Elle est dans la liste « Interviews », avec le son et le texte.`, ok: true };
+      S.cur = Math.max(0, DATA.indexOf(open)); S.segs = talks[S.cur] || []; S.del = null;
+      Sauve.restoreNote = { text: `Interview importée : « ${rec.meta[1]} », avec le son et le texte.`, ok: true };
       Sauve.measuredAt = 0; Sauve.refresh();
     } catch (e) {
       if (id !== null) await Base.erase(id).catch(() => {});
@@ -370,6 +398,23 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     return `<div class="chips tools2"><button data-act="${wait ? 'bkReady' : 'bkOne'}" style="white-space:normal;text-align:left;color:${s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--acc)'}">${busy ? esc(Sauve.say) : wait ? 'Fichier prêt · Choisir où le ranger' : s === 'none' ? 'Sauvegarder cette interview' : esc(Sauve.label(rec)) + (s === 'ok' ? '' : ' · Sauvegarder')}</button></div>${Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin-top:6px" role="status">${esc(Sauve.note)}</p>` : ''}`;
   },
   menuRow: rec => rec.parts.length ? `<button class="row" data-act="bkOne"><span style="text-align:left">Sauvegarder cette interview<br><span class="small mut">${esc(Sauve.label(rec))}</span></span>›</button>` : '',
+  // 3 déc. 2026 (demande) : un seul bloc. Le bouton déplie, juste dessous, les interviews sans copie à jour : tout sauvegarder, cocher
+  // celles de son choix, ou en supprimer une (récupérable 5 minutes).
+  sel: new Set(), ask: null,
+  todo: () => Sauve.mine().filter(r => !Sauve.live(r) && Sauve.status(r) !== 'ok'),
+  listCard() {
+    const list = Sauve.todo(), open = Sauve.listOpen, busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
+    Sauve.sel = new Set(list.map(r => r.id).filter(id => Sauve.sel.has(id)));
+    const n = Sauve.sel.size, s = k => k > 1 ? 's' : '';
+    const line = r => Sauve.ask === r.id
+      ? `<div class="bkrow ask"><p>La suppression est définitive après 5 minutes.</p><button class="yes" data-act="bkDelYes" data-id="${r.id}">Supprimer</button><button class="no" data-act="bkDelNo">Garder</button></div>`
+      : `<div class="bkrow"><button class="pick" data-act="bkPick" data-id="${r.id}" role="checkbox" aria-checked="${Sauve.sel.has(r.id)}" ${busy ? 'disabled' : ''}><i>${Sauve.sel.has(r.id) ? '✓' : ''}</i><span><b>${esc(r.meta[1])}</b><span class="small" style="color:${Sauve.stateColor(Sauve.status(r))}">${Sauve.status(r) === 'none' ? 'Sans copie' : esc(Sauve.label(r))} · ${Sauve.mo(Sauve.sizes.get(r.id) || 0)}</span></span></button><button class="jeter" data-act="bkDel" data-id="${r.id}" aria-label="Supprimer ${esc(r.meta[1])}" ${busy ? 'disabled' : ''}>${ic.trash}</button></div>`;
+    const note = (Sauve.noteId === 'all' || Sauve.fromSettings) && Sauve.note ? `<p class="small mut" style="margin:10px 0 0" role="status">${esc(Sauve.note)}</p>` : '';
+    return `<div class="card"><button class="row" data-act="bkList" aria-expanded="${!!open}"><span style="text-align:left"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} sans copie à jour` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span></span><span>${open ? '⌄' : '›'}</span></button>
+    ${open ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
+      : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} fichiers` : 'Choisir où le ranger'}</button>`
+      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
+  },
   // Bloc des Réglages
   settings() {
     const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
@@ -378,42 +423,29 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const protect = Sauve.persisted === true ? 'Protection demandée à l’iPhone : accordée.' : Sauve.persisted === false ? 'Protection demandée à l’iPhone : non accordée (c’est lui qui décide). Seule une sauvegarde vous protège vraiment.' : 'Protection du stockage : l’iPhone ne répond pas.';
     const place = [list.length ? `${list.length > 1 ? `Vos ${list.length} interviews prennent` : 'Votre interview prend'} ${Sauve.measuredAt ? Sauve.mo(total) : '… (calcul en cours)'}.` : 'Aucune interview enregistrée pour l’instant.',
       e ? `Place que le téléphone accorde à l’appli : environ ${Sauve.mo(e.quota)} (c’est un maximum, limité par la place libre du téléphone).` : ''].filter(Boolean).join(' ');
-    const rows = Sauve.listOpen ? `<div class="card" style="margin-top:8px">${list.length ? list.map(r => `<div class="row" style="display:block"><b>${esc(r.meta[1])}</b><br><span class="small" style="color:${Sauve.stateColor(Sauve.status(r))}">${esc(Sauve.label(r))}</span><span class="small mut"> · ${Sauve.mo(Sauve.sizes.get(r.id) || 0)}</span>${Sauve.working === r.id ? '' : `<button class="btn soft" data-act="bkAt" data-id="${r.id}" style="margin-top:8px">${Sauve.status(r) === 'none' ? 'Sauvegarder' : 'Sauvegarder de nouveau'}</button>`}</div>`).join('') : '<div class="row"><span class="mut">Aucune interview.</span></div>'}</div>` : '';
-    const rn = Sauve.restoreNote;
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
-    <p style="margin:0 0 8px">Vos interviews sont rangées dans la mémoire privée de cette appli, sur ce téléphone seulement : ni dans Photos, ni dans Fichiers, ni en ligne.</p>
-    <p style="margin:0 0 8px">Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une sauvegarde les protège.</p>
+    <p style="margin:0 0 8px">Vos interviews sont rangées dans la mémoire privée de cette appli, sur ce téléphone seulement.</p>
+    <p style="margin:0 0 8px">Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une copie les protège. Quand l’appli voit que la place manque, un message le dit et propose d’envoyer une copie.</p>
     ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite.</p>'}
     <p class="small mut" style="margin:0 0 6px">${esc(place)}</p>
     <p class="small mut" style="margin:0">${esc(protect)}</p>
-    ${Sauve.spaceWarn() ? `<p class="small" style="margin:8px 0 0;color:var(--warn)">${esc(Sauve.spaceWarn())}</p>` : ''}</div>
-    <div class="card"><button class="row" data-act="bkAll" ${Sauve.working ? 'disabled' : ''}><span style="text-align:left"><b>Sauvegarder toutes mes interviews</b><br><span class="small mut">${list.filter(r => Sauve.status(r) !== 'ok').length} à sauvegarder · un fichier par interview · si l’ensemble dépasse ${Sauve.mo(Sauve.BIG)}, à faire une par une</span></span><span>›</span></button></div>
-    ${Sauve.working === 'all' ? `<p class="small mut" id="bk-say" style="margin:8px 4px">${esc(Sauve.say)}</p>` : ''}
-    ${Sauve.ready && Sauve.ready.pending ? `<button class="btn" data-act="bkReady" style="margin-top:8px">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} fichiers` : 'Choisir où le ranger'}</button>` : ''}
-    ${(Sauve.noteId === 'all' || Sauve.fromSettings) && Sauve.note ? `<p class="small mut" style="margin:8px 4px" role="status">${esc(Sauve.note)}</p>` : ''}${rows}
-    <div class="card" style="margin-top:12px"><label class="row" style="cursor:pointer"><span style="text-align:left"><b>Reprendre une interview sauvegardée</b><br><span class="small mut">Choisissez le fichier : l’interview réapparaît ici, avec le son et le texte, même sur un nouveau téléphone.</span></span><span>↑</span><input id="bkrestore" type="file" hidden></label></div>
-    ${rn ? `<p class="small" style="margin:8px 4px;color:${rn.ok === true ? 'var(--ok)' : rn.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(rn.text)}</p>` : ''}`;
+    </div>${Sauve.placeBox()}
+    ${Sauve.listCard()}
+    <div id="gone">${Reel.gone()}</div>`;
   },
-  qualityRow() {
-    const q = Reel.settings.quality === 'normale' ? 'normale' : 'haute';
-    return `<h3 class="section">Qualité du son</h3><div class="card pad"><div class="chips" style="margin:0 0 10px">${[['normale', 'Normale'], ['haute', 'Haute']].map(([v, l]) => `<button class="${q === v ? 'on' : ''}" data-act="bkQuality" data-v="${v}" aria-pressed="${q === v}">${l}</button>`).join('')}</div>
-    <p class="small mut" style="margin:0">${q === 'normale' ? `Normale : son plus léger (environ ${Sauve.mo(Micro.QUALITY.normale.bps / 8 * 3600)} par heure), très bon pour la voix et pour la transcription.` : `Haute : environ ${Sauve.mo(Micro.QUALITY.haute.bps / 8 * 3600)} par heure. Le choix s’applique aux prochains enregistrements.`}</p></div>`;
-  },
-
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
     // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
-    if (a === 'bkOne' && rec) { Sauve.fromSettings = false; if (PHONE && !el.dataset.way) { S.sheet = { t: 'ways' }; draw(); return true; } S.sheet = { t: 'bk' }; Sauve.saveOne(rec, el.dataset.way); return true; }
-    if (a === 'bkAt') { const r = DATA.map(d => d.rec).find(x => x && x.id === +el.dataset.id); if (r) { Sauve.fromSettings = true; Sauve.saveOne(r); } return true; }
+    if (a === 'bkOne' && rec) { Sauve.fromSettings = false; if (PHONE && !el.dataset.way) { S.sheet = { t: 'ways' }; draw(); return true; } S.sheet = { t: 'bk', place: !!(S.sheet && (S.sheet.t === 'place' || S.sheet.place)) }; Sauve.saveOne(rec, el.dataset.way); return true; }
+    if (a === 'bkList') { Sauve.listOpen = !Sauve.listOpen; Sauve.ask = null; if (!Sauve.working) Sauve.note = ''; draw(); return true; }
+    if (a === 'bkPick') { const id = +el.dataset.id; if (!Sauve.sel.delete(id)) Sauve.sel.add(id); Sauve.ready = null; Sauve.note = ''; draw(); return true; }
+    if (a === 'bkDel') { Sauve.ask = +el.dataset.id; draw(); return true; }
+    if (a === 'bkDelNo') { Sauve.ask = null; draw(); return true; }
+    if (a === 'bkDelYes') { const d = DATA.find(x => x.rec && x.rec.id === +el.dataset.id); Sauve.ask = null; Sauve.ready = null; if (d && !Sauve.live(d.rec)) remove(d, 'settings'); else draw(); return true; }
+    if (a === 'bkFree') { const d = DATA.find(x => x.rec && x.rec.id === +el.dataset.id), at = S.screen === 'record' ? 'record' : 'home'; if (d && !Sauve.live(d.rec)) { remove(d, at); const g = Corbeille.list.find(x => x.d === d); if (g) Corbeille.purge(g).then(() => draw()).catch(fail); } return true; }
+    if (a === 'place') { Sauve.openPlace(); draw(); return true; }
     if (a === 'bkReady') { Sauve.saveReady(); return true; }
     if (a === 'bkAll') { Sauve.fromSettings = true; Sauve.saveAll(); return true; }
-    if (a === 'bkQuality') { Reel.settings.quality = el.dataset.v; remember(); draw(); return true; }
     return false;
   }
 };
-document.addEventListener('change', e => {
-  if (e.target.id !== 'bkrestore' || !e.target.files.length) return;
-  const file = e.target.files[0];
-  e.target.value = '';
-  Sauve.restore(file);
-});

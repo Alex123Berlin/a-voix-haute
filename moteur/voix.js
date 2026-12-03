@@ -177,10 +177,24 @@ function rangerPlusieurs(E, D, c, part, milieu = [], tiret = []) {
 // parts : pour chaque partie écoutée { part, words, units, E }. Rend les nouveaux passages, ou null si deux voix ne se
 // distinguent pas. Un passage déjà validé par la personne n'est jamais touché.
 // `combien` : nombre de personnes donné avant la transcription (vide = inconnu : deux voix, seulement si elles se distinguent).
-function proposer(segs, parts, combien) {
+// 3 déc. 2026 : pour une suite, les voix sont comparées à celles du texte déjà relu. `heard` : une partie d'avant, écoutée.
+// Rend une empreinte par voix connue, ou null si moins de deux voix y parlent assez.
+function reperes(segs, heard) {
+  const by = new Map();
+  for (const p of heard) p.units.forEach((u, k) => { const d = u.b - u.a, s = segs[p.words[u.from].i].s; if (d >= 0.6) by.set(s, [...(by.get(s) || []), [p.E[k], d]]); });
+  const mean = list => { const m = new Float32Array(list[0][0].length); for (const [e, d] of list) for (let k = 0; k < m.length; k++) m[k] += e[k] * d; return unit(m); };
+  const out = [];
+  for (const [s, list] of by) {
+    if (list.length < 3 || list.reduce((t, v) => t + v[1], 0) < 4) continue;
+    const c = mean(list);   // les exemples les moins ressemblants (passage mal attribué, bruit) sont laissés de côté
+    out.push({ s, c: mean([...list].sort((x, y) => dot(c, y[0]) - dot(c, x[0])).slice(0, Math.max(3, Math.ceil(list.length * 0.7)))) });
+  }
+  return out.length > 1 ? out.sort((a, b) => a.s - b.s) : null;
+}
+function proposer(segs, parts, combien, refs) {
   const E = [], D = [], P = [], W = [], Q = [], Z = [];
   for (const p of parts) p.units.forEach((u, k) => { E.push(p.E[k]); D.push(u.b - u.a); P.push(p.part); Q.push(u.milieu); Z.push(u.tiret); W.push(p.words.slice(u.from, u.to + 1)); });
-  const K = combien > 2 ? combien : 2, two = K > 2 ? plusieursVoix(E, D, K) : deuxVoix(E, D);
+  const K = refs ? refs.length : combien > 2 ? combien : 2, two = refs ? { c: refs.map(v => v.c), ecart: 1 } : K > 2 ? plusieursVoix(E, D, K) : deuxVoix(E, D);
   if (!two || (!combien && two.ecart < ECART)) return null;
   const lab = K > 2 ? rangerPlusieurs(E, D, two.c, P, Q, Z) : ranger(E, D, two.c, P, Q, Z);
   // Voix n° 1 = celle qui pose, en proportion, le plus de questions ; à égalité, celle qui parle le moins.
@@ -189,7 +203,7 @@ function proposer(segs, parts, combien) {
   const rate = all0.map(v => ask[v] / Math.max(1, time[v]));
   const first = [...all0].filter(v => time[v] > 0).sort((a, b) => rate[b] - rate[a] || time[a] - time[b])[0] || 0;
   // Les autres, dans l'ordre où on les entend.
-  const order = [first, ...new Set(lab.filter(v => v !== first)), ...all0].filter((v, n, l) => l.indexOf(v) === n), rank = all0.map(v => order.indexOf(v));
+  const order = [first, ...new Set(lab.filter(v => v !== first)), ...all0].filter((v, n, l) => l.indexOf(v) === n), rank = all0.map(v => refs ? refs[v].s : order.indexOf(v));
   const voice = new Map(); lab.forEach((v, i) => W[i].forEach(w => voice.set(w.i + ':' + w.k, rank[v])));
   const out = [];
   segs.forEach((g, i) => {
@@ -198,7 +212,7 @@ function proposer(segs, parts, combien) {
     const runs = []; v.forEach((s, k) => { if (s === undefined) s = runs.length ? runs[runs.length - 1].s : v[0]; if (!runs.length || runs[runs.length - 1].s !== s) runs.push({ s, from: k, to: k }); else runs[runs.length - 1].to = k; });
     const all = parts.find(p => p.part === (g.part || 0)).words.filter(w => w.i === i);
     // Une seule voix, ou un texte corrigé pendant l'écoute (les heures ne collent plus) : pas de découpe.
-    if (runs.length === 1 || all.length !== list.length) { const n = all0.map(k => v.filter(q => q === k).length); return void out.push(Object.assign(g, { s: n.indexOf(Math.max(...n)) })); }
+    if (runs.length === 1 || all.length !== list.length) { const n = rank.map(k => v.filter(q => q === k).length); return void out.push(Object.assign(g, { s: rank[n.indexOf(Math.max(...n))] })); }
     runs.forEach((r, n) => {
       const x = list.slice(r.from, r.to + 1).join(' ').replace(/^[-–—]\s*(?=\p{Lu})/u, ''), start = n ? Math.round(all[r.from].t * 100) / 100 : g.start;
       const piece = { ...g, s: r.s, x, start, e: n < runs.length - 1 ? all[r.to + 1].t : g.e, fr: undefined };
@@ -209,7 +223,7 @@ function proposer(segs, parts, combien) {
   });
   return { segs: out, ecart: two.ecart, lab, E, D };
 }
-const Calcul = { fbank, heures, mots, souffles, deuxVoix, ranger, plusieursVoix, rangerPlusieurs, proposer, dot, unit };
+const Calcul = { fbank, heures, mots, souffles, deuxVoix, ranger, plusieursVoix, rangerPlusieurs, reperes, proposer, dot, unit };
 
 // ---------- Le worker : empreintes des voix, une partie à la fois ----------
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
@@ -276,30 +290,34 @@ if (!PAGE) return;
 // ======================================================================================================================
 // DANS LA PAGE
 // ======================================================================================================================
-const CRASH = 'avh.voix', CRASHES = 'avh.voix.n';
+const CRASH = 'avh.voix';
 const Voix = window.Voix = { heures };
-// Trace d'une écoute coupée (page fermée par le téléphone). Deux fois de suite : l'écoute automatique est désactivée.
-let coupe = 0; try { if (localStorage.getItem(CRASH)) { coupe = +(localStorage.getItem(CRASHES) || 0) + 1; localStorage.setItem(CRASHES, coupe); localStorage.removeItem(CRASH); } } catch (e) { /* sans mémoire */ }
+// Trace d'une écoute coupée (page fermée par le téléphone) : le message le dit à la réouverture.
+let coupe = false; try { if (localStorage.getItem(CRASH)) { coupe = true; localStorage.removeItem(CRASH); } } catch (e) { /* sans mémoire */ }
 const garde = v => { try { v ? localStorage.setItem(CRASH, v) : localStorage.removeItem(CRASH); } catch (e) { /* sans mémoire */ } };
 
 // 3 déc. 2026 (demande) : plus de « voix à vérifier » ni de « Juste » dans le texte. L'export le dit en une phrase, en tête.
 Voix.doute = () => false;
 Voix.marque = () => '';
-Voix.export = (rec, intro) => ({ intro: rec.guessed ? `${intro}\nQui parle a été reconnu par un logiciel : à vérifier avant de citer.` : intro, segs: rec.segs });
+Voix.export = (rec, intro) => ({ intro: rec.guessed ? `${intro}\nLes voix ont été distinguées par un logiciel : à vérifier avant de citer.` : intro, segs: rec.segs });
 
 // ---------- Écoute des voix sur l'appareil ----------
 // Après une transcription Groq (donc après un clic sur « Transcrire »), l'écoute suit d'elle-même ; elle s'arrête d'un geste
-// et se désactive dans Réglages. Mesuré le 3 déc. 2026 sur 11 vraies interviews en français
+// et n'a plus de réglage : elle est toujours essayée (demande du 3 déc. 2026). Mesuré le 3 déc. 2026 sur 11 vraies interviews en français
 // (corpus ESLO, 2 à 3 minutes chacune, texte de Whisper « small ») : passages justes 70 % avec la règle des questions, 92 %
 // avec l'écoute ; mots justes 77 % et 97 %. Jamais essayé sur un vrai iPhone.
-const auto = () => Reel.settings.ecoute !== false;
-Voix.apres = rec => { if (auto() && peut(rec) && rec.combien !== 1) setTimeout(() => { if (!Reel.job) Voix.ecouter(rec, true).catch(fail); }, 0); };
-// 3 déc. 2026 (« À quoi sert le champ qui parle avec Groq ? ») : dit en clair, et montré seulement quand Groq est le choix par défaut.
-Voix.reglage = () => `<h3 class="section">Reconnaître les voix<button class="infobtn" data-act="voixAide" aria-label="Comment les voix sont reconnues" aria-expanded="${!!Voix.aide}">i</button></h3><p class="small mut" style="margin:0 2px 8px">Groq écrit le texte, mais ne sait pas qui parle. Votre appareil peut écouter le son et le proposer.</p>${Voix.aide ? '<p class="small mut" style="margin:0 2px 8px">Rien n’est envoyé pour cela. Elle se sert du nombre de personnes que vous donnez avant de transcrire. La première fois, l’application télécharge 18 Mo. Gardez la page ouverte : comptez environ un quart d’heure pour une heure de son (mesuré sur un ordinateur) ; le texte, lui, est déjà là. Désactivé : elle devine d’après les questions, avec beaucoup plus d’erreurs. <br>Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).</p>' : ''}<div class="card"><div class="row"><span>Proposer qui parle</span><button class="sw ${auto() ? 'on' : ''}" data-act="voixAuto" role="switch" aria-checked="${auto()}" aria-label="Proposer qui parle"></button></div></div>`;
+Voix.apres = (rec, suite) => { if (peut(rec, suite) && (suite || rec).combien !== 1) setTimeout(() => { if (!Reel.job) Voix.ecouter(rec, true, suite).catch(fail); }, 0); };
 const LONG = PHONE ? 15 : 60;   // minutes : au-delà, décoder une seule partie prendrait trop de mémoire
-const peut = rec => rec.parts.length > 0 && rec.guessed !== 'parts' && rec.segs.some(g => g.start !== undefined) && typeof Worker === 'function' && location.protocol !== 'file:';
-Voix.ecouter = async (rec, seul) => {
-  const long = rec.parts.findIndex(p => (p.ms || 0) > LONG * 60000);
+const peut = (rec, suite) => rec.parts.length > 0 && (suite || rec.guessed !== 'parts') && rec.segs.some(g => g.start !== undefined) && typeof Worker === 'function' && location.protocol !== 'file:';
+// Pour une suite, la partie d'avant où les voix connues parlent le plus sert de repère ; les autres ne sont pas réécoutées.
+const temoin = (rec, from) => { let best = -1, top = [0, 0];
+  for (let k = 0; k < from; k++) { if ((rec.parts[k].ms || 0) > LONG * 60000) continue;
+    const n = new Map(); rec.segs.forEach(g => { if ((g.part || 0) === k && g.start !== undefined) n.set(g.s, (n.get(g.s) || 0) + g.x.length); });
+    const v = [n.size, n.size ? Math.min(...n.values()) : 0]; if (v[0] > top[0] || (v[0] === top[0] && v[1] >= top[1] && v[0])) { top = v; best = k; } }
+  return best; };
+Voix.ecouter = async (rec, seul, suite) => {
+  const old = suite ? temoin(rec, suite.from) : -1, list = rec.parts.map((_, k) => k).filter(k => !suite || k === old || k >= suite.from);
+  const long = rec.parts.findIndex((p, k) => list.includes(k) && (p.ms || 0) > LONG * 60000);
   if (long >= 0 && seul) return;   // la proposition d'après les questions reste
   if (long >= 0) { Reel.warn = `Écoute impossible ici : un des sons dure plus de ${LONG} minutes d’un seul bloc, trop pour la mémoire. Les voix restent à vérifier à la main.`; return draw(); }
   stopJob(); Reel.warn = ''; Lecteur.stop();
@@ -313,18 +331,18 @@ Voix.ecouter = async (rec, seul) => {
   draw();
   const ask = (message, transfer, until) => new Promise((ok, ko) => {
     worker.onerror = e => ko(new Error(e.message || 'le calcul s’est arrêté'));
-    worker.onmessage = ({ data }) => { if (data.error) return ko(new Error(data.error)); if (data.step) { job.step = data.step; showStep(); } if (data.total) { job.step = `Écoute des voix${rec.parts.length > 1 ? ` : partie ${job.part + 1} sur ${rec.parts.length}` : ''} · ${Math.round(100 * data.done / data.total)} %`; showStep(); } if (data[until]) ok(data[until]); };
+    worker.onmessage = ({ data }) => { if (data.error) return ko(new Error(data.error)); if (data.step) { job.step = data.step; showStep(); } if (data.total) { job.step = `Écoute des voix${list.length > 1 ? ` : partie ${list.indexOf(job.part) + 1} sur ${list.length}` : ''} · ${Math.round(100 * data.done / data.total)} %`; showStep(); } if (data[until]) ok(data[until]); };
     worker.postMessage(message, transfer || []);
   });
   try {
     await ask({ open: true }, null, 'opened');
     const heard = [];
-    for (let k = 0; k < rec.parts.length; k++) {
+    for (const k of list) {
       if (Reel.job !== job) return;
       const at = rec.segs.map((g, i) => [g, i]);   // l'ordre des passages au moment de l'écoute
       const blob = await Base.audio(rec, k);
       if (!blob) continue;
-      job.part = k; job.step = `Lecture du son${rec.parts.length > 1 ? ` : partie ${k + 1} sur ${rec.parts.length}` : ''}`; showStep();
+      job.part = k; job.step = `Lecture du son${list.length > 1 ? ` : partie ${list.indexOf(k) + 1} sur ${list.length}` : ''}`; showStep();
       let samples = (await pcm(blob)).slice();
       const words = mots(rec.segs, k, samples.length / RATE), units = souffles(words).filter(u => u.b > u.a);
       if (!units.length) continue;
@@ -337,8 +355,11 @@ Voix.ecouter = async (rec, seul) => {
     if (Reel.job !== job) return;
     // Si le texte a été retouché pendant l'écoute, les repères ne correspondent plus : on ne change rien.
     const same = heard.every(p => p.at.length === rec.segs.length && p.at.every(([g, i]) => rec.segs[i] === g));
-    const found = same && heard.length ? proposer(rec.segs, heard, rec.combien) : null;
-    stopJob(); try { localStorage.removeItem(CRASHES); } catch (e) { /* sans mémoire */ }
+    const fresh = suite ? heard.filter(p => p.part >= suite.from) : heard;
+    // Plus de monde dans la suite que de voix connues : elle est rangée à part, et l'avertissement reste dans le texte.
+    const known = suite && same ? reperes(rec.segs, heard.filter(p => p.part < suite.from)) : null, refs = known && !(suite.combien > known.length) ? known : null;
+    const found = same && fresh.length ? proposer(rec.segs, fresh, (suite || rec).combien, refs) : null;
+    stopJob();
     if (!same) Reel.warn = 'Le texte a été découpé autrement pendant l’écoute : les voix n’ont pas été changées. ';
     else if (found) {   // rien de distinct entendu : la proposition d'après les questions reste, sans message (demande du 3 déc.)
       const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
@@ -346,7 +367,7 @@ Voix.ecouter = async (rec, seul) => {
       const had = rec.segs.filter(g => g.fr).length, lost = had && found.segs.some(g => !g.fr);
       rec.segs.splice(0, rec.segs.length, ...found.segs);
       if (lost) Reel.warn = 'Les voix ont été écoutées. Certains passages ont été découpés : leur traduction est à refaire, avec « Traduire en français ».';
-      rec.guessed = 'voix';
+      if (!suite) rec.guessed = 'voix';
       if (current() === rec) S.sel = null;
       await Base.save(rec); refreshRow(rec);
     }
@@ -358,22 +379,10 @@ Voix.ecouter = async (rec, seul) => {
   }
   draw();
 };
-if (coupe) {
-  const off = coupe > 1 && auto();
-  if (off) { Reel.settings.ecoute = false; remember(); }
-  Reel.warn = `La dernière écoute des voix a été interrompue : l’application a été fermée, ou le téléphone a manqué de mémoire. Le texte est gardé. ${off ? 'Comme cela s’est répété, l’écoute est désactivée ; vous pouvez la remettre dans Réglages.' : ''}`.trim();
-}
+if (coupe) Reel.warn = 'La dernière écoute des voix a été interrompue : l’application a été fermée, ou le téléphone a manqué de mémoire. Le texte est gardé. Pour changer qui parle, touchez le carré de couleur.';
 // Tout arrêt voulu (bouton « Arrêter », autre calcul, suppression) efface la trace : ce n'est pas une panne.
 const plainStop = stopJob;
 stopJob = note => { if (Reel.job && Reel.job.kind === 'voix') garde(''); plainStop(note); };
-
-// ---------- Gestes ----------
-const plainAction = Reel.action;
-Reel.action = (a, el, i) => {
-  if (a === 'voixAuto') { Reel.settings.ecoute = !auto(); remember(); draw(); return true; }
-  if (a === 'voixAide') { Voix.aide = !Voix.aide; draw(); return true; }
-  return plainAction(a, el, i);
-};
 
 const css = document.createElement('style');
 css.textContent = '#read{padding-top:8px}';

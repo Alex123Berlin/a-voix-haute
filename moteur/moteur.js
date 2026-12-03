@@ -122,7 +122,9 @@ const Micro = {
         analyser.fftSize = 512;
         r.context.createMediaStreamSource(stream).connect(analyser);
         r.context.resume().catch(() => {});
-        r.measure = () => { analyser.getByteTimeDomainData(samples); r.level = samples.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0); return r.level; };
+        // L'iPhone laisse parfois cette mesure endormie alors que le micro enregistre bien : elle est relancée, sans rien annoncer.
+        r.measure = () => { if (r.context.state !== 'running' && Date.now() - (r.woken || 0) > 2000) { r.woken = Date.now(); r.context.resume().catch(() => {}); }
+          analyser.getByteTimeDomainData(samples); r.level = samples.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0); return r.level; };
       } catch (e) { r.measure = null; }
       Micro.awake();
       return r;
@@ -165,14 +167,14 @@ const Micro = {
 
   // Toutes les 10 minutes, l'enregistrement continue dans une nouvelle partie, sans rien demander : une longue
   // interview est ainsi transcrite tranche par tranche, sans jamais charger tout le son en mémoire.
-  // Qualité du son (Réglages). « haute » = comme avant. « normale » = plus léger, parties plus longues.
+  // Qualité du son : toujours haute (128 kbit/s). Le réglage a été retiré le 3 déc. 2026 à la demande de l'utilisateur.
   // MAX_BYTES : une partie ne dépasse jamais 20 Mo, pour tenir sous la limite de Groq (25 Mo en offre gratuite).
   QUALITY: { haute: { bps: 128000, partMs: 10 * 60 * 1000 }, normale: { bps: 48000, partMs: 30 * 60 * 1000 } },
   MAX_BYTES: 20e6,
-  quality: () => (typeof Reel !== 'undefined' && Reel.settings && Reel.settings.quality === 'normale') ? 'normale' : 'haute',
+  quality: () => 'haute',
   bitrate: () => Micro.QUALITY[Micro.quality()].bps,
   // Avec Groq, l'appli écoute les voix elle-même, et un téléphone ne peut pas le faire au-delà de 15 minutes d'un seul bloc (voix.js).
-  partMs: () => Math.min(Micro.QUALITY[Micro.quality()].partMs, typeof Reel !== 'undefined' && Reel.settings && Reel.settings.voice === 'groq' && Reel.settings.ecoute !== false ? 14 * 60 * 1000 : Infinity),
+  partMs: () => Math.min(Micro.QUALITY[Micro.quality()].partMs, typeof Reel !== 'undefined' && Reel.settings && Reel.settings.voice === 'groq' ? 14 * 60 * 1000 : Infinity),
   rotate() {
     const r = Micro.r;
     if (!r || r.closed || r.fixed || r.recorder.state !== 'recording') return;
@@ -268,7 +270,7 @@ Micro.sleepy = Micro.noLock;
 
 // ---------- Écoute ----------
 const Lecteur = {
-  audio: null, key: '', url: '', onChange: () => {},
+  el: null, audio: null, key: '', url: '', onChange: () => {}, onEnd: () => {},
   stop() {
     if (Lecteur.audio) Lecteur.audio.pause();
     if (Lecteur.url) URL.revokeObjectURL(Lecteur.url);
@@ -281,7 +283,9 @@ const Lecteur = {
     if (!blob) return null;
     Lecteur.stop();
     Lecteur.url = URL.createObjectURL(blob);
-    const a = Lecteur.audio = new Audio(Lecteur.url);
+    const a = Lecteur.audio = Lecteur.el = Lecteur.el || new Audio();
+    a.ontimeupdate = a.onplay = a.onpause = a.onended = null;
+    a.src = Lecteur.url;
     Lecteur.key = key;
     await new Promise(ok => { a.onloadedmetadata = a.onerror = ok; });
     // Les fichiers enregistrés par le navigateur n'annoncent pas leur durée : un saut au bout la fait calculer.
@@ -290,6 +294,7 @@ const Lecteur = {
       a.ontimeupdate = done; setTimeout(done, 1500); a.currentTime = 1e7;
     });
     a.ontimeupdate = a.onplay = a.onpause = () => Lecteur.onChange();
+    a.onended = () => { if (Lecteur.key === key && a.currentTime > 0) Lecteur.onEnd(interview, part); };
     return a;
   },
   async play(interview, part, seconds) {
@@ -333,6 +338,13 @@ const Fichiers = {
       ['_rels/.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
       ['word/document.xml', `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`]
     ]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  },
+  // Sur le téléphone : le menu de partage (AirDrop, Mail, Fichiers…). Ailleurs, ou s'il ne s'ouvre pas : un téléchargement (revue, n° 9).
+  async give(blob, name) {
+    const file = new File([blob], name, { type: blob.type.split(';')[0] });
+    let can = false; try { can = PHONE && navigator.share && navigator.canShare({ files: [file] }); } catch (e) { can = false; }
+    if (can) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    Fichiers.download(blob, name);
   },
   download(blob, name) {
     const a = document.createElement('a');
