@@ -38,7 +38,7 @@ h3{font-size:12px;font-weight:600;color:var(--mut);margin:18px 2px 8px;text-tran
 .search{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:11px 14px;margin:14px 0 10px;box-shadow:0 1px 6px #0000000a;color:var(--mut)}
 .search input{border:0;outline:0;background:transparent;width:100%;color:var(--ink)}
 .chips{display:flex;gap:7px;overflow-x:auto;flex:none}.chips::-webkit-scrollbar{display:none}
-.chips button{white-space:nowrap;border-radius:20px;padding:6px 13px;font-size:13px;background:var(--card);color:var(--mut)}.chips button.on{background:var(--ink);color:var(--bg)}
+.chips button{white-space:nowrap;border-radius:20px;padding:6px 13px;font-size:13px;background:var(--card);color:var(--mut)}.chips button.on{background:var(--ink);color:var(--bg)}.chips.filtres{flex-wrap:wrap;gap:6px}.chips.filtres button{padding:6px 10px;font-size:12.5px}.chips.filtres .vue{width:34px;height:32px;padding:0;display:grid;place-items:center;border-radius:8px;color:var(--acc)}.chips .vue .ic{width:17px;height:17px}
 .item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}.item:last-child{border:0}
 .av{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none;color:#1c1a2e}
 .item .t{min-width:0;flex:1}.item .t>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -105,7 +105,7 @@ mark.now{background:#ff9d4d}
 .rule{display:flex;justify-content:space-between;font:600 10.5px/1 -apple-system,sans-serif;letter-spacing:1.5px;text-transform:uppercase;border-top:2px solid #171410;border-bottom:1px solid #171410;padding:7px 0}
 .paper h1{font:900 62px/.92 Georgia,serif;text-transform:uppercase;letter-spacing:-2px;text-align:center;margin:14px 0 10px}
 .double{border-top:4px solid #171410;border-bottom:1px solid #171410;height:8px}
-.kicker{font:700 11px/1 -apple-system,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#c8102e;margin:12px 0 6px}
+.kicker{font:700 11px/1.45 -apple-system,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#c8102e;margin:12px 0 6px}
 .paper h2{font:italic 700 27px/1.12 Georgia,serif}
 .paper figure{position:relative;flex:1;min-height:90px;margin:12px 0}.paper figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.15)}
 .onair{position:absolute;left:10px;bottom:10px;display:flex;gap:7px;align-items:center;background:#c8102e;color:#fff;font:800 11.5px/1 -apple-system,sans-serif;letter-spacing:2px;padding:8px 11px}.onair i{width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.15}}
@@ -249,7 +249,7 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 <script>
 // Les données ci-dessous sont des EXEMPLES INVENTÉS ; le fonctionnement réel est dans le dossier « moteur ».
 const I = d => `<svg class="ic" viewBox="0 0 24 24"><path d="${d}"/></svg>`
-const ic = {house:I('M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10'),search:I('M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'),back:I('M15 5l-7 7 7 7'),gear:I('M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M14 4v4M8 10v4M16 16v4'),share:I('M12 15V4M8 8l4-4 4 4M5 13v6h14v-6'),
+const ic = {grid:I('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),rows:I('M4 6h16M4 12h16M4 18h16'),house:I('M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10'),search:I('M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'),back:I('M15 5l-7 7 7 7'),gear:I('M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M14 4v4M8 10v4M16 16v4'),share:I('M12 15V4M8 8l4-4 4 4M5 13v6h14v-6'),
  pause:I('M9 6v12M15 6v12'),play:I('M8 5l11 7-11 7z'),stop:I('M7 7h10v10H7z'),flag:I('M6 21V4h11l-2 4 2 4H6'),mail:I('M3 6h18v12H3zM3 7l9 7 9-7'),file:I('M7 3h7l5 5v13H7zM14 3v5h5'),air:I('M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0M12 13l-3 7h6z'),chat:I('M4 5h16v11H10l-5 4v-4H4z'),
  lock:I('M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3'), trash:I('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6'),eye:I('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),down:I('M6 9l6 6 6-6'),
  star:I('M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.600 9z')}
@@ -372,30 +372,26 @@ function excerpt(d,lines){
   return `<div class="small hit">« ${from?'…':''}${esc(line.slice(from,at))}<mark>${esc(line.slice(at,at+q.length))}</mark>${esc(line.slice(at+q.length,at+q.length+30))}… »</div>`
 }
 // Phrase de la page d'accueil : une au hasard à chaque ouverture et à chaque retour sur l'accueil (moteur/citations.js).
-const pickQuote = () => { const c = window.CITATIONS || [['Vos propos, au mot près', 'En direct du terrain']]; return c[Math.floor(Math.random()*c.length)] }
-let QUOTE = pickQuote()
-// Portrait de l'auteur de la phrase, pris sur Wikipédia (seul son nom est envoyé). Sans réseau, sans page sûre ou sans
-// image : la photo de rue reste. Les proverbes, adages et journaux n'ont pas de portrait.
-let FACE = ''
-// Rien n'est affiché tant que la bonne image n'est pas prête : ni l'ancienne photo, ni la photo de rue « en attendant ».
-// L'image est chargée à part, puis posée d'un coup, en fondu. Une adresse déjà trouvée est gardée sur l'appareil, pour
-// que le portrait de cet auteur s'affiche sans attente les fois suivantes.
-const STREET = 'photos/2.jpg'
-function loadFace(){ FACE=''; const who=QUOTE[1].replace(/^attribué à /,''), q=QUOTE
-  const show=src=>{ const pre=new Image()
-    pre.onload=()=>{ if(q!==QUOTE) return; FACE=src; const im=document.getElementById('face'); if(im){ im.src=src; im.style.opacity=1 } }
-    pre.onerror=()=>{ if(src!==STREET) show(STREET) }
-    pre.src=src }
-  if(/proverbe|adage|Paris Match|Canard/.test(who)||typeof fetch!='function') return show(STREET)
-  const title=(window.PORTRAITS||{})[who]||who
-  let known=''; try{ known=localStorage.getItem('face:'+title)||'' }catch(e){}
-  if(known) return show(known)
-  fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title)+'?redirect=true').then(r=>r.ok?r.json():null).then(j=>{
-    if(!j||j.type!=='standard'||!j.thumbnail||!j.thumbnail.source) return show(STREET)
-    try{ localStorage.setItem('face:'+title,j.thumbnail.source) }catch(e){}
-    show(j.thumbnail.source) }).catch(()=>show(STREET)) }
-loadFace()
-try{S.view=localStorage.getItem('a-voix-haute.vue')||'grid'}catch(e){S.view='grid'}
+// Son portrait est DANS l'appli (dossier photos) : rien n'est demandé à Internet. La phrase suivante est choisie d'avance
+// et sa photo préparée ; pour la prochaine ouverture, elle est gardée sur l'appareil. Ainsi la photo est là dès le premier
+// affichage, jamais remplacée sous les yeux.
+const STREET = 'photos/2.jpg', NEXT_KEY = 'avh.accueil'
+const QUOTES = window.CITATIONS || [['Vos propos, au mot près', 'En direct du terrain', '']]
+const faceOf = q => { const n=(window.PORTRAITS||{})[q[1].replace(/^attribué à /,'')]; return n?`photos/${n}.jpg`:STREET }
+let QUOTE = QUOTES[Math.floor(Math.random()*QUOTES.length)], FACE = faceOf(QUOTE), NEXT = null
+try{ const k=JSON.parse(localStorage.getItem(NEXT_KEY)||'null'), q=k&&QUOTES.find(x=>x[0]===k.q)
+  if(q&&/^data:image\//.test(k.src)){ QUOTE=q; FACE=k.src } }catch(e){}
+function prepareNext(){ let q; do q=QUOTES[Math.floor(Math.random()*QUOTES.length)]; while(q===QUOTE&&QUOTES.length>1)
+  const next=NEXT={q,src:faceOf(q)}, pre=new Image(); pre.src=next.src; next.pre=pre
+  fetch(next.src).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{ const f=new FileReader()
+    f.onload=()=>{ if(NEXT!==next) return; next.src=f.result; try{ localStorage.setItem(NEXT_KEY,JSON.stringify({q:q[0],src:f.result})) }catch(e){} }
+    f.readAsDataURL(b) }).catch(()=>{}) }
+function nextQuote(){ if(NEXT){ QUOTE=NEXT.q; FACE=NEXT.src } prepareNext() }
+prepareNext()
+// Les anciennes adresses de portraits (Wikipédia) gardées sur l'appareil ne servent plus.
+try{ Object.keys(localStorage).filter(k=>k.startsWith('face:')).forEach(k=>localStorage.removeItem(k)) }catch(e){}
+// En lignes par défaut (3 déc. 2026) ; nouveau nom de réglage, pour que ce défaut vaille aussi pour qui avait l'ancien.
+try{S.view=localStorage.getItem('avh.vue')||'rows'}catch(e){S.view='rows'}
 const tabs = on => `<div class="tabs"><button class="${on=='welcome'?'on':''}" data-go="welcome">${ic.house}Accueil</button><button class="${on=='home'?'on':''}" data-go="home">${ic.file}Interviews</button><button class="${on=='settings'?'on':''}" data-go="settings">${ic.gear}Réglages</button></div>`
 const liveBar = () => S.live?`<div class="liverow"><button class="live" data-act="back"><span>●</span><b>${S.stopped?'Enregistrement arrêté':S.paused?'En pause':'Enregistrement en cours'}</b><span data-time style="color:#fff;font-weight:400">${clock(S.sec)}</span>›</button><button class="round" data-act="discard" aria-label="Supprimer l’enregistrement en cours" style="color:var(--rec)">${ic.trash}</button></div>`:''
 const marked = (text,q) => { if(!q) return esc(text); const n=norm(text); let out='', from=0, at
@@ -489,13 +485,13 @@ function list(){
 const V = {
 welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édition du ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ')}</span><button data-act="${S.live?'back':'consent'}" aria-label="Enregistrer" style="background:none;border:0;padding:0">${mark(26)}</button></div>
  <h1>À Voix<br>Haute</h1><div class="double"></div>
- <p class="kicker">${esc(QUOTE[1])}</p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">« ${esc(QUOTE[0])} »</h2>
- <figure><img id="face" ${FACE?`src="${FACE}"`:''} alt="" style="object-position:center 22%;opacity:${FACE?1:0};transition:opacity .35s"></figure>
+ <p class="kicker">${esc(QUOTE[1])} <span style="white-space:nowrap">· ${esc(QUOTE[2]||'date inconnue')}</span></p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">« ${esc(QUOTE[0])} »</h2>
+ <figure><img id="face" src="${FACE}" decoding="sync" alt="" style="object-position:center 22%"></figure>
  <button class="enter rec" data-act="${S.live?'back':'consent'}"><i></i>${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}</button>
  <div><div class="cols"><p><b>Enregistrer</b>Deux gestes, puis posez le téléphone.</p><p><b>Transcrire</b>Le texte, minute par minute, à corriger.</p><p><b>Transférer</b>Vers votre ordinateur, pour assurer la confidentialité.</p></div></div></div></div>${tabs('welcome')}`,
 home:()=>`<div class="news"><div style="padding:6px 20px 0"><h1>Mes interviews</h1>${liveBar()}
  <div class="finder"><label class="search">${ic.search}<input id="q" placeholder="Rechercher" value="${esc(S.q)}"></label><button class="sift ${S.filters||S.f!='Toutes'?'on':''}" data-act="filters" aria-label="Filtrer et trier">${ic.gear}</button></div>
- ${S.filters?`<div class="chips" style="flex-wrap:wrap">${['Toutes','À relire','Favoris'].map(f=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button><button data-act="view" style="color:var(--acc)" aria-label="Changer l’affichage de la liste">${S.view=='rows'?'▦ En vignettes':'☰ En lignes'}</button></div>`:''}</div>
+ ${S.filters?`<div class="chips filtres"><button class="vue" data-act="view" aria-label="${S.view=='rows'?'Afficher en carrés':'Afficher en lignes'}">${S.view=='rows'?ic.grid:ic.rows}</button>${['Toutes','À relire','Favoris'].map(f=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button></div>`:''}</div>
  <div class="scroll" id="list">${list()}</div>${tabs('home')}</div>`,
 record:()=>'',   // l'écran d'enregistrement est dans moteur/ecrans.js
 process:()=>`${nav('home',`<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`)}<div class="scroll center"><div style="margin-top:20px">${ART.work}</div><h2 style="margin-top:22px">Transcription en cours</h2><p class="mut">Sur votre iPhone · environ 14 min</p><div style="height:8px;background:var(--line);border-radius:4px;margin:22px 10px"><div style="width:42%;height:100%;background:var(--acc);border-radius:4px"></div></div>
@@ -516,7 +512,7 @@ brand:()=>`${nav('settings')}<div class="scroll"><h2>Trois logos au choix</h2><p
 function sheet(){
   const k=S.sheet; if(!k) return ''
   let h=''
-  if(k.t=='consent') h=`<h2>Avant d’enregistrer</h2><div class="card" style="margin:12px 0"><label class="row" style="cursor:pointer"><span>Mode Avion activé ?<button type="button" class="infobtn" data-act="avionInfo" aria-label="À quoi sert le mode Avion" aria-expanded="${!!S.avionInfo}" style="width:22px;height:22px;font-size:12px">i</button></span><input type="checkbox" id="avion" ${S.avionOn?'checked':''} aria-label="Mode Avion activé" style="width:26px;height:26px;flex:none;accent-color:var(--acc)"></label></div>${S.avionInfo?'<p class="small mut" style="margin:-4px 2px 12px">Un appel, un message ou une alarme peut couper le micro et interrompre l’enregistrement. Le mode Avion l’évite : activez-le dans le Centre de contrôle de l’iPhone, l’application ne peut pas le faire à votre place. Pensez à le désactiver ensuite : la transcription en ligne a besoin d’Internet.</p>':''}<button class="btn" style="background:var(--rec)" data-act="start">Démarrer l’enregistrement</button>${window.Reel&&Reel.beforeStart?Reel.beforeStart():''}`
+  if(k.t=='consent') h=`<h2>Avant d’enregistrer</h2><div class="card" style="margin:12px 0"><label class="row" style="cursor:pointer"><span>Mode Avion activé ?<button type="button" class="infobtn" data-act="avionInfo" aria-label="À quoi sert le mode Avion" aria-expanded="${!!S.avionInfo}" style="width:22px;height:22px;font-size:12px">i</button></span><input type="checkbox" id="avion" ${S.avionOn?'checked':''} aria-label="Mode Avion activé" style="width:26px;height:26px;flex:none;accent-color:var(--acc)"></label></div>${S.avionInfo?'<p class="small mut" style="margin:-4px 2px 12px">Un appel, un message ou une alarme peut couper le micro et interrompre l’enregistrement. Le mode Avion l’évite : activez-le dans le Centre de contrôle de l’iPhone, l’application ne peut pas le faire à votre place.</p>':''}<button class="btn" style="background:var(--rec)" data-act="start">Démarrer l’enregistrement</button>${window.Reel&&Reel.beforeStart?Reel.beforeStart():''}`
   if(k.t=='export') h=`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button><div class="row"><span>Texte simple (.txt)</span><span class="mut">›</span></div><div class="row"><span>Joindre l’audio (46 Mo)</span><button class="sw" data-act="flip" aria-label="Audio"></button></div></div><h3>Envoyer par</h3><div class="share">${[['mail','Mail'],['chat','Messages'],['air','AirDrop'],['file','Fichiers']].map(c=>`<button data-act="send"><span>${ic[c[0]]}</span>${c[1]}</button>`).join('')}</div><p class="small mut center" id="sent">Un fichier envoyé n’est plus protégé par l’application.</p>`
   if(k.t=='meta'){const d=DATA[S.cur], auto=v=>v.startsWith('À préciser')?'':v
     h=`<h2>La fiche de l’interview</h2><div style="height:12px"></div><div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${LIBRARY.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Ma photo"><img src="${esc(d[9])}" alt=""></button>`}${LIBRARY.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div><div class="card" style="margin-bottom:14px">${[['m1','Sujet',d[1]],['m2','Lieu',d[2]]].map(f=>`<label class="field"><small>${f[1]}</small><input id="${f[0]}" value="${esc(auto(f[2]))}" placeholder="${esc(f[2])}"></label>`).join('')}${d.rec&&window.Reel&&Reel.placeNote?Reel.placeNote(d.rec):''}<div class="field"><small>Date et durée (automatiques)</small>${d[3]} · ${d[4]}</div></div><button class="btn" data-act="saveMeta">Enregistrer la fiche</button>`}
@@ -565,7 +561,7 @@ document.addEventListener('input',e=>{ if(e.target.id=='find'){S.find=e.target.v
 document.addEventListener('input',e=>{ if(e.target.id=='q'){S.q=e.target.value;e.target.closest('.screen').querySelector('#list').innerHTML=list()} })
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-go],[data-act]'); if(!el||el.disabled) return
-  if(el.dataset.go){if(el.dataset.go=='welcome'){QUOTE=pickQuote();loadFace()}S.screen=el.dataset.go;S.sheet=null;return draw()}
+  if(el.dataset.go){if(el.dataset.go=='welcome')nextQuote();S.screen=el.dataset.go;S.sheet=null;return draw()}
   const a=el.dataset.act,i=+el.dataset.i,g=S.segs[S.sel]
   if(!window.APP_OK) return
   if(a=='none'||(a=='close'&&e.target!==el)) return
@@ -578,7 +574,7 @@ document.addEventListener('click',e=>{
   if(a=='dark') document.body.classList.toggle('dark')
   if(a=='filter') S.f=el.dataset.v
   if(a=='filters') S.filters=!S.filters
-  if(a=='view'){S.view=S.view=='rows'?'grid':'rows';try{localStorage.setItem('a-voix-haute.vue',S.view)}catch(e){}}
+  if(a=='view'){S.view=S.view=='rows'?'grid':'rows';try{localStorage.setItem('avh.vue',S.view)}catch(e){}}
   if(a=='favAt'){const d=DATA[i]; if(d.rec){d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
   if(a=='avionInfo'){const c=document.getElementById('avion');S.avionOn=!!(c&&c.checked);S.avionInfo=!S.avionInfo}
   if(a=='sort') S.sort=S.sort=='date'?'nom':'date'
