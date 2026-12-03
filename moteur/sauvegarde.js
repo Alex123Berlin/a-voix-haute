@@ -258,7 +258,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     ['drive', 'Sauvegarder dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
     ['mail', 'Envoyer une copie par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
   ways: (act, but) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
-    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row" data-act="${act}" data-way="${w[0]}"><span style="text-align:left"><b>${w[1]}</b></span><span>›</span></button>`).join('')}</div>`,
+    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row choixrow" data-act="${act}" data-way="${w[0]}"><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span>›</span></button>`).join('')}</div>`,
   async saveOne(rec, way) {
     if (Sauve.working) return;
     Sauve.way = way || 'air'; const mail = Sauve.way === 'mail';
@@ -286,12 +286,12 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[2]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
   },
   // 3 déc. 2026 (demande) : sur la page « Transcrire », les trois chemins et la suite s'affichent sous le bouton, sans fenêtre par-dessus.
-  etat: rec => Sauve.status(rec) === 'none' ? `Pour l’instant, cette interview est sauvegardée seulement dans l’appli, sur ${PHONE ? 'ce téléphone' : 'cet ordinateur'}.` : esc(Sauve.label(rec)),
+  etat: rec => Sauve.status(rec) === 'none' ? '' : esc(Sauve.label(rec)),
   inline(rec) {
     const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec, heavy = wait && Sauve.ready.heavy;
     const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0], note = !busy && !wait && Sauve.noteId === rec.id ? Sauve.note : '';
     const say = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(note);
-    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}${wait ? `<button class="btn ${heavy ? 'soft' : ''}" data-act="bkReady" style="margin-top:10px">${heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : ''}${PHONE && (busy || wait) ? `<p class="small mut" style="margin:8px 2px 0">${w[2]}</p>` : ''}</div>`;
+    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}${wait ? `<button class="btn ${heavy ? 'soft' : ''}" data-act="bkReady" style="margin-top:10px">${heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : ''}</div>`;
   },
   async saveReady() {
     const r = Sauve.ready;

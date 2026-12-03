@@ -751,8 +751,12 @@ Reel.menuExtra = () => { if (!current()) return ''; const m = modelName('voice',
 const choixIci = (rec, suite) => { const k = S.choix; if (!k || k.id !== rec.id || k.suite !== suite) return '';
   const perdu = S.screen === 'text' && !suite ? '<p class="small mut" style="margin:10px 2px 0">La transcription actuelle et vos corrections seront remplacées.</p>' : '';
   if (k.t === 'combien') return `${perdu}<div id="choix" style="margin-top:12px"><div class="card pad"><b>${suite ? 'Combien de personnes parlent dans la suite' : 'Combien de personnes ont parlé'}, vous compris ?</b><div class="combien" style="margin-top:12px">${[1, 2, 3, 4, 5, 6].map(n => `<button data-act="combien" data-v="${n}" class="${rec.combien === n ? 'on' : ''}">${n}</button>`).join('')}</div><button class="textlink" data-act="combien" data-v="0" style="display:block;margin:14px auto 0">Je ne sais pas</button></div></div>`;
-  const on = whereFor(rec), list = suite ? MODELS.voice.filter(m => ONLINE[m[0]]) : MODELS.voice, m = list.find(x => x[0] === on);
-  return `${perdu}<div id="choix" style="margin-top:12px"><div class="card">${list.map(x => `<button class="row" data-act="where" data-v="${x[0]}" aria-pressed="${x[0] === on}"><span style="text-align:left"><b>${x[1]}</b></span><span style="color:var(--acc);font-weight:700">${x[0] === on ? '✓' : ''}</span></button>`).join('')}</div>${m ? `<p class="small mut" style="margin:8px 2px 0">${m[2]}</p><button class="btn" data-act="lancer" style="margin-top:12px">${on === 'computer' ? 'Envoyer la bande audio' : 'Lancer la transcription'}</button>` : '<p class="small mut" style="margin:8px 2px 0">Choisissez le service qui transcrira la suite.</p>'}</div>`; };
+  // 3 déc. 2026 (demande) : aucun service choisi d'avance ; chaque service a sa description sous son nom, et « Lancer » s'ouvre sous celui qu'on touche.
+  const on = k.where, list = suite ? MODELS.voice.filter(m => ONLINE[m[0]]) : MODELS.voice;
+  return `${perdu}<div id="choix" style="margin-top:12px"><div class="card">${list.map(x => `<button class="row choixrow" data-act="where" data-v="${x[0]}" aria-pressed="${x[0] === on}"><span style="text-align:left"><b>${x[1]}</b><span class="dit">${x[2]}</span></span><span style="color:var(--acc);font-weight:700">${x[0] === on ? '✓' : ''}</span></button>${x[0] === on ? `<div style="padding:0 14px 14px;background:var(--soft)"><button class="btn" data-act="lancer">${on === 'computer' ? 'Envoyer la bande audio' : 'Lancer la transcription'}</button></div>` : ''}`).join('')}</div></div>`; };
+// Rien n'est écrit tant qu'aucune copie n'existe (3 déc. 2026, demande).
+const dejaCopie = rec => { const t = Sauve.etat(rec); return t ? `<p class="small mut" style="margin:10px 2px 0">${t}</p>` : ''; };
+Reel.choisit = rec => !(Reel.job && Reel.job.id === rec.id) && (S.copie === rec.id || !!(S.choix && S.choix.id === rec.id));
 const ICI = () => S.screen === 'text' || S.screen === 'process';   // les deux pages où les choix s'ouvrent sous leur bouton
 const montreChoix = () => { draw(); const b = document.getElementById('choix'); if (b) b.scrollIntoView({ block: 'nearest' }); };
 V.process = () => {
@@ -765,7 +769,7 @@ V.process = () => {
   ${busy ? jobBox() : `${suiteFrom(rec) ? `<button class="btn" data-act="suite" style="margin-top:28px">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>${choixIci(rec, true)}` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 28}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}${choixIci(rec, false)}
-  ${rec.parts.length ? `<button class="btn soft" data-act="bkOne" aria-expanded="${S.copie === rec.id}" style="margin-top:12px">Sauvegarder une copie</button><p class="small mut" style="margin:8px 2px 0">${Sauve.etat(rec)}</p>${S.copie === rec.id ? Sauve.inline(rec) : ''}` : ''}`}</div>${tabs('home')}`;
+  ${rec.parts.length ? `<button class="btn soft" data-act="bkOne" aria-expanded="${S.copie === rec.id}" style="margin-top:12px">Sauvegarder une copie</button>${dejaCopie(rec)}${S.copie === rec.id ? Sauve.inline(rec) : ''}` : ''}`}</div>${tabs('home')}`;
 };
 
 function player(rec) {
@@ -781,7 +785,7 @@ Reel.player = player;
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
 Reel.duo = rec => Reel.job && Reel.job.id === rec.id ? '' : duo(rec);
 // Ce qui s'ouvre sous les deux boutons : les questions de « Retranscrire l'audio » ou les chemins de « Sauvegarder une copie ».
-Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : S.copie === rec.id ? `<p class="small mut" style="margin:10px 2px 0">${Sauve.etat(rec)}</p>${Sauve.inline(rec)}`
+Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : S.copie === rec.id ? `${dejaCopie(rec)}${Sauve.inline(rec)}`
   : choixIci(rec, false) || (Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin:8px 2px 0" role="status">${esc(Sauve.note)}</p>` : '');
 Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
@@ -1015,7 +1019,7 @@ Reel.action = (a, el, i) => {
     S.choix = ICI() && k && k.id === rec.id && k.suite === suite ? null : { id: rec.id, t: 'combien', suite };
     S.copie = 0; S.sheet = null; Sauve.note = ''; if (!ICI()) S.screen = 'process'; montreChoix(); return true; }
   if (a === 'combien' && S.choix) { S.choix = { ...S.choix, t: 'choix', combien: +el.dataset.v || 0 }; montreChoix(); return true; }
-  if (a === 'lancer' && S.choix) { const k = S.choix, svc = whereFor(rec);
+  if (a === 'lancer' && S.choix && S.choix.where) { const k = S.choix, svc = k.where;
     if (svc === 'computer' || (ONLINE[svc] && !keyOf(svc))) { S.sheet = svc === 'computer' ? { t: 'later' } : { t: 'nokey', svc }; draw(); return true; }
     const from = k.suite ? suiteFrom(rec) : 0; S.choix = null;
     if (k.suite) { draw(); if (from) transcribe(rec, { from, combien: k.combien }).catch(fail); return true; }
@@ -1025,7 +1029,7 @@ Reel.action = (a, el, i) => {
   if (a === 'jointOk') { rec.joints = [...(rec.joints || []), S.segs[i].part]; Base.save(rec).catch(fail); draw(); return true; }
   if (a === 'translate') { translate(rec); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
-  if (a === 'where') { rec.where = el.dataset.v; return done(Base.save(rec).then(montreChoix)); }
+  if (a === 'where') { rec.where = el.dataset.v; if (S.choix) S.choix = { ...S.choix, where: rec.where }; return done(Base.save(rec).then(montreChoix)); }
   if (a === 'lang') { rec.lang = el.dataset.v; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'autoChap' && S.segs.some(g => g.ch)) { S.sheet = { t: 'rechap' }; draw(); return true; }
   if (a === 'autoChap' || a === 'autoChapYes') {
