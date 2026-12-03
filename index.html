@@ -53,6 +53,8 @@ h3{font-size:12px;font-weight:600;color:var(--mut);margin:18px 2px 8px;text-tran
 .rec{background:#17152b;color:#fff}.rec .mut{color:#a7a3c4}
 .time{font-size:64px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-1px}
 .meter{display:flex;align-items:center;justify-content:center;gap:4px;height:130px}.meter i{width:5px;height:6px;border-radius:3px;background:linear-gradient(#ffb4a8,#ef5b4c);transition:height .13s}
+/* 3 déc. 2026 (demande) : « Mode avion activé ? » et le compteur un peu plus bas (moins sur un écran court). */
+.recmid.avant{padding-top:clamp(0px,calc(20vh - 100px),76px)}
 /* Le bouton rouge reste toujours à l'écran : s'il manque de la hauteur, la jauge du son se réduit, puis le milieu défile. */
 .recmid{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;gap:14px}.recmid>*{flex:none}.recmid>.meter{flex:0 1 130px;min-height:10px;overflow:hidden}.recmid>.placebox{margin:0 20px}.recmid .warn,.recmid .warnc{color:#ffc46b}
 /* Zone de toucher d'au moins 44 points, invisible, autour des petits boutons dont le dessin ne change pas. */
@@ -203,18 +205,23 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 .mag.rows .story .open{flex-direction:row;align-items:stretch}
 .mag.rows .pic{flex:none;width:92px;height:auto;min-height:74px;border-radius:4px 0 0 4px}
 .mag.rows .txt{flex:1;min-width:0;justify-content:center;padding:8px 40px 8px 11px}
-.mag.rows .tag.state{position:static;align-self:flex-start;padding:0;background:none;font-size:9.5px;order:3}
-.mag.rows .pic .tag.state{display:none}
+.mag.rows .tag.state{position:static}
+.tag.state{font-size:11px;text-transform:none;letter-spacing:0;padding:5px 8px;border-radius:10px}.tag.todo{background:#b0460c;color:#fff}.tag.read{background:#ffd596;color:#4a2a00}.tag.fine{background:#16794f;color:#fff}
+.etat{display:flex;align-items:center;gap:8px;margin-top:4px}
+.nuage{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--card);color:#b0460c}.nuage.ok{color:var(--ok)}body.dark .nuage:not(.ok){color:#ff9d5c}.nuage svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nuage .halo{stroke:var(--card);stroke-width:6}
+.pic .nuage{position:absolute;left:6px;top:6px;width:26px;height:26px}
 .news .section{margin-top:44px}.news .scroll>.section:first-child{margin-top:16px}
 /* 3 déc. 2026 : toucher deux fois un texte ; la question « Combien de personnes ont parlé ? » */
 .seg{touch-action:manipulation}.seg p{cursor:pointer}.undo button+button{margin-left:4px}
+.seg p.ici{font-size:16px;outline:0;background:var(--soft);box-shadow:0 0 0 6px var(--soft);border-radius:4px;cursor:text;-webkit-user-select:text;user-select:text}.edbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.edbar button{padding:9px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--ink)}
+#nomici{font-size:16px;font-weight:700;width:min(100%,220px);padding:4px 8px;border:1px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink)}
 #tx{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:16px/1.45 -apple-system,sans-serif;resize:vertical}
 .combien{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.combien button{height:52px;border-radius:14px;background:var(--card);font-size:20px;font-weight:700;box-shadow:0 1px 6px #0000000a}.combien button.on{background:var(--acc);color:#fff}
 /* 3 déc. 2026 (demande) : balayer une ligne avec le doigt pour la supprimer, comme dans une boîte mail. */
 .mag.rows .story{touch-action:pan-y}.story.glisse{background:var(--rec)}.story.glisse::after{content:"Supprimer";position:absolute;top:50%;transform:translateY(-50%);color:#fff;font:700 13px/1 -apple-system,sans-serif;opacity:.75}
 .story.glisse::after{right:16px}.story.glisse.assez::after{opacity:1;font-size:15px}
 .story.glisse .open{position:relative;z-index:1;background:var(--card);border-radius:4px}.story.glisse .star{z-index:2}.story.lache .open,.story.lache .star{transition:transform .18s}
-/* 3 déc. 2026 (demande) : « Récupérer » pendant 5 minutes ; filtres répartis sur toute la largeur du trait noir */
+/* 3 déc. 2026 (demande) : « Récupérer » pendant 3 minutes ; filtres répartis sur toute la largeur du trait noir */
 #gone{max-height:150px;overflow-y:auto}#gone .undo span{min-width:0}#gone .undo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#gone .undo button{min-height:44px}
 /* 3 déc. 2026 (demande) : page Interviews, bouton rouge à gauche du logo ; même effet que le logo */
 .recdot{position:absolute;top:4px;right:60px;z-index:1;width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}.recdot i{width:26px;height:26px;border-radius:50%;border:2px solid #c8102e;background:radial-gradient(circle,#c8102e 0 7.5px,transparent 8px)}
@@ -272,7 +279,7 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 .paper .frame{flex:1 0 auto;min-height:100%;justify-content:center;gap:clamp(7px,2.5vh,26px);padding-bottom:0}
 @media (max-width:500px){.paper{padding-top:clamp(0px,2.4vh,22px);padding-bottom:clamp(6px,2vh,22px)}}
 .paper figure{flex:none;height:clamp(80px,calc(46vh - 205px),180px)}
-.paper h1{font-size:clamp(34px,6.2vh,50px)}
+.paper h1{font-size:clamp(34px,6.2vh,50px)}.paper .bonjour{font-size:27px;padding:6px 0}
 .paper .enter.rec{width:auto;padding:10px 20px;gap:8px;font-size:13px}.paper .enter.rec i{width:10px;height:10px}
 </style>
 </head>
@@ -400,7 +407,13 @@ const talks = SAID.map((x,i)=> i===0 ? S.first : [{s:0,t:'00:03',x:'Pouvez-vous 
 S.segs = talks[0]
 const COL = ['#d9d4fb','#ffd9d2','#cdeedd','#ffe7b8','#cfe6fb','#f5d5ee']
 const nav = (go,right='') => `<div class="nav"><button class="round" data-go="${go}" aria-label="Retour">${ic.back}</button>${right||'<span></span>'}</div>`
-const STATE = {'suite à transcrire':'var(--acc)','à transcrire':'var(--acc)','à compléter':'var(--rec)','prête':'var(--ok)','à relire':'var(--warn)','en cours':'var(--acc)'}
+// 3 déc. 2026 (demande) : majuscule et couleur. Orange sombre : à transcrire ; orange clair : transcrite, pas relue ; vert : relue.
+const STATE = {'suite à transcrire':['Suite à transcrire','todo'],'à transcrire':['À transcrire','todo'],'à compléter':['À compléter','todo'],'en cours':['En cours','todo'],'à relire':['À relire','read'],'prête':['✓ Relue','fine']}
+const pill = d => { const [t,c]=STATE[d[6]]||[d[6],'todo']; return `<span class="tag state ${c}">${t}</span>` }
+// Nuage barré : pas de copie à jour hors de l'appli ; le trait disparaît dès qu'une copie est envoyée (Sauve.status).
+const cloud = d => { const s=d.rec&&typeof Sauve=='object'?Sauve.mark4(d.rec):''; if(!s) return ''
+  const say=s=='ok'?'Copie envoyée hors de l’appli':s=='changed'?'Modifiée depuis la dernière copie':'Pas encore de copie hors de l’appli'
+  return `<span class="nuage ${s=='ok'?'ok':''}" role="img" aria-label="${say}" title="${say}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4.2 4.2 0 0 0 .7-8.3A6 6 0 0 0 6.2 11.6 3.5 3.5 0 0 0 7 18.5z"/>${s=='ok'?'':'<path class="halo" d="M4 3.5l16 17.5"/><path d="M4 3.5l16 17.5"/>'}</svg></span>` }
 function excerpt(d,lines){
   const q=norm(S.q.trim()); if(!q||norm(d.slice(0,6).join(' ')).includes(q)) return ''
   const line=lines.find(l=>norm(l).includes(q)); if(!line) return ''
@@ -424,7 +437,19 @@ function prepareNext(tries=6){ let q; do q=QUOTES[Math.floor(Math.random()*QUOTE
   fetch(next.src).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{ const f=new FileReader()
     f.onload=()=>{ if(NEXT!==next) return; next.src=f.result; try{ localStorage.setItem(NEXT_KEY,JSON.stringify({q:q[0],src:f.result})) }catch(e){} }
     f.readAsDataURL(b) }).catch(()=>{}) }
-function nextQuote(){ if(NEXT){ QUOTE=NEXT.q; FACE=NEXT.src } prepareNext() }
+// 3 déc. 2026 (demande) : à la première ouverture du jour, un bonjour (bonsoir à partir de 19 h) à la place de la phrase et de son auteur ;
+// la phrase revient au retour sur l'accueil. Dans la minute, un rechargement (mise à jour de l'appli) garde le bonjour.
+const HELLO_KEY='avh.bonjour'
+let HELLO=''
+function hello(){ const now=new Date(), day=now.toDateString(); let k=null; try{ k=JSON.parse(localStorage.getItem(HELLO_KEY)||'null') }catch(e){}
+  if(k&&k.day===day&&now-k.at>60000) return false
+  HELLO = now.getHours()>=19||now.getHours()<5 ? 'Bonsoir et bienvenue' : 'Bonjour et bienvenue'
+  if(!k||k.day!==day) try{ localStorage.setItem(HELLO_KEY,JSON.stringify({day,at:+now})) }catch(e){}
+  return true }
+hello()
+// L'iPhone garde souvent l'appli ouverte d'un jour à l'autre : y revenir un nouveau jour, sur l'accueil, compte comme une ouverture.
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState=='visible'&&S.screen=='welcome'&&!S.sheet&&hello()) draw() })
+function nextQuote(){ HELLO=''; if(NEXT){ QUOTE=NEXT.q; FACE=NEXT.src } prepareNext() }
 prepareNext()
 // Les anciennes adresses de portraits (Wikipédia) gardées sur l'appareil ne servent plus.
 try{ Object.keys(localStorage).filter(k=>k.startsWith('face:')).forEach(k=>localStorage.removeItem(k)) }catch(e){}
@@ -493,9 +518,9 @@ function fixSheet(){ const f=S.fix
   if(f.done) return `<h2>Corriger un mot partout</h2><p style="margin:10px 0 14px">${f.seen?`« ${esc(f.from)} » → « ${esc(f.to)} » : ${f.n} remplacement${f.n>1?'s':''} sur ${f.seen} endroit${f.seen>1?'s':''} montré${f.seen>1?'s':''}.`:`« ${esc(f.from)} » n’apparaît pas dans cette transcription.`}</p><button class="btn" data-act="fixOpen">Corriger un autre mot</button><button class="btn soft" data-act="close2" style="margin-top:8px">Fermer</button>`
   const g=S.segs[f.cur.i], a=Math.max(0,f.cur.at-70), b=Math.min(g.x.length,f.cur.at+f.cur.len+70), left=fixCount()
   return `<h2>« ${esc(f.from)} » → « ${esc(f.to)} »</h2><p class="small mut" style="margin-top:4px">${esc(S.names[g.s])} · ${esc(g.t)} · encore ${left} endroit${left>1?'s':''}</p><div class="fixbox">${a?'…':''}${esc(g.x.slice(a,f.cur.at))}<mark>${esc(g.x.substr(f.cur.at,f.cur.len))}</mark>${esc(g.x.slice(f.cur.at+f.cur.len,b))}${b<g.x.length?'…':''}</div><button class="btn" data-act="fixYes">Remplacer</button><button class="btn soft" data-act="fixNo" style="margin-top:8px">Ne pas remplacer ici</button><button class="btn soft" data-act="fixStop" style="margin-top:8px">Ne plus me montrer ce mot</button>${left>1?`<button class="textlink" data-act="fixAll" style="display:block;margin:12px auto 0">Remplacer les ${left} d’un coup</button>`:''}` }
-const segHtml=(g,i,q)=>`<div class="seg ${(S.move&&S.move.i===i)||(S.sel===i&&S.sheet)?'sel':''}" data-act="sel" data-i="${i}" data-t="${esc(g.t)}"><button class="av" data-act="who" data-i="${i}" style="background:${COL[g.s%COL.length]}" aria-label="Qui parle : ${esc(S.names[g.s])}">${esc(ini(S.names[g.s]))}</button><div class="body"><button class="who-name" data-act="rename" data-i="${g.s}" data-seg="${i}" aria-label="Renommer ${esc(S.names[g.s])} partout">${esc(S.names[g.s])}</button> <span class="small mut">${esc(g.t)}</span><p>${marked(g.x,q)}</p>${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}</div></div>`
+const segHtml=(g,i,q)=>`<div class="seg ${(S.move&&S.move.i===i)||(S.sel===i&&S.sheet)?'sel':''}" data-act="sel" data-i="${i}" data-t="${esc(g.t)}"><button class="av" data-act="who" data-i="${i}" style="background:${COL[g.s%COL.length]}" aria-label="Qui parle : ${esc(S.names[g.s])}">${esc(ini(S.names[g.s]))}</button><div class="body">${S.nom&&S.nom.g===g?`<input id="nomici" value="${esc(S.names[g.s])}" aria-label="Nom de l’interlocuteur" enterkeyhint="done" autocomplete="off">`:`<button class="who-name" data-act="rename" data-i="${g.s}" data-seg="${i}" aria-label="Renommer ${esc(S.names[g.s])}">${esc(S.names[g.s])}</button>`} <span class="small mut">${esc(g.t)}</span>${S.edit&&S.edit.g===g?`<p class="ici" contenteditable="plaintext-only" role="textbox" aria-label="Texte du passage" enterkeyhint="done">${esc(S.edit.raw)}</p><div class="edbar"><button data-act="edOk"><b>✓ Terminé</b></button><button data-act="edNo">Annuler</button>${g.start!==undefined&&DATA[S.cur].rec?'<button data-act="listen2" aria-label="Écouter ce passage">▶</button>':''}<button data-act="edMove">Déplacer</button></div>`:`<p>${marked(g.x,q)}</p>`}${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}</div></div>`
 function segs(){ const q=norm(S.find.trim())
-  return S.segs.map((g,i)=>`${g.ch?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview · touchez deux fois un texte pour le modifier ou le déplacer, le carré de couleur pour dire qui parle, un nom pour le changer partout</p>`
+  return S.segs.map((g,i)=>`${g.ch?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview · touchez un texte pour le corriger ou le déplacer, un nom pour le changer, le carré de couleur pour dire qui parle</p>`
 }
 // résultats de la recherche dans l'interview : compteur et passage d'un résultat à l'autre
 function hits(move){ const read=document.getElementById('read'); if(!read) return
@@ -530,15 +555,16 @@ function rowsList(){
   if(S.sort=='nom') r.sort((a,b)=>a[0][0].localeCompare(b[0][0]))
   const groups = {}; r.forEach(x=>{const k=S.sort=='nom'?'De A à Z':x[0][5];(groups[k]??=[]).push(x)})
   const card = ([d,i],lead) => S.del===i
-    ? `<div class="story ask-box"><p>La suppression est définitive après 5 minutes.</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
-    : `<article class="story ${lead?'lead':''}"><button class="open" data-act="open" data-i="${i}"><span class="pic"><img src="${esc(d[9])}" alt="">${d.rec?'':'<span class="tag demo">Démo</span>'}<span class="tag state"><i style="background:${STATE[d[6]]}"></i>${d[6]=='prête'?'✓ relue':d[6]}</span></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}${S.view=='rows'?` · ${d[6]=='prête'?'✓ relue':d[6]}`:''}</span>${excerpt(d,said(i))}</span></button><button class="star ${d[8]?'on':''}" data-act="favAt" data-i="${i}" aria-pressed="${!!d[8]}" aria-label="${d[8]?'Retirer des favoris':'Mettre en favori'}">${d[8]?'★':'☆'}</button></article>`
+    ? `<div class="story ask-box"><p>Supprimer cette interview ?</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
+    : `<article class="story ${lead?'lead':''}"><button class="open" data-act="open" data-i="${i}"><span class="pic"><img src="${esc(d[9])}" alt="">${d.rec?'':'<span class="tag demo">Démo</span>'}${S.view=='rows'?'':pill(d)+cloud(d)}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}</span>${S.view=='rows'?`<span class="etat">${pill(d)}${cloud(d)}</span>`:''}${excerpt(d,said(i))}</span></button><button class="star ${d[8]?'on':''}" data-act="favAt" data-i="${i}" aria-pressed="${!!d[8]}" aria-label="${d[8]?'Retirer des favoris':'Mettre en favori'}">${d[8]?'★':'☆'}</button></article>`
   return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
 }
 const V = {
 welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édition du ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ')}</span><span class="duo"><button class="recdot mini" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button><button data-act="${S.live?'back':'consent'}" aria-label="Enregistrer" style="background:none;border:0;padding:0">${mark(26)}</button></span></div>
  <h1>À Voix<br>Haute</h1><div class="double"></div>
- <p class="kicker">${esc(QUOTE[1])} <span style="white-space:nowrap">(${esc(QUOTE[2]||'date inconnue')})</span></p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">« ${esc(QUOTE[0])} »</h2>
- <figure><img id="face" src="${FACE}" onerror="this.onerror=null;this.src=FACE=STREET" decoding="sync" alt="" style="object-position:center ${frameOf(QUOTE)}%"></figure>
+ ${HELLO?`<h2 class="bonjour">${HELLO}</h2>
+ <figure><img src="photos/15.jpg" alt="" style="object-position:center 22%"></figure>`:`<p class="kicker">${esc(QUOTE[1])} <span style="white-space:nowrap">(${esc(QUOTE[2]||'date inconnue')})</span></p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">« ${esc(QUOTE[0])} »</h2>
+ <figure><img id="face" src="${FACE}" onerror="this.onerror=null;this.src=FACE=STREET" decoding="sync" alt="" style="object-position:center ${frameOf(QUOTE)}%"></figure>`}
  <button class="enter rec" data-act="${S.live?'back':'consent'}"><i></i>${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}</button>
  <div><div class="cols"><p><b>Enregistrer</b>En deux gestes.</p><p><b>Transcrire</b>Un texte à corriger.</p><p><b>Transférer</b>Vers votre ordinateur.</p></div></div></div></div>${tabs('welcome')}`,
 home:()=>`<div class="news"><div style="padding:6px 20px 0"><h1>Mes interviews</h1>${liveBar()}
@@ -570,20 +596,50 @@ function sheet(){
   if(k.t=='toc') h=`<h2>Sommaire</h2><div class="card toc" style="margin-top:12px">${S.segs.map((g,i)=>g.ch?`<button class="row" data-act="jump" data-i="${i}"><span>${esc(g.ch)}</span><span class="mut">${esc(g.t)}</span></button>`:'').join('')}</div>`
   if(k.t=='menu') h=`<h2>Menu</h2><div class="card" style="margin-top:12px"><button class="row" data-act="fixOpen"><span>Corriger un mot partout<br><span class="small mut">Chaque endroit vous est montré : vous décidez</span></span>›</button>${window.Reel&&Reel.menuExtra?Reel.menuExtra():''}${S.segs.some(g=>g.ch)?'<button class="row" data-act="toc"><span>Sommaire</span>›</button>':''}${DATA[S.cur].rec&&S.segs.length?'<button class="row" data-act="autoChap"><span>Recréer les chapitres automatiques</span>›</button>':''}<button class="row" data-act="fav"><span>${DATA[S.cur][8]?'Retirer des favoris':'Ajouter aux favoris'}</span>★</button><button class="row" data-act="meta"><span>Infos</span>›</button><button class="row" data-act="export"><span>Exporter</span>›</button><button class="row" data-act="delHere" style="color:var(--rec)"><span>Supprimer</span>›</button></div>`
   if(k.t=='chap') h=`<h2>Chapitre</h2><label class="search"><input id="chname" value="${esc(S.segs[k.i].ch)}"></label><button class="btn" data-act="saveChap">Enregistrer</button><button class="btn soft" data-act="delChap" style="margin-top:8px">Supprimer ce chapitre</button>`
-  if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite ?':'Supprimer cet enregistrement ?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'La suppression est définitive après 5 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
-  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">L’enregistrement et la transcription seront effacés. La suppression est définitive après 5 minutes. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
-  if(k.t=='rename') h=`<h2>Renommer</h2><label class="search"><input id="nm" value="${esc(S.names[k.i])}"></label><button class="btn" data-act="saveName">Renommer partout</button>${k.seg!==undefined&&S.segs[k.seg]?'<button class="btn soft" data-act="saveNameHere" style="margin-top:8px">Renommer seulement ce passage</button><p class="small mut" style="margin-top:8px">« Partout » change le nom de cette voix dans toute l’interview. « Seulement ce passage » attribue ce passage à une autre voix, qui porte ce nom.</p>':''}`
+  if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite ?':'Supprimer cet enregistrement ?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'Vous pourrez la récupérer pendant 3 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">L’enregistrement et la transcription seront effacés. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  if(k.t=='rename'&&k.v) h=`<h2>Renommer « ${esc(S.names[k.i])} » en « ${esc(k.v)} » ?</h2><button class="btn" data-act="saveName" style="margin-top:14px">Partout dans l’interview</button><button class="btn soft" data-act="saveNameHere" style="margin-top:8px">Cet interlocuteur uniquement (ce passage)</button><button class="textlink" data-act="close2" style="display:block;margin:16px auto 0">Annuler</button>`
+  else if(k.t=='rename') h=`<h2>Renommer</h2><label class="search"><input id="nm" value="${esc(S.names[k.i])}"></label><button class="btn" data-act="saveName">Renommer partout</button>${k.seg!==undefined&&S.segs[k.seg]?'<button class="btn soft" data-act="saveNameHere" style="margin-top:8px">Renommer seulement ce passage</button><p class="small mut" style="margin-top:8px">« Partout » change le nom de cette voix dans toute l’interview. « Seulement ce passage » attribue ce passage à une autre voix, qui porte ce nom.</p>':''}`
   if(k.t=='fix') h=fixSheet()
   if(k.t=='phrase'){ const g=S.segs[S.sel], all=sentences(g.x)
-    h=`<h2>Ce texte</h2><p class="mut" style="margin:8px 0 14px">« ${esc((all[k.k]||g.x).slice(0,160))}${(all[k.k]||g.x).length>160?'…':''} »</p><button class="btn" data-act="edit">Modifier</button><button class="btn soft" data-act="move" data-k="${k.k}" style="margin-top:8px">Déplacer${all.length>1?' cette phrase':''}</button>${all.length>1?`<button class="btn soft" data-act="moveAll" data-k="${k.k}" style="margin-top:8px">Déplacer tout le passage</button>`:''}${g.start!==undefined&&DATA[S.cur].rec?'<button class="textlink" data-act="listen2" style="display:block;margin:16px auto 0">▶ Écouter ce passage</button>':''}` }
-  if(k.t=='edit') h=`<h2>Modifier</h2><textarea id="tx" rows="8" aria-label="Texte du passage">${esc(S.segs[S.sel].x)}</textarea><button class="btn" data-act="saveText">Enregistrer</button>`
+    h=`<h2>Ce texte</h2><p class="mut" style="margin:8px 0 14px">« ${esc((all[k.k]||g.x).slice(0,160))}${(all[k.k]||g.x).length>160?'…':''} »</p><button class="btn" data-act="move" data-k="${k.k}">Déplacer${all.length>1?' cette phrase':''}</button>${all.length>1?`<button class="btn soft" data-act="moveAll" data-k="${k.k}" style="margin-top:8px">Déplacer tout le passage</button>`:''}` }
   if(k.t=='who') h=`<h2>Qui parle ?</h2><p class="small mut">Touchez un nom pour ce passage. ✎ change le nom partout.</p><div class="card" style="margin-top:12px">${S.names.map((n,i)=>`<div class="voice"><button class="pick" data-act="assign" data-i="${i}"><span class="av" style="background:${COL[i%COL.length]}">${esc(ini(n))}</span><span>${esc(n)}</span>${S.segs[S.sel]?.s===i?'<b>✓</b>':''}</button><button class="pen" data-act="rename" data-i="${i}" aria-label="Renommer ${esc(n)}">✎</button></div>`).join('')}</div><label class="search"><input id="newvoice" placeholder="Nom du nouvel interlocuteur"></label><button class="btn soft" data-act="addVoice">+ Ajouter un interlocuteur</button>`
   return `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`
 }
 const phone = id => `<div class="phone ${id=='record'?'rec':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':id=='record'?`<span class="brand">${mark(34)}</span>`:`<button class="brand" data-act="${S.live?'back':'consent'}" aria-label="Enregistrer">${mark(34)}</button>${id=='home'||id=='settings'?`<button class="recdot" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button>`:''}`}${V[id]()}${sheet()}</div></div>`
 const stage=document.getElementById('stage')
 const fit = () => { stage.firstElementChild.style.zoom = Math.min(1, (innerHeight-24)/832) }
+// ---------- Corriger sur place (3 déc. 2026, demande) ----------
+// Un appui dans le texte place le curseur à cet endroit ; un appui sur un nom le rend modifiable. Rien ne s'ouvre, sauf la question
+// « partout ou ici ? » quand un nom a changé. Le texte est gardé à chaque lettre (g.x), puis écrit sur l'appareil.
+const caretIn=p=>{ const w=getSelection(); if(!p||!w.rangeCount||!p.contains(w.focusNode)) return null; const r=document.createRange(); r.selectNodeContents(p); r.setEnd(w.focusNode,w.focusOffset); return r.toString().length }
+function setCaret(p,n){ p.focus({preventScroll:true}); const t=p.firstChild, r=document.createRange(); if(t) r.setStart(t,Math.min(n,t.length)); else r.selectNodeContents(p); r.collapse(true); const w=getSelection(); w.removeAllRanges(); w.addRange(r) }
+function editText(i,x,y){ const live=()=>document.querySelector(`#read .seg[data-i="${i}"] p`), p=live(), r=document.caretRangeFromPoint&&document.caretRangeFromPoint(x,y), g=S.segs[i], top=p.getBoundingClientRect().top
+  let n=g.x.length; if(r&&p.contains(r.startContainer)){ const c=document.createRange(); c.selectNodeContents(p); c.setEnd(r.startContainer,r.startOffset); n=c.toString().length }
+  saveEdit(); S.nom=null; S.sel=i; S.edit={g,x:g.x,fr:g.fr,raw:g.x}; draw()
+  const q=live(); document.getElementById('read').scrollTop+=q.getBoundingClientRect().top-top; setCaret(q,n) }
+let editTimer=0
+function saveEdit(){ clearTimeout(editTimer); if(S.edit&&window.Reel) Reel.sync(true) }
+function endEdit(undo){ const e=S.edit; if(!e) return; if(undo){ e.g.x=e.x; e.g.fr=e.fr } saveEdit(); S.edit=null; const el=document.activeElement; if(el&&el.matches('.ici')) el.blur(); draw() }
+function moveEdited(){ const g=S.edit.g, all=sentences(g.x), n=caretIn(document.querySelector('.ici'))??0; let k=0, sum=0; while(k<all.length-1&&(sum+=all[k].length+1)<=n) k++
+  S.sel=S.segs.indexOf(g); endEdit(); if(all.length>1) S.sheet={t:'phrase',k}; else { S.move={i:S.sel,k:0,all:false}; S.moved=null } draw() }
+function editName(i){ endEdit(); S.nom={g:S.segs[i]}; draw(); const n=document.getElementById('nomici'); n.focus({preventScroll:true}); n.select() }
+// Vrai si la question s'ouvre (le nom a changé).
+function askName(){ const n=document.getElementById('nomici'), g=S.nom&&S.nom.g; if(!g) return false; const v=n?n.value.trim():'', seg=S.segs.indexOf(g); S.nom=null
+  if(v&&seg>=0&&v!==S.names[g.s]) S.sheet={t:'rename',i:g.s,seg,v}; draw(); return !!S.sheet }
+document.addEventListener('input',e=>{ if(!S.edit||!e.target.matches('.ici')) return; const d=S.edit, v=(d.raw=e.target.textContent).replace(/\s+/g,' ').trim()
+  if(v){ d.g.x=v; d.g.fr=v===d.x?d.fr:undefined } clearTimeout(editTimer); editTimer=setTimeout(saveEdit,800) })
+document.addEventListener('keydown',e=>{ const t=e.target; if(!t.matches||!t.matches('.ici,#nomici')||e.isComposing) return
+  if(e.key=='Enter'){ e.preventDefault(); t.id=='nomici'?askName():endEdit() }
+  if(e.key=='Escape'){ e.preventDefault(); if(t.id=='nomici'){ S.nom=null; draw() } else endEdit(true) } })
+document.addEventListener('mousedown',e=>{ if(e.target.closest('.edbar')) e.preventDefault() })   // le clavier reste ouvert
+// Clavier refermé par l'iPhone (« OK ») : la correction est finie. Le court délai laisse passer l'appui qui a déplacé le curseur.
+document.addEventListener('focusout',e=>{ if(!e.target.matches('.ici,#nomici')) return; const d=S.edit, n=S.nom
+  setTimeout(()=>{ if(!document.hasFocus()||(document.activeElement&&document.activeElement.matches('.ici,#nomici'))) return; if(d&&S.edit===d) endEdit(); if(n&&S.nom===n) askName() },250) })
 function draw(){
+  if(S.edit&&(S.screen!='text'||!S.segs.includes(S.edit.g))) S.edit=null
+  if(S.nom&&(S.screen!='text'||!S.segs.includes(S.nom.g))) S.nom=null
+  const was=S.edit?caretIn(document.querySelector('.ici')):null
   const keep=[...document.querySelectorAll('.scroll')].map(e=>e.scrollTop), before=stage.dataset.v
   // Même écran et même fenêtre : ce qui est en train d'être tapé est remis en place (une clé, un sujet…), avec le curseur.
   const same=before==S.screen&&draw.sheet===S.sheet, FIELDS='input[id]:not([type=file]):not([type=range]),textarea[id]', el=document.activeElement
@@ -594,6 +650,7 @@ function draw(){
   if(at){const e=document.getElementById(at[0]); if(e){ e.focus({preventScroll:true}); try{e.setSelectionRange(at[1],at[2])}catch(x){} }}
   queueMicrotask(()=>{ if(S.screen=='text'){ wireReader(); const c=document.getElementById('count'); if(c&&S.find) c.textContent=`${document.querySelectorAll('.hitw').length}` } })
   stage.dataset.v=S.screen; if(before==S.screen) document.querySelectorAll('.scroll').forEach((e,i)=>e.scrollTop=keep[i]||0)
+  if(was!==null&&S.edit&&!S.sheet) setCaret(document.querySelector('.ici'),was)
 }
 // Après 2 secondes de défilement continu : « Fin » si l’on descend, « Début » si l’on monte.
 const roll={top:0,dir:0,since:0,last:0,timer:0}
@@ -619,7 +676,7 @@ document.addEventListener('change',e=>{ if(e.target.id!='pick'||!e.target.files[
 document.addEventListener('input',e=>{ if(e.target.id=='find'){S.find=e.target.value;document.getElementById('read').innerHTML=segs();hits();return} })
 document.addEventListener('input',e=>{ if(e.target.id=='q'){S.q=e.target.value;e.target.closest('.screen').querySelector('#list').innerHTML=list()} })
 // Balayage d'une ligne vers la GAUCHE seulement (vue en lignes) : au tiers de la largeur, la question « Supprimer ? » remplace la ligne. Rien n'est
-// effacé par le geste seul, et une interview supprimée se récupère pendant 5 minutes (Corbeille, moteur/ecrans.js). Le bord gauche est laissé au « retour » de l'iPhone.
+// effacé par le geste seul, et une interview supprimée se récupère pendant 3 minutes (Corbeille, moteur/ecrans.js). Le bord gauche est laissé au « retour » de l'iPhone.
 let swipe=null, swiped=0, tap={at:0}
 document.addEventListener('touchstart',e=>{ const st=e.target.closest('.mag.rows .story:not(.ask-box)'), t=e.touches[0]
   swipe=st&&e.touches.length===1&&t.clientX>24?{st,x:t.clientX,y:t.clientY,dx:0,on:false}:null },{passive:true})
@@ -637,10 +694,15 @@ const swipeEnd=cancel=>{ const w=swipe; swipe=null; if(!w||!w.on) return
 document.addEventListener('touchend',()=>swipeEnd(false)); document.addEventListener('touchcancel',()=>swipeEnd(true))
 document.addEventListener('click',e=>{
   if(Date.now()-swiped<350&&e.target.closest('.story')) return   // la fin d'un balayage n'ouvre pas l'interview
+  // Un appui ailleurs termine la correction en cours (le texte est gardé) ; un nom changé ouvre d'abord la question.
+  if(S.nom&&e.target.id!='nomici'&&askName()) return
+  if(S.edit&&!e.target.closest('.ici,.edbar,.seg p')) endEdit()
   const el=e.target.closest('[data-go],[data-act]'); if(!el||el.disabled) return
   if(el.dataset.go){if(S.ready&&!S.live&&window.Reel)Reel.giveUp();S.move=S.moved=null;if(el.dataset.go=='welcome')nextQuote();S.screen=el.dataset.go;S.sheet=null;return draw()}
   const a=el.dataset.act,i=+el.dataset.i,g=S.segs[S.sel]
   if(!window.APP_OK) return
+  if(a=='edOk'||a=='edNo') return endEdit(a=='edNo')
+  if(a=='edMove') return moveEdited()
   if(a=='none'||(a=='close'&&e.target!==el)) return
   if(el.id=='find') return
   if(a=='flip') return el.classList.toggle('on')
@@ -652,7 +714,7 @@ document.addEventListener('click',e=>{
   if(a=='filter') S.f=el.dataset.v
   if(a=='filters') S.filters=!S.filters
   if(a=='view'){S.view=S.view=='rows'?'grid':'rows'}
-  if(a=='favAt'){const d=DATA[i]; if(d.rec){d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
+  if(a=='favAt'){const d=DATA[i]; if(d.rec){const same=Sauve.status(d.rec)=='ok';d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;if(same)d.rec.backup.stamp=Sauve.stamp(d.rec);Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
   if(a=='sort') S.sort=S.sort=='date'?'nom':'date'
   if(a=='open'){S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
   if(a=='consent'){S.sheet=null;S.back=S.screen;S.screen='record'}   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
@@ -689,22 +751,22 @@ document.addEventListener('click',e=>{
   if(a=='saveMeta'){const d=DATA[S.cur];[1,2].forEach(n=>{const v=document.getElementById('m'+n).value.trim();if(v||n==2)d[n]=v||'À préciser : lieu'})
     if(d[6]=='à compléter'&&!d.slice(1,3).some(v=>v.startsWith('À préciser')))d[6]='en cours';S.sheet=null }
   if(a=='mark') S.marks++
-  if(a=='export'||a=='edit') S.sheet={t:a}
+  if(a=='export') S.sheet={t:a}
   if(a=='who'){S.sel=i;S.sheet={t:'who'}}
   if(a=='addVoice'){const name=document.getElementById('newvoice').value.trim(); if(!name) return void document.getElementById('newvoice').focus(); S.names.push(name);g.s=S.names.length-1;g.ok=1;delete g.low;S.sheet=null}
+  if(a=='rename'&&el.dataset.seg!==undefined&&!S.move) return editName(+el.dataset.seg)
   if(a=='rename') S.sheet={t:'rename',i,seg:el.dataset.seg!==undefined?+el.dataset.seg:(S.sel??undefined)}
-  if(a=='sel'){ const p=el.querySelector('p'), same=tap.i===i&&Date.now()-tap.at<450&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<40
-    if(S.move){ dropAt(i,sentenceAt(p,e.clientX,e.clientY,S.segs[i].x)); S.sel=null; draw(); if(window.Reel) Reel.sync(); return }
-    if(!same){ tap={i,at:Date.now(),x:e.clientX,y:e.clientY}; return }
-    tap={at:0}; const w=window.getSelection&&getSelection(); if(w&&w.removeAllRanges) w.removeAllRanges()
-    S.sel=i; S.sheet={t:'phrase',k:sentenceAt(p,e.clientX,e.clientY,S.segs[i].x)} }
+  if(a=='sel'){ const p=e.target.closest('p')
+    if(S.move){ dropAt(i,sentenceAt(el.querySelector('p'),e.clientX,e.clientY,S.segs[i].x)); S.sel=null; draw(); if(window.Reel) Reel.sync(); return }
+    if(p&&!p.matches('.ici')) editText(i,e.clientX,e.clientY)
+    return }
   if(a=='move'||a=='moveAll'){ S.move={i:S.sel,k:+el.dataset.k,all:a=='moveAll'}; S.moved=null; S.sheet=null }
   if(a=='moveNo') S.move=null
   if(a=='moveTop'){ dropAt(-1,0); document.getElementById('read').scrollTop=0 }
   if(a=='movedUndo'&&S.moved){ S.segs.splice(0,S.segs.length,...S.moved.segs); S.moved=null }
   if(a=='logo') S.logo=i
   if(a=='close') S.sheet=null
-  if(a=='saveName'||a=='saveNameHere'){ const v=document.getElementById('nm').value.trim(), k=S.sheet
+  if(a=='saveName'||a=='saveNameHere'){ const k=S.sheet, v=k.v||document.getElementById('nm').value.trim()
     if(v&&v!==S.names[k.i]){ const g=a=='saveNameHere'?S.segs[k.seg]:null
       // de quoi revenir en arrière : les noms d'avant, et la voix d'avant pour le passage touché
       S.undo={of:S.segs,g,names:[...S.names],seg:g?k.seg:null,s:g?g.s:null,ok:g?g.ok:null,text:g?`Passage attribué à « ${v} »`:`« ${S.names[k.i]} » renommé « ${v} »`}
@@ -713,7 +775,6 @@ document.addEventListener('click',e=>{
   if(a=='undoName'&&S.undo){ const u=S.undo, had=[...S.names]; S.undo=null
     if(u.of===S.segs){ if(u.g&&S.segs.includes(u.g)){ u.g.s=u.s; u.g.ok=u.ok }
       S.names.splice(0,S.names.length,...u.names); const top=Math.max(0,...S.segs.map(x=>x.s)); while(S.names.length<=top) S.names.push(had[S.names.length]||`Interlocuteur ${S.names.length+1}`) } }
-  if(a=='saveText'){const v=document.getElementById('tx').value.replace(/\s+/g,' ').trim(); if(v&&v!==g.x){g.x=v;g.fr=undefined} S.sheet=null}
   if(a=='assign'){g.s=i;g.ok=1;delete g.low;S.sheet=null}
   draw()
   if(window.Reel) Reel.sync()
