@@ -3,7 +3,7 @@
 
 // ---------- Stockage (IndexedDB, la base de données du navigateur) ----------
 const Base = {
-  db: null,
+  db: null, again: null,
   open() {
     return new Promise((ok, ko) => {
       const r = indexedDB.open('a-voix-haute', 2);
@@ -18,21 +18,39 @@ const Base = {
       r.onerror = () => ko(r.error);
     });
   },
-  run(store, mode, action) {
+  // L'iPhone coupe parfois la liaison avec la base après un passage en arrière-plan : elle est rouverte, une seule fois pour tous.
+  reopen() {
+    return Base.again || (Base.again = Promise.race([
+      (async () => { try { Base.db.close(); } catch (e) { /* déjà fermée */ } await Base.open(); })(),
+      new Promise((_, ko) => setTimeout(() => ko(new Error('la mémoire de l’appli ne répond pas')), 4000))
+    ]).finally(() => { Base.again = null; }));
+  },
+  once(store, mode, action) {
     return new Promise((ok, ko) => {
       const t = Base.db.transaction(store, mode);
       const request = action(t.objectStore(store));
       t.oncomplete = () => ok(request && request.result);
-      t.onerror = t.onabort = () => ko(t.error);
+      t.onerror = t.onabort = () => ko(t.error || new Error('écriture annulée par l’appareil'));
     });
+  },
+  // Toutes ces opérations peuvent être refaites sans dommage : en cas d'échec, la base est rouverte et l'opération retentée une fois.
+  async run(store, mode, action) {
+    try { return await Base.once(store, mode, action); }
+    catch (e) {
+      if (e && /^(QuotaExceeded|DataClone|Data)Error$/.test(e.name)) throw e;
+      await Base.reopen();
+      return Base.once(store, mode, action);
+    }
   },
   range: id => IDBKeyRange.bound([id], [id, []]),
   save: i => Base.run('interviews', 'readwrite', s => s.put(i)),
   all: () => Base.run('interviews', 'readonly', s => s.getAll()),
   chunk: c => Base.run('chunks', 'readwrite', s => s.put(c)),
+  // Seule la partie demandée est lue, jamais toute l'interview.
+  partRange: (id, part) => IDBKeyRange.bound([id, part], [id, part, Infinity]),
   async audio(interview, part) {
-    const chunks = await Base.run('chunks', 'readonly', s => s.getAll(Base.range(interview.id)));
-    const data = chunks.filter(c => c.part === part).sort((a, b) => a.n - b.n).map(c => c.data);
+    const chunks = await Base.run('chunks', 'readonly', s => s.getAll(Base.partRange(interview.id, part)));
+    const data = chunks.sort((a, b) => a.n - b.n).map(c => c.data);
     return data.length ? new Blob(data, { type: interview.parts[part].type.split(';')[0] }) : null;
   },
   // Après une fermeture brutale : reporte la dernière durée connue dans l'interview.
@@ -44,6 +62,7 @@ const Base = {
       const i = all.find(x => x.id === p.id);
       if (i && i.parts[p.part]) {
         i.parts[p.part].ms = Math.max(i.parts[p.part].ms || 0, p.ms);
+        delete i.parts[p.part].bytes;   // sera mesuré : les derniers morceaux ont pu arriver après la fiche
         i.ms = i.parts.reduce((sum, x) => sum + (x.ms || 0), 0);
         await Base.save(i);
       }
@@ -60,20 +79,39 @@ const Base = {
 // ---------- Enregistrement ----------
 // Le son est écrit toutes les 3 secondes. Après une coupure, la reprise crée une nouvelle « partie ».
 const Micro = {
-  r: null,
+  r: null, turn: 0, lock: null, lost: [],
   onInterrupt: () => {},
+  onLock: () => {},
   elapsed: r => r.ms + (r.since ? Date.now() - r.since : 0),
 
+  // Morceaux de son dont l'écriture a échoué : gardés en mémoire et réécrits dès que la base répond.
+  async flush() {
+    while (Micro.lost.length) {
+      const l = Micro.lost[0], i = l.interview;
+      await Base.chunk(l.chunk);
+      Micro.lost.shift();
+      i.parts[l.chunk.part].ms = Math.max(i.parts[l.chunk.part].ms || 0, l.ms);
+      i.parts[l.chunk.part].bytes = (i.parts[l.chunk.part].bytes || 0) + l.chunk.data.byteLength;
+      i.ms = i.parts.reduce((sum, p) => sum + (p.ms || 0), 0);
+    }
+  },
+  // Un démarrage en attente du micro est abandonné (l'utilisateur a terminé ou supprimé entre-temps).
+  cancel() { Micro.turn++; },
   async start(interview) {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    const turn = ++Micro.turn, still = () => { if (turn !== Micro.turn) throw Object.assign(new Error('démarrage abandonné'), { name: 'Abandon' }); };
+    const mic = e => { throw Object.assign(e, { mic: true }); };
+    const stream = await (async () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }))().catch(mic);
     try {
+      still();
+      await Micro.flush();
+      still();
       const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
-      const recorder = new MediaRecorder(stream, { ...(type && { mimeType: type }), audioBitsPerSecond: 128000 });
+      const recorder = new MediaRecorder(stream, { ...(type && { mimeType: type }), audioBitsPerSecond: Micro.bitrate() });
       const part = interview.parts.length;
       interview.parts.push({ type: recorder.mimeType || type || 'audio/mp4', ms: 0 });
       interview.done = false;
-      await Base.save(interview);
-      const r = Micro.r = { interview, part, recorder, stream, n: 0, before: interview.ms, ms: 0, since: Date.now(), saved: null, error: false, closed: false, level: 0, queue: Promise.resolve() };
+      try { await Base.save(interview); still(); } catch (e) { if (interview.parts.length === part + 1) interview.parts.pop(); throw e; }
+      const r = Micro.r = { interview, begun: Date.now(), part, recorder, stream, n: 0, before: interview.ms, ms: 0, since: Date.now(), saved: null, error: false, full: false, bps: Micro.bitrate(), partMs: Micro.partMs(), closed: false, level: 0, queue: Promise.resolve() };
       r.st = Micro.bind(r, recorder, part);
       const track = stream.getAudioTracks()[0];
       track.onended = track.onmute = () => Micro.interrupt('Le micro a été coupé.');
@@ -96,21 +134,29 @@ const Micro = {
 
   // Relie un enregistreur à SA partie : chaque morceau de son (toutes les 3 secondes) est écrit aussitôt.
   bind(r, recorder, part) {
-    const interview = r.interview, st = { part, n: 0, before: r.before, end: null };
+    const interview = r.interview, st = { part, n: 0, before: r.before, end: null, bytes: 0 };
     recorder.ondataavailable = e => {
       if (!e.data || !e.data.size) return;
       const n = st.n++, live = st.end === null, ms = live ? Micro.elapsed(r) : st.end;
+      st.bytes += e.data.size;
       r.queue = r.queue.then(async () => {
-        await Base.chunk({ id: interview.id, part, n, data: await e.data.arrayBuffer() });
+        const chunk = { id: interview.id, part, n, data: await e.data.arrayBuffer() };
+        try { await Base.chunk(chunk); } catch (x) { Micro.lost.push({ interview, chunk, ms }); throw x; }
+        interview.parts[part].bytes = (interview.parts[part].bytes || 0) + chunk.data.byteLength;
         if (live) {
           interview.parts[part].ms = ms;
           interview.ms = st.before + ms;
           await Base.run('progress', 'readwrite', s => s.put({ id: interview.id, part, ms }));
         }
         r.saved = Date.now();
-        r.error = false;
-      }).catch(() => { r.error = true; });
-      if (live && ms >= Micro.PART_MS) Micro.rotate();
+      }).catch(e => {
+        // Écriture impossible (même après réouverture de la base) : l'enregistrement s'arrête au lieu de continuer dans le vide.
+        // Ce qui est déjà écrit est gardé ; les morceaux non écrits attendent en mémoire (Micro.lost).
+        if (r.full || r.error) return;
+        r.full = !!e && e.name === 'QuotaExceededError'; r.error = !r.full;
+        Micro.interrupt(r.full ? 'Il n’y a plus assez de place sur l’iPhone. Ce qui est déjà enregistré est gardé.' : 'Le son ne s’écrit plus dans la mémoire de l’iPhone. Ce qui est déjà écrit est gardé.');
+      });
+      if (live && (ms >= r.partMs || st.bytes >= Micro.MAX_BYTES)) Micro.rotate();
     };
     recorder.onerror = () => { if (r.recorder === recorder) Micro.interrupt('L’enregistreur a signalé une erreur.'); };
     recorder.onstop = () => { if (!r.closed && r.recorder === recorder) Micro.interrupt('L’enregistrement s’est arrêté tout seul.'); };
@@ -119,13 +165,20 @@ const Micro = {
 
   // Toutes les 10 minutes, l'enregistrement continue dans une nouvelle partie, sans rien demander : une longue
   // interview est ainsi transcrite tranche par tranche, sans jamais charger tout le son en mémoire.
-  PART_MS: 10 * 60 * 1000,
+  // Qualité du son (Réglages). « haute » = comme avant. « normale » = plus léger, parties plus longues.
+  // MAX_BYTES : une partie ne dépasse jamais 20 Mo, pour tenir sous la limite de Groq (25 Mo en offre gratuite).
+  QUALITY: { haute: { bps: 128000, partMs: 10 * 60 * 1000 }, normale: { bps: 48000, partMs: 30 * 60 * 1000 } },
+  MAX_BYTES: 20e6,
+  quality: () => (typeof Reel !== 'undefined' && Reel.settings && Reel.settings.quality === 'normale') ? 'normale' : 'haute',
+  bitrate: () => Micro.QUALITY[Micro.quality()].bps,
+  // Avec Groq, l'appli écoute les voix elle-même, et un téléphone ne peut pas le faire au-delà de 15 minutes d'un seul bloc (voix.js).
+  partMs: () => Math.min(Micro.QUALITY[Micro.quality()].partMs, typeof Reel !== 'undefined' && Reel.settings && Reel.settings.voice === 'groq' && Reel.settings.ecoute !== false ? 14 * 60 * 1000 : Infinity),
   rotate() {
     const r = Micro.r;
     if (!r || r.closed || r.fixed || r.recorder.state !== 'recording') return;
     const old = r.recorder, interview = r.interview;
     let next;
-    try { next = new MediaRecorder(r.stream, { ...(old.mimeType && { mimeType: old.mimeType }), audioBitsPerSecond: 128000 }); }
+    try { next = new MediaRecorder(r.stream, { ...(old.mimeType && { mimeType: old.mimeType }), audioBitsPerSecond: r.bps }); }
     catch (e) { r.fixed = true; return; }   // impossible ici : l'enregistrement continue dans la même partie
     const ms = Micro.elapsed(r);
     r.st.end = ms;
@@ -164,11 +217,13 @@ const Micro = {
         r.recorder.stop();
       });
       await r.queue;
+      await Micro.flush().catch(() => {});
       await Base.save(r.interview).catch(() => {});
       await Base.run('progress', 'readwrite', s => s.delete(r.interview.id)).catch(() => {});
       r.stream.getTracks().forEach(t => t.stop());
       if (r.context) r.context.close().catch(() => {});
       if (Micro.lock) { Micro.lock.release().catch(() => {}); Micro.lock = null; }
+      r.shut = true;
     })();
   },
   async interrupt(why) {
@@ -176,10 +231,40 @@ const Micro = {
     await Micro.close();
     Micro.onInterrupt(`Interrompu à ${new Date().toLocaleTimeString('fr-FR')}. ${why}`);
   },
+  // Garde l'écran allumé. « sleepy » : l'appareil ne le permet pas (ou pas de façon sûre), et l'écran le dit.
+  // Avant iOS 18.4, ce maintien ne marche pas depuis l'icône de l'écran d'accueil (WebKit 254545).
+  noLock: (() => { const v = /(?:iPhone|iPad).* OS (\d+)_(\d+)/.exec(navigator.userAgent); return !navigator.wakeLock || !!(v && navigator.standalone && (+v[1] < 18 || (+v[1] === 18 && +v[2] < 4))); })(),
+  sleepy: null,
   async awake() {
-    try { Micro.lock = await navigator.wakeLock.request('screen'); } catch (e) { Micro.lock = null; }
+    const before = Micro.sleepy;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      Micro.sleepy = Micro.noLock;
+      if (Micro.r && !Micro.r.closed) Micro.lock = lock; else lock.release().catch(() => {});
+    } catch (e) { Micro.lock = null; if (document.visibilityState === 'visible') Micro.sleepy = true; }
+    if (Micro.sleepy !== before) Micro.onLock();
   }
 };
+
+// Signal d'alerte : trois bips (et une vibration là où elle existe) quand l'enregistrement s'arrête et ne repart pas tout seul.
+// Le contexte audio est ouvert pendant le geste de démarrage : l'iPhone refuse un son sans geste.
+const Alerte = {
+  c: null, last: 0,
+  ready() { try { Alerte.c = Alerte.c || new AudioContext(); Alerte.c.resume().catch(() => {}); } catch (e) { Alerte.c = null; } },
+  ring() {
+    if (Date.now() - Alerte.last < 4000) return;
+    Alerte.last = Date.now();
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) { /* pas de vibration */ }
+    const c = Alerte.c; if (!c) return;
+    c.resume().then(() => [0, 0.35, 0.7].forEach(t => {
+      const o = c.createOscillator(), g = c.createGain(), at = c.currentTime + t;
+      o.frequency.value = 880; g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.25);
+      o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + 0.26);
+    })).catch(() => {});
+  }
+};
+
+Micro.sleepy = Micro.noLock;
 
 // ---------- Écoute ----------
 const Lecteur = {
@@ -239,7 +324,7 @@ const Fichiers = {
   docx(title, intro, segs, names) {
     const run = (text, style = '') => `<w:r>${style && `<w:rPr>${style}</w:rPr>`}<w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
     const p = (...runs) => `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${runs.join('')}</w:p>`;
-    const body = [p(run(title, '<w:b/><w:sz w:val="36"/>')), p(run(intro, '<w:color w:val="777777"/>')),
+    const body = [p(run(title, '<w:b/><w:sz w:val="36"/>')), ...intro.split('\n').map(l => p(run(l, '<w:color w:val="777777"/>'))),
       ...segs.map(g => p(run(names[g.s] + ' ', '<w:b/>'), run(`[${g.t}]`, '<w:color w:val="999999"/>'), '<w:r><w:br/></w:r>', run(g.x),
         g.fr ? '<w:r><w:br/></w:r>' + run('Traduction : ' + g.fr, '<w:i/>') : ''))].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
