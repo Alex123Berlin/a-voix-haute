@@ -254,11 +254,11 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   // refusent les fichiers de plus de 20 à 25 Mo : dit avant d'ouvrir le menu.
   // Un mail grossit d'un tiers en route : 15 Mo de son (environ 15 minutes) restent sous la limite habituelle de 20 à 25 Mo.
   MAIL_MAX: 15e6,
-  WAYS: [['air', 'Sauvegarder sur votre Mac (via AirDrop)', 'Direct vers votre Mac, sans Internet', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
-    ['drive', 'Sauvegarder dans le cloud (via Google Drive)', 'Une copie en ligne, chez Google', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
-    ['mail', 'M’envoyer une copie par mail', 'Pour une interview de 15 minutes environ au maximum', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
+  WAYS: [['air', 'Sauvegarder sur votre Mac (via AirDrop)', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
+    ['drive', 'Sauvegarder dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
+    ['mail', 'Envoyer une copie par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
   ways: (act, but) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
-    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row" data-act="${act}" data-way="${w[0]}"><span style="text-align:left"><b>${w[1]}</b><br><span class="small mut">${w[2]}</span></span><span>›</span></button>`).join('')}</div>`,
+    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row" data-act="${act}" data-way="${w[0]}"><span style="text-align:left"><b>${w[1]}</b></span><span>›</span></button>`).join('')}</div>`,
   async saveOne(rec, way) {
     if (Sauve.working) return;
     Sauve.way = way || 'air'; const mail = Sauve.way === 'mail';
@@ -283,14 +283,15 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0];
     return `<h2>${PHONE ? w[1] : 'Sauvegarder cette interview'}</h2><p class="mut" style="margin:8px 0 14px" role="status">${busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(Sauve.note)}</p>
     ${busy ? '' : `<button class="btn ${heavy ? 'soft' : ''}" data-act="${wait ? 'bkReady' : 'bkOne'}" data-way="${w[0]}">${heavy ? 'Essayer quand même' : wait ? 'Ouvrir le menu de l’iPhone' : 'Réessayer'}</button>`}
-    ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[3]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
+    ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[2]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
   },
   // 3 déc. 2026 (demande) : sur la page « Transcrire », les trois chemins et la suite s'affichent sous le bouton, sans fenêtre par-dessus.
+  etat: rec => Sauve.status(rec) === 'none' ? `Pour l’instant, cette interview est sauvegardée seulement dans l’appli, sur ${PHONE ? 'ce téléphone' : 'cet ordinateur'}.` : esc(Sauve.label(rec)),
   inline(rec) {
     const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec, heavy = wait && Sauve.ready.heavy;
     const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0], note = !busy && !wait && Sauve.noteId === rec.id ? Sauve.note : '';
     const say = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(note);
-    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}${wait ? `<button class="btn ${heavy ? 'soft' : ''}" data-act="bkReady" style="margin-top:10px">${heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : ''}${PHONE && (busy || wait) ? `<p class="small mut" style="margin:8px 2px 0">${w[3]}</p>` : ''}</div>`;
+    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}${wait ? `<button class="btn ${heavy ? 'soft' : ''}" data-act="bkReady" style="margin-top:10px">${heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : ''}${PHONE && (busy || wait) ? `<p class="small mut" style="margin:8px 2px 0">${w[2]}</p>` : ''}</div>`;
   },
   async saveReady() {
     const r = Sauve.ready;
@@ -402,12 +403,6 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
 
   // ---------- Écrans ----------
   stateColor: s => s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--mut)',
-  // Petite pastille sur la page du texte
-  chip(rec) {
-    if (!rec.parts.length || Sauve.status(rec) === 'none') return '';
-    const s = Sauve.status(rec), busy = Sauve.working === rec.id, wait = Sauve.ready && Sauve.ready.pending && Sauve.ready.items.some(i => i.rec === rec);
-    return `<div class="chips tools2"><button data-act="${wait ? 'bkReady' : 'bkOne'}" style="white-space:normal;text-align:left;color:${s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--acc)'}">${busy ? esc(Sauve.say) : wait ? 'Fichier prêt · Choisir où le ranger' : s === 'none' ? 'Sauvegarder cette interview' : esc(Sauve.label(rec)) + (s === 'ok' ? '' : ' · Sauvegarder')}</button></div>${Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin-top:6px" role="status">${esc(Sauve.note)}</p>` : ''}`;
-  },
   menuRow: rec => rec.parts.length ? `<button class="row" data-act="bkOne"><span style="text-align:left">Sauvegarder cette interview<br><span class="small mut">${esc(Sauve.label(rec))}</span></span>›</button>` : '',
   // 3 déc. 2026 (demande) : un seul bloc. Le bouton déplie, juste dessous, les interviews sans copie à jour : tout sauvegarder, cocher
   // celles de son choix, ou en supprimer une (récupérable 3 minutes).
@@ -437,7 +432,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
     <p style="margin:0 0 8px">Vos interviews sont rangées dans la mémoire privée de cette appli, sur ce téléphone seulement.</p>
-    <p style="margin:0 0 8px">Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une copie les protège. Quand l’appli voit que la place manque, un message le dit et propose d’envoyer une copie.</p>
+    <p style="margin:0 0 8px">Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une copie les protège.</p>
     ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite.</p>'}
     </div>${Sauve.placeBox()}
     ${Sauve.listCard()}
@@ -446,10 +441,11 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
     // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
-    if (S.copie && S.screen !== 'process') S.copie = 0;
-    if (a === 'bkOne' && rec && S.screen === 'process' && !S.sheet) {
+    if (S.copie && !ICI()) S.copie = 0;
+    if (a === 'bkOne' && rec && ICI() && (!S.sheet || S.sheet.t === 'menu')) {
+      S.sheet = null;
       Sauve.fromSettings = false;
-      if (PHONE && !el.dataset.way) { if (Sauve.working) return true; S.copie = S.copie === rec.id ? 0 : rec.id; Sauve.note = ''; Sauve.ready = null; if (S.copie) Sauve.warm(rec); draw(); const b = document.getElementById('copie'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return true; }
+      if (PHONE && !el.dataset.way) { if (Sauve.working) return true; S.copie = S.copie === rec.id ? 0 : rec.id; S.choix = null; Sauve.note = ''; Sauve.ready = null; if (S.copie) Sauve.warm(rec); draw(); const b = document.getElementById('copie'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return true; }
       S.copie = rec.id; Sauve.saveOne(rec, el.dataset.way); return true;
     }
     if (a === 'bkOne' && rec) { Sauve.fromSettings = false; if (PHONE && !el.dataset.way) { S.sheet = { t: 'ways' }; draw(); return true; } S.sheet = { t: 'bk', place: !!(S.sheet && (S.sheet.t === 'place' || S.sheet.place)) }; Sauve.saveOne(rec, el.dataset.way); return true; }

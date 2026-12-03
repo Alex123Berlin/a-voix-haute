@@ -271,7 +271,9 @@ Micro.sleepy = Micro.noLock;
 // ---------- Écoute ----------
 const Lecteur = {
   el: null, audio: null, key: '', url: '', onChange: () => {}, onEnd: () => {},
+  until: null, timer: 0,   // { part, t } : où s'arrêter (lecture d'un passage)
   stop() {
+    Lecteur.until = null;
     if (Lecteur.audio) Lecteur.audio.pause();
     if (Lecteur.url) URL.revokeObjectURL(Lecteur.url);
     Lecteur.audio = null; Lecteur.key = ''; Lecteur.url = '';
@@ -297,9 +299,16 @@ const Lecteur = {
     a.onended = () => { if (Lecteur.key === key && a.currentTime > 0) Lecteur.onEnd(interview, part); };
     return a;
   },
-  async play(interview, part, seconds) {
+  async play(interview, part, seconds, until = null) {
     const a = await Lecteur.load(interview, part);
     if (!a) return;
+    Lecteur.until = until; clearInterval(Lecteur.timer);
+    if (until) Lecteur.timer = setInterval(() => {
+      if (Lecteur.until !== until) return clearInterval(Lecteur.timer);
+      if (Lecteur.key !== interview.id + '/' + until.part || a.currentTime < until.t - 0.05) return;
+      clearInterval(Lecteur.timer); Lecteur.until = null;
+      if (a.currentTime < until.t + 1) a.pause();   // plus loin : le curseur a été déplacé à la main, on laisse lire
+    }, 50);
     if (seconds !== undefined) a.currentTime = seconds;
     await a.play();
   }
@@ -308,7 +317,9 @@ const Lecteur = {
 // ---------- Fichiers à exporter ----------
 const Fichiers = {
   xml: v => String(v).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''),
-  text: (title, intro, segs, names) => [title, intro, ''].concat(segs.map(g => `[${g.t}] ${names[g.s]} :\n${g.x}${g.fr ? `\nTraduction : ${g.fr}` : ''}\n`)).join('\n'),
+  // Une seule voix : son nom (s'il a été donné) est écrit une fois, au premier passage ; « Interlocuteur 1 » jamais.
+  who: (segs, names, i) => !segs.every(g => g.s === segs[0].s) ? names[segs[i].s] : i || /^(Interlocuteur|Voix) ?\d*$/.test(names[segs[0].s]) ? '' : names[segs[0].s],
+  text: (title, intro, segs, names) => [title, intro, ''].concat(segs.map((g, i) => `[${g.t}]${Fichiers.who(segs, names, i) && ` ${Fichiers.who(segs, names, i)} :`}\n${g.x}${g.fr ? `\nTraduction : ${g.fr}` : ''}\n`)).join('\n'),
   // Un fichier Word est une archive ZIP contenant du texte XML ; elle est fabriquée ici sans compression.
   zip(entries) {
     const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -330,7 +341,7 @@ const Fichiers = {
     const run = (text, style = '') => `<w:r>${style && `<w:rPr>${style}</w:rPr>`}<w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
     const p = (...runs) => `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${runs.join('')}</w:p>`;
     const body = [p(run(title, '<w:b/><w:sz w:val="36"/>')), ...intro.split('\n').map(l => p(run(l, '<w:color w:val="777777"/>'))),
-      ...segs.map(g => p(run(names[g.s] + ' ', '<w:b/>'), run(`[${g.t}]`, '<w:color w:val="999999"/>'), '<w:r><w:br/></w:r>', run(g.x),
+      ...segs.map((g, i) => p(run(Fichiers.who(segs, names, i) && Fichiers.who(segs, names, i) + ' ', '<w:b/>'), run(`[${g.t}]`, '<w:color w:val="999999"/>'), '<w:r><w:br/></w:r>', run(g.x),
         g.fr ? '<w:r><w:br/></w:r>' + run('Traduction : ' + g.fr, '<w:i/>') : ''))].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     return new Blob(Fichiers.zip([
