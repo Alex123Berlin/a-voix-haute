@@ -758,7 +758,7 @@ V.process = () => {
   ${busy ? jobBox() : `${suiteFrom(rec) ? `<button class="btn" data-act="suite" style="margin-top:28px">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 28}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}
-  ${rec.parts.length ? `<button class="btn soft" data-act="bkOne" style="margin-top:12px">Sauvegarder une copie</button>${Sauve.status(rec) === 'none' ? '' : `<p class="small mut" style="margin:8px 2px 0">${esc(Sauve.label(rec))}</p>`}` : ''}`}</div>${tabs('home')}`;
+  ${rec.parts.length ? `<button class="btn soft" data-act="bkOne" aria-expanded="${S.copie === rec.id}" style="margin-top:12px">Sauvegarder une copie</button><p class="small mut" style="margin:8px 2px 0">${Sauve.status(rec) === 'none' ? `Pour l’instant, cette interview est sauvegardée seulement dans l’appli, sur ${PHONE ? 'ce téléphone' : 'cet ordinateur'}.` : esc(Sauve.label(rec))}</p>${S.copie === rec.id ? Sauve.inline(rec) : ''}` : ''}`}</div>${tabs('home')}`;
 };
 
 function player(rec) {

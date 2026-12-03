@@ -272,7 +272,8 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     Sauve.working = null; Sauve.done(rec); draw();
   },
   // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
-  done(rec) { if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = S.sheet.place ? { t: 'copied', id: rec.id } : null; },
+  done(rec) { if (S.copie === rec.id && !Sauve.ready && Sauve.status(rec) === 'ok') S.copie = 0;
+    if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = S.sheet.place ? { t: 'copied', id: rec.id } : null; },
   copiedSheet(id) {
     const d = DATA.find(x => x.rec && x.rec.id === id);
     return d ? `<h2>Copie envoyée</h2><p class="mut" style="margin:8px 0 16px">Ouvrez le fichier là où vous l’avez envoyé : l’appli ne peut pas voir s’il est arrivé. Ensuite, supprimez « ${esc(d[1])} » pour libérer ${Sauve.mo(Sauve.sizes.get(id) || 0)}. Elle sera effacée tout de suite et pour de bon.</p><button class="btn red" data-act="bkFree" data-id="${id}">J’ai vérifié la copie : supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder pour l’instant</button>` : '<h2>Copie envoyée</h2>';
@@ -283,6 +284,13 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     return `<h2>${PHONE ? w[1] : 'Sauvegarder cette interview'}</h2><p class="mut" style="margin:8px 0 14px" role="status">${busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(Sauve.note)}</p>
     ${busy ? '' : `<button class="btn ${heavy ? 'soft' : ''}" data-act="${wait ? 'bkReady' : 'bkOne'}" data-way="${w[0]}">${heavy ? 'Essayer quand même' : wait ? 'Ouvrir le menu de l’iPhone' : 'Réessayer'}</button>`}
     ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[3]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
+  },
+  // 3 déc. 2026 (demande) : sur la page « Transcrire », les trois chemins et la suite s'affichent sous le bouton, sans fenêtre par-dessus.
+  inline(rec) {
+    const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec, heavy = wait && Sauve.ready.heavy;
+    const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0], note = !busy && !wait && Sauve.noteId === rec.id ? Sauve.note : '';
+    const say = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(note);
+    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}${wait ? `<button class="btn ${heavy ? 'soft' : ''}" data-act="bkReady" style="margin-top:10px">${heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : ''}${PHONE && (busy || wait) ? `<p class="small mut" style="margin:8px 2px 0">${w[3]}</p>` : ''}</div>`;
   },
   async saveReady() {
     const r = Sauve.ready;
@@ -438,6 +446,12 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
     // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
+    if (S.copie && S.screen !== 'process') S.copie = 0;
+    if (a === 'bkOne' && rec && S.screen === 'process' && !S.sheet) {
+      Sauve.fromSettings = false;
+      if (PHONE && !el.dataset.way) { if (Sauve.working) return true; S.copie = S.copie === rec.id ? 0 : rec.id; Sauve.note = ''; Sauve.ready = null; if (S.copie) Sauve.warm(rec); draw(); const b = document.getElementById('copie'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return true; }
+      S.copie = rec.id; Sauve.saveOne(rec, el.dataset.way); return true;
+    }
     if (a === 'bkOne' && rec) { Sauve.fromSettings = false; if (PHONE && !el.dataset.way) { S.sheet = { t: 'ways' }; draw(); return true; } S.sheet = { t: 'bk', place: !!(S.sheet && (S.sheet.t === 'place' || S.sheet.place)) }; Sauve.saveOne(rec, el.dataset.way); return true; }
     if (a === 'bkList') { Sauve.listOpen = !Sauve.listOpen; Sauve.ask = null; if (!Sauve.working) Sauve.note = ''; draw(); return true; }
     if (a === 'bkPick') { const id = +el.dataset.id; if (!Sauve.sel.delete(id)) Sauve.sel.add(id); Sauve.ready = null; Sauve.note = ''; draw(); return true; }

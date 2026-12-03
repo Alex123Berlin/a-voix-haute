@@ -209,6 +209,7 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 .tag.state{font-size:11px;text-transform:none;letter-spacing:0;padding:5px 8px;border-radius:10px}.tag.todo{background:#b0460c;color:#fff}.tag.read{background:#ffd596;color:#4a2a00}.tag.fine{background:#16794f;color:#fff}
 .etat{display:flex;align-items:center;gap:8px;margin-top:4px}
 .nuage{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--card);color:#b0460c}.nuage.ok{color:var(--ok)}body.dark .nuage:not(.ok){color:#ff9d5c}.nuage svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nuage .halo{stroke:var(--card);stroke-width:6}
+.mag.rows .txt .nuage{position:absolute;right:9px;top:8px}.mag.rows .story:has(.nuage) .subject{padding-right:26px}
 .pic .nuage{position:absolute;left:6px;top:6px;width:26px;height:26px}
 .news .section{margin-top:44px}.news .scroll>.section:first-child{margin-top:16px}
 /* 3 déc. 2026 : toucher deux fois un texte ; la question « Combien de personnes ont parlé ? » */
@@ -280,7 +281,7 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 @media (max-width:500px){.paper{padding-top:clamp(0px,2.4vh,22px);padding-bottom:clamp(6px,2vh,22px)}}
 .paper figure{flex:none;height:clamp(80px,calc(46vh - 205px),180px)}
 .paper h1{font-size:clamp(34px,6.2vh,50px)}.paper .bonjour{font-size:27px;padding:6px 0}
-.paper .enter.rec{width:auto;padding:10px 20px;gap:8px;font-size:13px}.paper .enter.rec i{width:10px;height:10px}
+.paper .cols{margin-top:10px}.paper .enter.rec{width:auto;padding:10px 20px;gap:8px;font-size:13px}.paper .enter.rec i{width:10px;height:10px}
 </style>
 </head>
 <body>
@@ -556,7 +557,7 @@ function rowsList(){
   const groups = {}; r.forEach(x=>{const k=S.sort=='nom'?'De A à Z':x[0][5];(groups[k]??=[]).push(x)})
   const card = ([d,i],lead) => S.del===i
     ? `<div class="story ask-box"><p>Supprimer cette interview ?</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
-    : `<article class="story ${lead?'lead':''}"><button class="open" data-act="open" data-i="${i}"><span class="pic"><img src="${esc(d[9])}" alt="">${d.rec?'':'<span class="tag demo">Démo</span>'}${S.view=='rows'?'':pill(d)+cloud(d)}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}</span>${S.view=='rows'?`<span class="etat">${pill(d)}${cloud(d)}</span>`:''}${excerpt(d,said(i))}</span></button><button class="star ${d[8]?'on':''}" data-act="favAt" data-i="${i}" aria-pressed="${!!d[8]}" aria-label="${d[8]?'Retirer des favoris':'Mettre en favori'}">${d[8]?'★':'☆'}</button></article>`
+    : `<article class="story ${lead?'lead':''}"><button class="open" data-act="open" data-i="${i}"><span class="pic"><img src="${esc(d[9])}" alt="">${d.rec?'':'<span class="tag demo">Démo</span>'}${S.view=='rows'?'':pill(d)+cloud(d)}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}</span>${S.view=='rows'?`<span class="etat">${pill(d)}</span>${cloud(d)}`:''}${excerpt(d,said(i))}</span></button><button class="star ${d[8]?'on':''}" data-act="favAt" data-i="${i}" aria-pressed="${!!d[8]}" aria-label="${d[8]?'Retirer des favoris':'Mettre en favori'}">${d[8]?'★':'☆'}</button></article>`
   return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
 }
 const V = {
