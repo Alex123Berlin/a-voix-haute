@@ -185,6 +185,7 @@ Interviews > tout en bas, « Importer un enregistrement » > choisissez ce fichi
 
 Contenu :
 - interview.json : la fiche (sujet, lieu, date), les noms des voix, la transcription par passages, les repères, les corrections.
+- transcription.docx : le même texte, à ouvrir avec Word.
 - transcription.txt : le texte lisible, avec les noms des voix et les heures. Si une ligne en tête dit que les voix ont
   été distinguées par un logiciel, réécoutez avant de citer.
 - son-1.m4a, son-2.m4a… : le son, une partie par fichier (lisible par un lecteur audio ordinaire).
@@ -206,7 +207,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const intro = entete(rec);
     const text = Voix.export(rec, intro);   // dit quelles voix n'ont pas été vérifiées
     const head = [['LISEZ-MOI.txt', new Blob([Sauve.readme()], { type: 'text/plain;charset=utf-8' })], ['interview.json', new Blob([json], { type: 'application/json' })]];
-    if (rec.segs.length) head.push(['transcription.txt', new Blob([Fichiers.text(rec.meta[1], text.intro, text.segs, rec.names)], { type: 'text/plain;charset=utf-8' })]);
+    if (rec.segs.length) head.push(['transcription.txt', new Blob([Fichiers.text(rec.meta[1], text.intro, text.segs, rec.names)], { type: 'text/plain;charset=utf-8' })], ['transcription.docx', Fichiers.docx(rec.meta[1], text.intro, text.segs, rec.names)]);   // 4 déc. 2026 : le document Word part avec la copie (le menu qui l'envoyait n'existe plus)
     Sauve.progress('Assemblage du fichier…');
     const stem = (rec.meta[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'interview').slice(0, 40);
     const day = new Date(rec.id).toISOString().slice(0, 10);
@@ -411,7 +412,6 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
 
   // ---------- Écrans ----------
   stateColor: s => s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--mut)',
-  menuRow: rec => rec.parts.length ? `<button class="row" data-act="bkOne"><span style="text-align:left">Sauvegarder cette interview<br><span class="small mut">${esc(Sauve.label(rec))}</span></span>›</button>` : '',
   // 3 déc. 2026 (demande) : un seul bloc. Le bouton déplie, juste dessous, les interviews sans copie à jour : tout sauvegarder, cocher
   // celles de son choix, ou en supprimer une (récupérable 3 minutes).
   sel: new Set(), ask: null,

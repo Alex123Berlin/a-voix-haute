@@ -365,7 +365,7 @@ Voix.ecouter = async (rec, seul, suite) => {
       const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
       found.segs.forEach(g => { if (g.t === null) g.t = mmss(offset(g.part || 0) + g.start); });
       const had = rec.segs.filter(g => g.fr).length, lost = had && found.segs.some(g => !g.fr);
-      rec.segs.splice(0, rec.segs.length, ...found.segs);
+      rec.segs.splice(0, rec.segs.length, ...found.segs); oublie(rec.segs);
       if (lost) Reel.warn = 'Les voix ont été écoutées. Certains passages ont été découpés : leur traduction est à refaire, avec « Traduire en français ».';
       if (!suite) rec.guessed = 'voix';
       if (current() === rec) S.sel = null;
@@ -374,12 +374,12 @@ Voix.ecouter = async (rec, seul, suite) => {
   } catch (e) {
     if (Reel.job !== job) return;
     stopJob();
-    Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? 'L’écoute des voix a besoin d’Internet la première fois (18 Mo). Pour changer qui parle, touchez le carré de couleur.' : 'L’appareil n’a pas pu écouter les voix. Pour changer qui parle, touchez le carré de couleur.';
+    Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? 'L’écoute des voix a besoin d’Internet la première fois (18 Mo). Pour changer qui parle, touchez le crayon, puis le nom.' : 'L’appareil n’a pas pu écouter les voix. Pour changer qui parle, touchez le crayon, puis le nom.';
     console.warn('Écoute des voix :', e);
   }
   draw();
 };
-if (coupe) Reel.warn = 'La dernière écoute des voix a été interrompue : l’application a été fermée, ou le téléphone a manqué de mémoire. Le texte est gardé. Pour changer qui parle, touchez le carré de couleur.';
+if (coupe) Reel.warn = 'La dernière écoute des voix a été interrompue : l’application a été fermée, ou le téléphone a manqué de mémoire. Le texte est gardé. Pour changer qui parle, touchez le crayon, puis le nom.';
 // Tout arrêt voulu (bouton « Arrêter », autre calcul, suppression) efface la trace : ce n'est pas une panne.
 const plainStop = stopJob;
 stopJob = note => { if (Reel.job && Reel.job.kind === 'voix') garde(''); plainStop(note); };
