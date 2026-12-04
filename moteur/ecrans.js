@@ -515,7 +515,7 @@ async function addSuite(rec, P, n, listened) {
 // sinon un appui à cet instant remettrait l'ancien texte. L'ancien état (passages, voix, noms, chapitres) reste dans le retour en arrière.
 async function remplace(rec, found, change) {
   const ici = current() === rec;
-  if (ici) { if (S.edit) { if (!S.edit.raw.trim()) interrompt(); else endEdit(); } S.qui = null; regle(); }   // ce qui est en train d'être tapé entre d'abord dans l'ancien texte
+  if (ici) { if (S.edit) { if (!S.edit.raw.trim()) interrompt(); else endEdit(); } S.qui = null; }   // ce qui est en train d'être tapé entre d'abord dans l'ancien texte
   const l = HISTO.get(rec.segs) || [];
   if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
   change();
@@ -750,7 +750,7 @@ const AILLEURS = '<div class="phone"><div class="screen"><div class="scroll cent
 Onglet.onPerdu = () => {   // cet onglet dormait : un autre a pris la suite
   Base.ferme = Reel.ailleurs = true;
   stopRetry(); Micro.cancel(); stopJob(); Lecteur.stop(); clearTimeout(ficheTimer); clearTimeout(editTimer); Corbeille.list = [];
-  Object.assign(S, { live: false, ready: false, edit: null, qui: null, neuf: null, sheet: null });
+  Object.assign(S, { live: false, ready: false, edit: null, qui: null, sheet: null });
   if (Micro.r) Micro.close().catch(() => {}).then(() => { Micro.r = null; });
   draw();
 };
@@ -804,14 +804,14 @@ const choixIci = (rec, suite) => { const k = S.choix; if (!k || k.id !== rec.id 
   return `${perdu}<div id="choix" style="margin-top:12px"><div class="card">${list.map(x => `<button class="row choixrow" data-act="where" data-v="${x[0]}" aria-pressed="${x[0] === on}"><span style="text-align:left"><b>${x[1]}</b><span class="dit">${x[2]}</span>${ONLINE[x[0]] && rec.parts.length && !String(rec.id).startsWith('demo') && ['', 'refus'].includes(etatCle(x[0])) ? `<span class="dit" style="color:var(--warn)">🔑 ${etatCle(x[0]) ? 'Votre clé a été refusée : elle est à recoller dans Réglages.' : ONLINE[x[0]].faut}</span>` : ''}</span><span class="coche">${x[0] === on ? '✓' : ''}</span></button>`).join('')}</div></div>`; };
 // Rien n'est écrit tant qu'aucune copie n'existe (3 déc. 2026, demande).
 const dejaCopie = rec => { const t = Sauve.etat(rec); return t ? `<p class="small mut" style="margin:10px 2px 0">${t}</p>` : ''; };
-Reel.choisit = rec => !(Reel.job && Reel.job.id === rec.id) && !!(S.choix && S.choix.id === rec.id);
+Reel.choisit = rec => !(Reel.job && Reel.job.id === rec.id) && ouvre(rec);
 // Un choix est ouvert : le bouton du dessus passe en bleu clair, le seul bouton plein est celui qui valide (3 déc. 2026, demande).
-const ouvre = rec => !!(S.choix && S.choix.id === rec.id);
+const ouvre = rec => S.copie === rec.id || !!(S.choix && S.choix.id === rec.id);
 // 3 déc. 2026 (demande) : dès qu'on touche « Transcrire » ou « Sauvegarder une copie », l'autre bouton disparaît ; « Revenir en arrière »,
 // toujours visible tout en bas, ramène les deux.
 // 4 déc. 2026 (demande) : le bouton qui valide est toujours là, au-dessus de « Revenir en arrière », quel que soit le choix (gris tant que rien
 // n'est choisi). Toucher un choix le coche, sans changer sa forme. Seule la question « combien de personnes » (Groq) répond d'un appui.
-const valider = rec => S.choix.t === 'choix' ? `<button class="btn" data-act="lancer" ${S.choix.where ? '' : 'disabled'}>Lancer la transcription</button>` : '';
+const valider = rec => S.copie === rec.id ? Sauve.valider(rec) : S.choix.t === 'choix' ? `<button class="btn" data-act="lancer" ${S.choix.where ? '' : 'disabled'}>Lancer la transcription</button>` : '';
 const retour = rec => Reel.choisit(rec) ? `<div class="retour">${valider(rec)}<button class="btn soft" data-act="bkClose">Revenir en arrière</button></div>` : '';
 Reel.retour = retour;
 const ICI = () => S.screen === 'text' || S.screen === 'process';   // les deux pages où les choix s'ouvrent sous leur bouton
@@ -834,7 +834,7 @@ V.process = () => {
   return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec, ici && rec.parts.length && !Micro.r ? '<button class="textlink continuer" data-act="again">● Continuer l’enregistrement</button>' : '')}${message()}
   ${ici && !(S.sheet && S.sheet.t === 'meta') ? `<div class="fiche">${fiche(d)}</div>` : ''}
-  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? '<p class="small mut" style="margin-top:14px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
+  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? '<p class="small mut" style="margin-top:14px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}
@@ -855,7 +855,7 @@ function player(rec, plus = '') {
 Reel.player = player;
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
 // Ce qui s'ouvre sous le cadre : les questions de « Retranscrire ».
-Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : choixIci(rec, false);
+Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : S.copie === rec.id ? Sauve.inline(rec) : choixIci(rec, false);
 Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
   const marks = rec.marks.length ? `<div class="chips tools2">${rec.marks.map((m, k) => `<button data-act="markPlay" data-i="${k}" aria-label="Écouter le repère ${k + 1}">⚑ ${mmss(m / 1000)}</button>`).join('')}</div>` : '';
@@ -908,7 +908,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '4 décembre 2026, version 8';
+const APP_DATE = '4 décembre 2026, version 9';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1025,12 +1025,14 @@ const fail = e => { Reel.warn = 'Une erreur est survenue : ' + (e && e.message);
 // interview ; rien ne part, et c'est dit au moment de valider.
 Reel.demoRec = () => ({ id: 'demo' + S.cur, names: S.names, parts: [{ type: 'audio/mp4', ms: 1000 }], segs: S.segs, combien: 0 });
 function demoGeste(a, el) {
-  const rec = Reel.demoRec(), k = S.choix, v = el.dataset.v, fin = t => { S.choix = null; Sauve.note = t; Sauve.noteId = rec.id; draw(); return true; };
+  const rec = Reel.demoRec(), k = S.choix, v = el.dataset.v, fin = t => { S.choix = null; S.copie = 0; Sauve.pick = null; Sauve.note = t; Sauve.noteId = rec.id; draw(); return true; };
   if (a === 'transcribe') { S.choix = k && k.id === rec.id ? null : { id: rec.id, t: 'choix', suite: false }; Sauve.note = ''; montreChoix(); return true; }
   if (a === 'where' && k) { S.choix = { ...k, where: v }; draw(); return true; }
   if (a === 'bkClose') return fin('');
   if (a === 'lancer' && k && k.where === 'groq') { S.choix = { ...k, t: 'combien' }; montreChoix(); return true; }
   if (a === 'lancer' || a === 'combien') return fin('Démonstration : il n’y a pas de son à transcrire.');
+  if (a === 'bkWay') { Sauve.pick = el.dataset.way; draw(); return true; }
+  if (a === 'bkOne' && PHONE && !el.dataset.way) { S.copie = rec.id; S.choix = null; Sauve.pick = null; Sauve.note = ''; draw(); return true; }
   if (a === 'bkOne') return fin('Démonstration : il n’y a rien à sauvegarder.');
   return false;
 }

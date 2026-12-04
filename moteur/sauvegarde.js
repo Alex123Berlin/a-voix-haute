@@ -14,7 +14,7 @@ const Sauve = {
   FORMAT: 'a-voix-haute-interview', VERSION: 1,
   BIG: 150e6,            // au-delà (somme des fichiers), « tout sauvegarder » se fait une interview par fichier
   est: null, persisted: null, sizes: new Map(), measuredAt: 0, measuring: false,
-  working: null, fromSettings: false, say: '', note: '', noteId: null, ready: null, listOpen: false, restoreNote: null,
+  working: null, fromSettings: false, say: '', note: '', noteId: null, ready: null, restoreNote: null,
 
   // ---------- Empreinte : sert à savoir si l'interview a changé depuis la dernière sauvegarde ----------
   hash(text) {
@@ -256,6 +256,22 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     if (Sauve.working === rec.id) return `<button class="${classe}" disabled><span id="bk-say" role="status">${esc(Sauve.say)}</span></button>`;
     return Sauve.attend(rec) ? `<button class="${classe}" data-act="bkReady">Ouvrir le menu de l’iPhone</button>` : `<button class="${classe}" data-act="bkOne" ${rec.parts.length ? '' : 'disabled'}>${mot}</button>`;
   },
+  // 4 déc. 2026, le soir (demande : « remets l'affichage d'avant ») : dans une interview, toucher « Sauvegarder une copie » montre de nouveau les
+  // trois chemins, puis « Valider la sauvegarde ». L'iPhone ouvre ensuite son menu : la page ne peut pas y toucher AirDrop, Drive ou Mail.
+  MAIL_MAX: 15e6,   // un mail grossit d'un tiers en route : 15 Mo de son restent sous la limite habituelle de 20 à 25 Mo
+  WAYS: [['air', 'Sur votre Mac (via AirDrop)', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
+    ['drive', 'Dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
+    ['mail', 'Par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
+  pick: null,
+  lourd: rec => Sauve.pick === 'mail' && Sauve.attend(rec) && Sauve.ready.items[0].file.size > Sauve.MAIL_MAX,
+  valider(rec) {
+    if (Sauve.attend(rec)) return `<button class="btn" data-act="bkReady">${Sauve.lourd(rec) ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>`;
+    return `<button class="btn" data-act="bkOne" data-way="${Sauve.pick || ''}" ${Sauve.pick && !Sauve.working ? '' : 'disabled'}>Valider la sauvegarde</button>`;
+  },
+  inline(rec) {
+    const busy = Sauve.working === rec.id, say = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : Sauve.lourd(rec) ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : Sauve.attend(rec) ? 'Le fichier est prêt.' : Sauve.noteId === rec.id ? esc(Sauve.note) : '';
+    return `<div id="copie" style="margin-top:12px"><div class="card">${Sauve.WAYS.map(w => `<button class="row choixrow" data-act="bkWay" data-way="${w[0]}" aria-pressed="${Sauve.pick === w[0]}" ${busy ? 'disabled' : ''}><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span class="coche">${Sauve.pick === w[0] ? '✓' : ''}</span></button>`).join('')}</div>${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}</div>`;
+  },
   // Le son est lu d'avance (au-delà de 40 Mo, non : trop pour la mémoire du téléphone) : le menu s'ouvre alors au premier appui.
   avance(rec) { if (rec.parts.reduce((n, p) => n + (p.bytes || 0), 0) < 40e6) Sauve.warm(rec); },
   async saveOne(rec) {
@@ -264,12 +280,14 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     Sauve.working = rec.id; Sauve.note = ''; Sauve.ready = null; Sauve.say = 'Préparation du fichier…'; draw();
     try {
       const item = await Sauve.build(rec);
+      if (S.copie === rec.id && Sauve.pick === 'mail' && item.file.size > Sauve.MAIL_MAX) { Sauve.ready = { items: [item], pending: true }; Sauve.working = null; return draw(); }
       await Sauve.finishDeliver([item], await Sauve.deliver([item]));
     } catch (e) { Sauve.fail(rec, e); }
     Sauve.working = null; Sauve.done(rec); draw();
   },
   // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
   done(rec) {
+    if (S.copie === rec.id && !Sauve.ready && Sauve.status(rec) === 'ok') { S.copie = 0; Sauve.pick = null; }
     if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = S.sheet.place ? { t: 'copied', id: rec.id } : null; },
   copiedSheet(id) {
     const d = DATA.find(x => x.rec && x.rec.id === id);
@@ -289,7 +307,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   },
   async saveAll() {
     if (Sauve.working) return;
-    Sauve.listOpen = true; Sauve.note = ''; Sauve.noteId = 'all'; Sauve.ready = null;
+    Sauve.note = ''; Sauve.noteId = 'all'; Sauve.ready = null;
     const todo = Sauve.todo().filter(r => !Sauve.sel.size || Sauve.sel.has(r.id));
     if (!todo.length) { Sauve.note = 'Toutes vos interviews sont déjà sauvegardées.'; return draw(); }
     const weight = todo.reduce((s, r) => s + (Sauve.sizes.get(r.id) || 0), 0);
@@ -396,7 +414,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
 
   // ---------- Écrans ----------
   stateColor: s => s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--mut)',
-  // 3 déc. 2026 (demande) : un seul bloc. Le bouton déplie, juste dessous, les interviews sans copie à jour : tout sauvegarder, cocher
+  // 4 déc. 2026, le soir (demande) : plus de flèche, la liste est toujours visible. 3 déc. : un seul bloc, les interviews sans copie à jour : tout sauvegarder, cocher
   // celles de son choix, ou en supprimer une (récupérable 3 minutes).
   sel: new Set(), ask: null,
   todo: () => Sauve.mine().filter(r => !Sauve.live(r) && Sauve.status(r) !== 'ok'),
@@ -405,27 +423,29 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const n = Sauve.mine().length, e = Sauve.est;
     if (!n || !Sauve.measuredAt) return '';
     const t = Sauve.total(), q = e && e.quota, p = q ? Math.min(100, t / q * 100) : 0, dit = p < 1 ? '< 1 %' : `${Math.round(p)} %`;
-    return q ? `<span class="jauge" role="img" aria-label="${Sauve.mo(t)} occupés sur ${Sauve.mo(q)}, ${p < 1 ? 'moins de 1' : Math.round(p)} %"><i><b style="width:${p.toFixed(2)}%"></b></i><span>${Sauve.mo(t)}</span><span>${dit}</span><span>${Sauve.mo(q)}</span></span>` : `<br>${Sauve.mo(t)}`;
+    // 4 déc. 2026, le soir (demande) : la place n'est plus dans le bouton ; elle est dessous, sans cadre, avec son titre.
+    return q ? `<div class="espace"><b>Espace disque disponible sur l’application</b><div class="jauge" role="img" aria-label="${Sauve.mo(t)} utilisés, ${Sauve.mo(q - t)} disponibles"><i><b style="width:${p.toFixed(2)}%"></b></i><span>${Sauve.mo(t)} utilisés (${dit})</span><span>${Sauve.mo(q - t)} disponibles</span></div></div>`
+      : `<div class="espace"><b>Espace utilisé par vos interviews</b><span>${Sauve.mo(t)}</span></div>`;
   },
   listCard() {
-    const list = Sauve.todo(), open = Sauve.listOpen, busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
+    const list = Sauve.todo(), busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
     Sauve.sel = new Set(list.map(r => r.id).filter(id => Sauve.sel.has(id)));
     const n = Sauve.sel.size, s = k => k > 1 ? 's' : '';
     const line = r => Sauve.ask === r.id
       ? `<div class="bkrow ask"><p>Supprimer cette interview ?</p><button class="yes" data-act="bkDelYes" data-id="${r.id}">Supprimer</button><button class="no" data-act="bkDelNo">Garder</button></div>`
-      : `<div class="bkrow"><button class="pick" data-act="bkPick" data-id="${r.id}" role="checkbox" aria-checked="${Sauve.sel.has(r.id)}" ${busy ? 'disabled' : ''}><i>${Sauve.sel.has(r.id) ? '✓' : ''}</i><span><b>${esc(r.meta[1])}</b><span class="small" style="color:${Sauve.stateColor(Sauve.status(r))}">${Sauve.status(r) === 'none' ? 'Sans copie' : esc(Sauve.label(r))} · ${Sauve.mo(Sauve.sizes.get(r.id) || 0)}</span></span></button><button class="jeter" data-act="bkDel" data-id="${r.id}" aria-label="Supprimer ${esc(r.meta[1])}" ${busy ? 'disabled' : ''}>${ic.trash}</button></div>`;
+      : `<div class="bkrow"><button class="pick" data-act="bkPick" data-id="${r.id}" role="checkbox" aria-label="Cocher ${esc(r.meta[1])}" aria-checked="${Sauve.sel.has(r.id)}" ${busy ? 'disabled' : ''}><i>${Sauve.sel.has(r.id) ? '✓' : ''}</i></button><button class="voir" data-act="open" data-i="${DATA.findIndex(d => d.rec === r)}" data-vient="settings" aria-label="Ouvrir ${esc(r.meta[1])}"><span><b>${esc(r.meta[1])}</b><span class="small" style="color:${Sauve.stateColor(Sauve.status(r))}">${Sauve.status(r) === 'none' ? 'Non sauvegardée' : esc(Sauve.label(r))} · ${Sauve.mo(Sauve.sizes.get(r.id) || 0)}</span></span></button><button class="jeter" data-act="bkDel" data-id="${r.id}" aria-label="Supprimer ${esc(r.meta[1])}" ${busy ? 'disabled' : ''}>${ic.trash}</button></div>`;
     const note = (Sauve.noteId === 'all' || Sauve.fromSettings) && Sauve.note ? `<p class="small mut" style="margin:10px 0 0" role="status">${esc(Sauve.note)}</p>` : '';
-    return `<div class="card"><button class="row" data-act="bkList" aria-expanded="${!!open}"><span style="text-align:left;flex:1;min-width:0"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} sans copie à jour` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span>${Sauve.room()}</span><span>${open ? '⌄' : '›'}</span></button>
-    ${open ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
+    return `<div class="card" id="bk-liste"><div class="row"><span style="text-align:left;flex:1;min-width:0"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} interview${s(list.length)} non sauvegardée${s(list.length)}` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span></span></div>
+    ${list.length || wait || busy || note ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
       : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} fichiers` : 'Choisir où le ranger'}</button>`
-      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
+      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>${Sauve.room()}`;
   },
   // Bloc des Réglages
   settings() {
     const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
-    <p style="margin:0 0 8px">Vos interviews sont sauvegardées dans la mémoire de l’app. Elles disparaissent si l’on efface les données de l’app ou si l’on supprime l’app de l’écran d’accueil.</p>
+    <p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’app. Elles disparaissent si l’on efface les données de l’app ou si l’on supprime l’app de l’écran d’accueil.</p>
     ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite. Pour la mettre : Partager, puis « Sur l’écran d’accueil ». L’icône aura sa propre mémoire, vide : sauvegardez d’abord ces interviews.</p>'}
     </div>${Sauve.placeBox()}
     ${Sauve.listCard()}
@@ -433,13 +453,18 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   },
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
-    if (a === 'bkClose') { S.choix = null; Sauve.note = ''; draw(); return true; }
+    if (S.copie && !ICI()) S.copie = 0;
+    if (a === 'bkWay') { Sauve.pick = el.dataset.way; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
+    if (a === 'bkOne' && rec && PHONE && ICI() && !S.sheet && !el.dataset.way) {
+      if (Sauve.working) return true;
+      S.copie = rec.id; S.choix = null; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true;
+    }
+    if (a === 'bkClose') { S.choix = null; S.copie = 0; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkOne' && rec) {
       Sauve.fromSettings = false;
       S.sheet = ICI() && !S.sheet ? null : { t: 'bk', place: !!(S.sheet && (S.sheet.t === 'place' || S.sheet.place)) };
       Sauve.saveOne(rec); return true;
     }
-    if (a === 'bkList') { Sauve.listOpen = !Sauve.listOpen; Sauve.ask = null; if (!Sauve.working) Sauve.note = ''; draw(); return true; }
     if (a === 'bkPick') { const id = +el.dataset.id; if (!Sauve.sel.delete(id)) Sauve.sel.add(id); Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkDel') { Sauve.ask = +el.dataset.id; draw(); return true; }
     if (a === 'bkDelNo') { Sauve.ask = null; draw(); return true; }
