@@ -4,7 +4,7 @@
 // FORMAT DU FICHIER (version 1) — c'est une archive ZIP ordinaire, SANS compression, que l'on peut aussi ouvrir sur un ordinateur :
 //   LISEZ-MOI.txt        explication en français (même texte que ci-dessous)
 //   interview.json       { format: "a-voix-haute-interview", version: 1, savedAt, interview: {...}, audio: [ { part, file, type, size, crc } ] }
-//   transcription.txt    le texte lisible (si l'interview est transcrite)
+//   transcription.docx   le texte, en Word seulement (si l'interview est transcrite ; demande du 4 déc. 2026)
 //   son-1.m4a, son-2.m4a  un fichier par partie du son (extension selon le type : .m4a, .webm…)
 // « interview » contient : id, meta (sujet, lieu…), names (noms des voix), parts ({type, ms}), ms, segs (passages), marks, lang, ai, fav, ready, photo…
 // Jamais de clé ni de réglage dans ce fichier (les clés restent dans la mémoire de l'appareil, hors de l'interview).
@@ -95,7 +95,7 @@ const Sauve = {
     const r = Sauve.toCopy(), head = '<h2>L’iPhone manque de place</h2>', why = Sauve.spaceWarn();
     if (!r) return `${head}<p class="mut" style="margin:8px 0 16px">${Sauve.mine().length ? 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.' : 'Libérez de la place dans les réglages de l’iPhone : Général > Stockage iPhone.'} Rien de ce qui est déjà enregistré n’est perdu.</p><button class="btn" data-act="close2">Compris</button>`;
     Sauve.warm(r);
-    return `${head}<p class="mut" style="margin:8px 0 12px">${why ? esc(why) + ' ' : ''}Envoyez une copie de cette interview, vérifiez qu’elle est arrivée, puis supprimez-la de l’appli.</p><p style="margin:0 0 10px"><b>${esc(r.meta[1])}</b> <span class="small mut">· ${short(r.ms)}</span></p>${Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '')}`;
+    return `${head}<p class="mut" style="margin:8px 0 12px">${why ? esc(why) + ' ' : ''}Envoyez une copie de cette interview, vérifiez qu’elle est arrivée, puis supprimez-la de l’appli.</p><p style="margin:0 0 10px"><b>${esc(r.meta[1])}</b> <span class="small mut">· ${short(r.ms)}</span></p>${Sauve.bouton(r, 'btn')}`;
   },
 
   // ---------- Fichier ZIP, construit par morceaux ----------
@@ -185,8 +185,7 @@ Interviews > tout en bas, « Importer un enregistrement » > choisissez ce fichi
 
 Contenu :
 - interview.json : la fiche (sujet, lieu, date), les noms des voix, la transcription par passages, les repères, les corrections.
-- transcription.docx : le même texte, à ouvrir avec Word.
-- transcription.txt : le texte lisible, avec les noms des voix et les heures. Si une ligne en tête dit que les voix ont
+- transcription.docx : le texte, à ouvrir avec Word, avec les noms des voix et les heures. Si une ligne en tête dit que les voix ont
   été distinguées par un logiciel, réécoutez avant de citer.
 - son-1.m4a, son-2.m4a… : le son, une partie par fichier (lisible par un lecteur audio ordinaire).
 Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
@@ -207,7 +206,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const intro = entete(rec);
     const text = Voix.export(rec, intro);   // dit quelles voix n'ont pas été vérifiées
     const head = [['LISEZ-MOI.txt', new Blob([Sauve.readme()], { type: 'text/plain;charset=utf-8' })], ['interview.json', new Blob([json], { type: 'application/json' })]];
-    if (rec.segs.length) head.push(['transcription.txt', new Blob([Fichiers.text(rec.meta[1], text.intro, text.segs, rec.names)], { type: 'text/plain;charset=utf-8' })], ['transcription.docx', Fichiers.docx(rec.meta[1], text.intro, text.segs, rec.names)]);   // 4 déc. 2026 : le document Word part avec la copie (le menu qui l'envoyait n'existe plus)
+    if (rec.segs.length) head.push(['transcription.docx', Fichiers.docx(rec.meta[1], text.intro, text.segs, rec.names)]);   // 4 déc. 2026 : le document Word part avec la copie (le menu qui l'envoyait n'existe plus)
     Sauve.progress('Assemblage du fichier…');
     const stem = (rec.meta[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'interview').slice(0, 40);
     const day = new Date(rec.id).toISOString().slice(0, 10);
@@ -238,7 +237,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   async finishDeliver(items, how) {
     if (how === 'cancelled') return Sauve.report(items, items.length > 1 ? 'Partage annulé : ces interviews ne sont pas sauvegardées.' : 'Partage annulé : l’interview n’est pas sauvegardée.');
     if (how === 'failed') return Sauve.report(items, 'Le menu de l’iPhone ne s’est pas ouvert : rien n’est sauvegardé. Réessayez.');
-    if (how === 'needs-tap') { Sauve.ready = { items, pending: true }; return Sauve.report(items, 'Le fichier est prêt. Touchez « Choisir où le ranger » pour finir.'); }
+    if (how === 'needs-tap') { Sauve.ready = { items, pending: true }; return Sauve.report(items, 'Le fichier est prêt : touchez le bouton pour finir.'); }
     for (const it of items) await Sauve.mark(it, how);
     Sauve.ready = null;
     for (const it of items) refreshRow(it.rec);
@@ -250,58 +249,37 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     Sauve.noteId = rec ? rec.id : 'all';
   },
 
-  // 3 déc. 2026 (demande) : trois chemins, dans cet ordre. Tous ouvrent le même menu de l'iPhone : une page web ne peut pas y choisir à
-  // la place de la personne, seulement dire quoi toucher. AirDrop d'abord : aucun serveur entre le téléphone et le Mac. Les messageries
-  // refusent les fichiers de plus de 20 à 25 Mo : dit avant d'ouvrir le menu.
-  // Un mail grossit d'un tiers en route : 15 Mo de son (environ 15 minutes) restent sous la limite habituelle de 20 à 25 Mo.
-  MAIL_MAX: 15e6,
-  WAYS: [['air', 'Sur votre Mac (via AirDrop)', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
-    ['drive', 'Dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
-    ['mail', 'Par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
-  // 3 déc. 2026 (demande) : toucher un chemin le choisit. 4 déc. : « Valider la sauvegarde » est toujours
-  // visible, gris tant que rien n'est choisi : en bas de la page (`valider`), ou sous la liste dans une fenêtre (`dedans`).
-  pick: null,
-  bouton: act => `<button class="btn valide" data-act="${act}" data-way="${Sauve.pick || ''}" ${Sauve.pick && !Sauve.working ? '' : 'disabled'}>Valider la sauvegarde</button>`,
-  valider(rec) {
-    const wait = !Sauve.working && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec;
-    return wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : PHONE ? Sauve.bouton('bkOne') : '';
+  // 4 déc. 2026 (demande) : un seul bouton. Les trois chemins (AirDrop, Google Drive, Mail) ouvraient tous le même menu de l'iPhone : une page
+  // web ne peut pas y choisir à la place de la personne. Ce menu s'ouvre donc tout de suite, et c'est là qu'on choisit.
+  attend: rec => !Sauve.working && !!(Sauve.ready && Sauve.ready.pending && Sauve.ready.items.length === 1 && Sauve.ready.items[0].rec.id === rec.id),
+  bouton(rec, classe = 'btn soft', mot = 'Sauvegarder une copie') {
+    if (Sauve.working === rec.id) return `<button class="${classe}" disabled><span id="bk-say" role="status">${esc(Sauve.say)}</span></button>`;
+    return Sauve.attend(rec) ? `<button class="${classe}" data-act="bkReady">Ouvrir le menu de l’iPhone</button>` : `<button class="${classe}" data-act="bkOne" ${rec.parts.length ? '' : 'disabled'}>${mot}</button>`;
   },
-  ways: (act, but, dedans = true) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
-    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row choixrow" data-act="bkWay" data-way="${w[0]}" aria-pressed="${Sauve.pick === w[0]}"><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span class="coche">${Sauve.pick === w[0] ? '✓' : ''}</span></button>`).join('')}</div>${dedans ? Sauve.bouton(act) : ''}`,
-  async saveOne(rec, way) {
+  // Le son est lu d'avance (au-delà de 40 Mo, non : trop pour la mémoire du téléphone) : le menu s'ouvre alors au premier appui.
+  avance(rec) { if (rec.parts.reduce((n, p) => n + (p.bytes || 0), 0) < 40e6) Sauve.warm(rec); },
+  async saveOne(rec) {
     if (Sauve.working) return;
-    Sauve.way = way || 'air'; const mail = Sauve.way === 'mail';
     if (Sauve.live(rec)) { Sauve.note = 'Terminez d’abord l’enregistrement en cours.'; Sauve.noteId = rec.id; return draw(); }
     Sauve.working = rec.id; Sauve.note = ''; Sauve.ready = null; Sauve.say = 'Préparation du fichier…'; draw();
     try {
       const item = await Sauve.build(rec);
-      if (mail && item.file.size > Sauve.MAIL_MAX) { Sauve.ready = { items: [item], pending: true, heavy: true }; Sauve.working = null; return draw(); }
       await Sauve.finishDeliver([item], await Sauve.deliver([item]));
     } catch (e) { Sauve.fail(rec, e); }
     Sauve.working = null; Sauve.done(rec); draw();
   },
   // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
-  done(rec) { if (!Sauve.ready) Sauve.pick = null; if (S.copie === rec.id && !Sauve.ready && Sauve.status(rec) === 'ok') S.copie = 0;
+  done(rec) {
     if (S.sheet && S.sheet.t === 'bk' && !Sauve.ready && Sauve.status(rec) === 'ok') S.sheet = S.sheet.place ? { t: 'copied', id: rec.id } : null; },
   copiedSheet(id) {
     const d = DATA.find(x => x.rec && x.rec.id === id);
     return d ? `<h2>Copie envoyée</h2><p class="mut" style="margin:8px 0 16px">Ouvrez le fichier là où vous l’avez envoyé : l’appli ne peut pas voir s’il est arrivé. Ensuite, supprimez « ${esc(d[1])} » pour libérer ${Sauve.mo(Sauve.sizes.get(id) || 0)}. Elle sera effacée tout de suite et pour de bon.</p><button class="btn red" data-act="bkFree" data-id="${id}">J’ai vérifié la copie : supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder pour l’instant</button>` : '<h2>Copie envoyée</h2>';
   },
   sheet(rec) {
-    const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending, heavy = wait && Sauve.ready.heavy;
-    const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0];
-    return `<h2>${PHONE ? `Sauvegarder ${w[1][0].toLowerCase()}${w[1].slice(1)}` : 'Sauvegarder cette interview'}</h2><p class="mut" style="margin:8px 0 14px" role="status">${busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(Sauve.note)}</p>
-    ${busy ? '' : `<button class="btn ${heavy ? 'soft' : ''}" data-act="${wait ? 'bkReady' : 'bkOne'}" data-way="${w[0]}">${heavy ? 'Essayer quand même' : wait ? 'Ouvrir le menu de l’iPhone' : 'Réessayer'}</button>`}
-    ${PHONE ? `<p class="small mut" style="margin-top:12px">${w[2]}</p>${busy ? '' : Sauve.ways('bkOne', w[0])}` : ''}`;
+    const busy = Sauve.working === rec.id, note = busy || Sauve.noteId !== rec.id ? '' : Sauve.note;
+    return `<h2>Sauvegarder cette interview</h2>${note ? `<p class="mut" style="margin:8px 0 0" role="status">${esc(note)}</p>` : ''}<div style="height:14px"></div>${Sauve.bouton(rec, 'btn', 'Réessayer')}`;
   },
-  // 3 déc. 2026 (demande) : sur la page « Transcrire », les trois chemins et la suite s'affichent sous le bouton, sans fenêtre par-dessus.
   etat: rec => Sauve.status(rec) === 'none' ? '' : esc(Sauve.label(rec)),
-  inline(rec) {
-    const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec, heavy = wait && Sauve.ready.heavy;
-    const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0], note = !busy && !wait && Sauve.noteId === rec.id ? Sauve.note : '';
-    const say = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(note);
-    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne', undefined, false).replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}</div>`;
-  },
   async saveReady() {
     const r = Sauve.ready;
     if (!r || Sauve.working) return;
@@ -422,10 +400,12 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   // celles de son choix, ou en supprimer une (récupérable 3 minutes).
   sel: new Set(), ask: null,
   todo: () => Sauve.mine().filter(r => !Sauve.live(r) && Sauve.status(r) !== 'ok'),
-  // 3 déc. 2026 (demande) : la place occupée est dite dans le bouton « Sauvegarder mes interviews »
+  // 3 déc. 2026 (demande) : la place occupée est dans le bouton « Sauvegarder mes interviews ». 4 déc. : une barre, la place prise, le pourcentage, le maximum
   room() {
     const n = Sauve.mine().length, e = Sauve.est;
-    return !n || !Sauve.measuredAt ? '' : `${n > 1 ? `Vos ${n} interviews occupent` : 'Votre interview occupe'} ${Sauve.mo(Sauve.total())}${e ? ` sur les ${Sauve.mo(e.quota)} d’espace disponible sur l’application À Voix Haute` : ''}.`;
+    if (!n || !Sauve.measuredAt) return '';
+    const t = Sauve.total(), q = e && e.quota, p = q ? Math.min(100, t / q * 100) : 0, dit = p < 1 ? '< 1 %' : `${Math.round(p)} %`;
+    return q ? `<span class="jauge" role="img" aria-label="${Sauve.mo(t)} occupés sur ${Sauve.mo(q)}, ${p < 1 ? 'moins de 1' : Math.round(p)} %"><i><b style="width:${p.toFixed(2)}%"></b></i><span>${Sauve.mo(t)}</span><span>${dit}</span><span>${Sauve.mo(q)}</span></span>` : `<br>${Sauve.mo(t)}`;
   },
   listCard() {
     const list = Sauve.todo(), open = Sauve.listOpen, busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
@@ -435,7 +415,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
       ? `<div class="bkrow ask"><p>Supprimer cette interview ?</p><button class="yes" data-act="bkDelYes" data-id="${r.id}">Supprimer</button><button class="no" data-act="bkDelNo">Garder</button></div>`
       : `<div class="bkrow"><button class="pick" data-act="bkPick" data-id="${r.id}" role="checkbox" aria-checked="${Sauve.sel.has(r.id)}" ${busy ? 'disabled' : ''}><i>${Sauve.sel.has(r.id) ? '✓' : ''}</i><span><b>${esc(r.meta[1])}</b><span class="small" style="color:${Sauve.stateColor(Sauve.status(r))}">${Sauve.status(r) === 'none' ? 'Sans copie' : esc(Sauve.label(r))} · ${Sauve.mo(Sauve.sizes.get(r.id) || 0)}</span></span></button><button class="jeter" data-act="bkDel" data-id="${r.id}" aria-label="Supprimer ${esc(r.meta[1])}" ${busy ? 'disabled' : ''}>${ic.trash}</button></div>`;
     const note = (Sauve.noteId === 'all' || Sauve.fromSettings) && Sauve.note ? `<p class="small mut" style="margin:10px 0 0" role="status">${esc(Sauve.note)}</p>` : '';
-    return `<div class="card"><button class="row" data-act="bkList" aria-expanded="${!!open}"><span style="text-align:left"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} sans copie à jour` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}${Sauve.room() ? `<br>${esc(Sauve.room())}` : ''}</span></span><span>${open ? '⌄' : '›'}</span></button>
+    return `<div class="card"><button class="row" data-act="bkList" aria-expanded="${!!open}"><span style="text-align:left;flex:1;min-width:0"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} sans copie à jour` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span>${Sauve.room()}</span><span>${open ? '⌄' : '›'}</span></button>
     ${open ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
       : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} fichiers` : 'Choisir où le ranger'}</button>`
       : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
@@ -453,18 +433,12 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   },
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
-    // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
-    if (S.copie && !ICI()) S.copie = 0;
-    if (a === 'bkWay') { Sauve.pick = el.dataset.way; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
-    if (a === 'bkClose') { S.copie = 0; S.choix = null; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
-    if (a === 'bkOne' && !el.dataset.way) Sauve.pick = null;
-    if (a === 'bkOne' && rec && ICI() && (!S.sheet || S.sheet.t === 'menu')) {
-      S.sheet = null;
+    if (a === 'bkClose') { S.choix = null; Sauve.note = ''; draw(); return true; }
+    if (a === 'bkOne' && rec) {
       Sauve.fromSettings = false;
-      if (PHONE && !el.dataset.way) { if (Sauve.working) return true; S.copie = S.copie === rec.id ? 0 : rec.id; S.choix = null; Sauve.note = ''; Sauve.ready = null; if (S.copie) Sauve.warm(rec); draw(); const b = document.getElementById('copie'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return true; }
-      S.copie = rec.id; Sauve.saveOne(rec, el.dataset.way); return true;
+      S.sheet = ICI() && !S.sheet ? null : { t: 'bk', place: !!(S.sheet && (S.sheet.t === 'place' || S.sheet.place)) };
+      Sauve.saveOne(rec); return true;
     }
-    if (a === 'bkOne' && rec) { Sauve.fromSettings = false; if (PHONE && !el.dataset.way) { S.sheet = { t: 'ways' }; draw(); return true; } S.sheet = { t: 'bk', place: !!(S.sheet && (S.sheet.t === 'place' || S.sheet.place)) }; Sauve.saveOne(rec, el.dataset.way); return true; }
     if (a === 'bkList') { Sauve.listOpen = !Sauve.listOpen; Sauve.ask = null; if (!Sauve.working) Sauve.note = ''; draw(); return true; }
     if (a === 'bkPick') { const id = +el.dataset.id; if (!Sauve.sel.delete(id)) Sauve.sel.add(id); Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkDel') { Sauve.ask = +el.dataset.id; draw(); return true; }
