@@ -262,7 +262,7 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 /* Réglages : même papier et mêmes cadres que la liste des interviews. */
 .news .card{border-radius:4px;box-shadow:0 1px 6px #0000001a}.news .scroll .section:first-of-type{margin-top:16px}
 .infobtn{width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;font:700 14px/1 Georgia,serif;color:var(--mut);vertical-align:middle;margin-left:8px}
-.fiche{margin:18px 0 20px}.fiche .card{margin-bottom:0!important}
+.fiche{margin:16px 0 18px}.cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cases button{min-width:0;padding:10px 12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px}.cases button[aria-expanded=true]{border-color:var(--acc);box-shadow:inset 0 0 0 .5px var(--acc)}.cases svg{display:block;width:34px;height:34px;margin-left:-3px;color:var(--acc);fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}.cases b{display:block;margin-top:5px;font-size:14px}.cases span{display:block;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.casebox{display:grid;margin-top:8px;background:var(--card);border:1px solid var(--acc);border-radius:12px;overflow:hidden}.casebox>section{grid-area:1/1;min-width:0;visibility:hidden;align-self:center}.casebox>section.on{visibility:visible}.casebox .lib{margin:0;padding:12px}.sheet .casebox{margin-bottom:14px}
 .trio{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 /* Nom de l’interview, poubelle et les trois boutons : un seul cadre. */
 .group{background:var(--card);border-radius:4px;box-shadow:0 1px 6px #0000001a;overflow:hidden;margin-top:6px}
@@ -600,8 +600,16 @@ brand:()=>`${nav('settings')}<div class="scroll"><h2>Trois logos au choix</h2><p
  <h3>Illustrations</h3>${[['mic','Bienvenue'],['work','Traitement'],['empty','Recherche vide'],['safe','Confidentialité']].map(a=>`<div class="card center" style="padding:12px;margin-bottom:10px">${ART[a[0]]}<p class="small mut">${a[1]}</p></div>`).join('')}</div>`
 }
 // La fiche (photo, titre, lieu, date) : dans la page d'après l'enregistrement, et dans la fenêtre « Infos » (4 déc. 2026, demande).
-const fiche = d => { const auto=v=>v.startsWith('À préciser')?'':v
-  return `<div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${LIBRARY.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Ma photo"><img src="${esc(d[9])}" alt=""></button>`}${LIBRARY.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div><div class="card" style="margin-bottom:14px">${[['m1','Modifier le nom de l’interview',/^Interview du \d/.test(d[1])?'À préciser':d[1],d[1]],['m2','Ajouter le lieu de l’interview',d[2],'Ville, adresse…']].map(f=>`<label class="field"><small>${f[1]}</small><input id="${f[0]}" value="${esc(auto(f[2]))}" placeholder="${esc(f[3])}" maxlength="120" enterkeyhint="done" autocomplete="off"></label>`).join('')}</div>` }
+// 4 déc. 2026 (demande) : même affichage que les Réglages de Market Opportunities : trois cases illustrées sur une rangée, le contenu de la case
+// touchée dessous, dans un cadre de la même couleur. Une case est toujours ouverte ; les trois contenus sont empilés : la hauteur ne change pas.
+const CASES = [['Photo','<rect x="7" y="11" width="34" height="27" rx="4" fill="currentColor" fill-opacity=".16"/><circle cx="17" cy="20" r="3.500" fill="currentColor" stroke="none"/><path d="m8 34 10-9 7 6 6-6 9 8"/>'],
+  ['Titre','<path d="M11 8h18l8 8v24H11z" fill="currentColor" fill-opacity=".16"/><path d="M29 8v8h8M17 23h14M17 30h9"/>'],
+  ['Lieu','<path d="M24 41S11 29 11 20a13 13 0 0 1 26 0c0 9-13 21-13 21z" fill="currentColor" fill-opacity=".16"/><circle cx="24" cy="20" r="4" fill="currentColor" stroke="none"/>']]
+const caseDit = (d,n) => n==0?(d.custom?'Choisie':'Automatique'):n==1?(/^Interview du \d/.test(d[1])?'Automatique':d[1]):d[2].startsWith('À préciser')?'À ajouter':d[2]
+const fiche = d => { const n=S.fiche&&S.fiche.of===S.cur?S.fiche.n:0
+  const champ=(id,nom,v,vide)=>`<label class="field"><small>${nom}</small><input id="${id}" value="${esc(v)}" placeholder="${esc(vide)}" maxlength="120" enterkeyhint="done" autocomplete="off"></label>`
+  const dedans=[`<div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${LIBRARY.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Ma photo"><img src="${esc(d[9])}" alt=""></button>`}${LIBRARY.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div>`,champ('m1','Modifier le nom de l’interview',/^Interview du \d/.test(d[1])?'':d[1],d[1]),champ('m2','Ajouter le lieu de l’interview',d[2].startsWith('À préciser')?'':d[2],'Ville, adresse…')]
+  return `<div class="cases">${CASES.map((c,k)=>`<button data-act="case" data-i="${k}" aria-expanded="${k==n}"><svg viewBox="0 0 48 48" aria-hidden="true">${c[1]}</svg><b>${c[0]}</b><span>${esc(caseDit(d,k))}</span></button>`).join('')}</div><div class="casebox">${dedans.map((h,k)=>`<section class="${k==n?'on':''}">${h}</section>`).join('')}</div>` }
 function sheet(){
   const k=S.sheet; if(!k) return ''
   let h=''
@@ -749,6 +757,7 @@ document.addEventListener('click',e=>{
   if(a=='fav'){DATA[S.cur][8]=DATA[S.cur][8]?0:1;S.sheet=null}
   if(a=='menu') S.sheet={t:'menu'}
   if(a=='meta') S.sheet={t:'meta'}
+  if(a=='case'){ S.fiche={of:S.cur,n:i}; return draw() }
   if(a=='del'){S.del=i}
   if(a=='delNo') S.del=null
   if(a=='delHere') S.sheet={t:'delete'}

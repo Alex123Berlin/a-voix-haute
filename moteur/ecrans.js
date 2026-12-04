@@ -848,7 +848,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${t ? `<span class="small" style="display:block;margin-top:6px;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--warn)' : 'var(--mut)'}">${esc(t.text)}</span>` : ''}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>`}</div>` : ''}`; }).join('')}</div>`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '4 décembre 2026, version 3';
+const APP_DATE = '4 décembre 2026, version 4';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1106,6 +1106,7 @@ const surFiche = e => (e.target.id === 'm1' || e.target.id === 'm2') && !S.sheet
 document.addEventListener('input', e => { const rec = surFiche(e); if (!rec) return;
   const d = DATA[S.cur], v = e.target.value.trim();
   if (e.target.id === 'm1') { d[1] = v || titreAuto(rec.id); const t = document.querySelector('.headcard .subject'); if (t) t.textContent = d[1]; } else d[2] = v || 'À préciser : lieu';
+  const dit = document.querySelector(`.cases [data-i="${e.target.id === 'm1' ? 1 : 2}"] span`); if (dit) dit.textContent = caseDit(d, e.target.id === 'm1' ? 1 : 2);
   rec.meta = [whoIn(rec), d[1], d[2]];
   clearTimeout(ficheTimer); ficheTimer = setTimeout(() => Base.save(rec).catch(fail), 300); });
 document.addEventListener('change', e => { if (surFiche(e)) Reel.sync(true).catch(fail); });
