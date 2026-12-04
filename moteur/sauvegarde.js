@@ -257,10 +257,16 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   WAYS: [['air', 'Sur votre Mac (via AirDrop)', 'Choisissez AirDrop, puis votre Mac. Le fichier arrive dans Téléchargements.'],
     ['drive', 'Dans le cloud (via Google Drive)', 'Choisissez Drive, puis votre dossier « À Voix Haute ».'],
     ['mail', 'Par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
-  // 3 déc. 2026 (demande) : toucher un chemin le choisit ; « Valider la sauvegarde » s'ouvre dessous, comme pour la transcription.
+  // 3 déc. 2026 (demande) : toucher un chemin le choisit. 4 déc. : « Valider la sauvegarde » est toujours
+  // visible, gris tant que rien n'est choisi : en bas de la page (`valider`), ou sous la liste dans une fenêtre (`dedans`).
   pick: null,
-  ways: (act, but) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
-    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row choixrow" data-act="bkWay" data-way="${w[0]}" aria-pressed="${Sauve.pick === w[0]}"><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span style="color:var(--acc);font-weight:700">${Sauve.pick === w[0] ? '✓' : ''}</span></button>${Sauve.pick === w[0] && !Sauve.working && !Sauve.ready ? `<div style="padding:4px 14px 14px;background:var(--soft)"><button class="btn" data-act="${act}" data-way="${w[0]}">Valider la sauvegarde</button></div>` : ''}`).join('')}</div>`,
+  bouton: act => `<button class="btn valide" data-act="${act}" data-way="${Sauve.pick || ''}" ${Sauve.pick && !Sauve.working ? '' : 'disabled'}>Valider la sauvegarde</button>`,
+  valider(rec) {
+    const wait = !Sauve.working && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec;
+    return wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : PHONE ? Sauve.bouton('bkOne') : '';
+  },
+  ways: (act, but, dedans = true) => !PHONE ? `<button class="btn" data-act="${act}">Sauvegarder cette interview</button>`
+    : `<h3>${but ? 'Ou bien' : 'Sauvegarder une copie'}</h3><div class="card">${Sauve.WAYS.filter(w => w[0] !== but).map(w => `<button class="row choixrow" data-act="bkWay" data-way="${w[0]}" aria-pressed="${Sauve.pick === w[0]}"><span style="text-align:left"><b>${w[1]}</b><span class="dit">${w[2]}</span></span><span class="coche">${Sauve.pick === w[0] ? '✓' : ''}</span></button>`).join('')}</div>${dedans ? Sauve.bouton(act) : ''}`,
   async saveOne(rec, way) {
     if (Sauve.working) return;
     Sauve.way = way || 'air'; const mail = Sauve.way === 'mail';
@@ -293,7 +299,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const busy = Sauve.working === rec.id, wait = !busy && Sauve.ready && Sauve.ready.pending && Sauve.ready.items[0].rec === rec, heavy = wait && Sauve.ready.heavy;
     const w = Sauve.WAYS.find(x => x[0] === Sauve.way) || Sauve.WAYS[0], note = !busy && !wait && Sauve.noteId === rec.id ? Sauve.note : '';
     const say = busy ? `<span id="bk-say">${esc(Sauve.say)}</span>` : heavy ? `Ce fichier pèse ${Sauve.mo(Sauve.ready.items[0].file.size)} : c’est sans doute trop pour un mail, qui accepte environ 15 minutes d’enregistrement.` : wait ? 'Le fichier est prêt.' : esc(note);
-    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne').replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}${wait ? `<button class="btn ${heavy ? 'soft' : ''}" data-act="bkReady" style="margin-top:10px">${heavy ? 'Essayer quand même' : 'Ouvrir le menu de l’iPhone'}</button>` : ''}</div>`;
+    return `<div id="copie" style="margin-top:12px">${PHONE ? Sauve.ways('bkOne', undefined, false).replace(/<h3>.*?<\/h3>/, '') : ''}${say ? `<p class="small" style="margin:10px 2px 0" role="status">${say}</p>` : ''}</div>`;
   },
   async saveReady() {
     const r = Sauve.ready;
@@ -433,7 +439,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
-    <p style="margin:0 0 8px">Vos interviews sont sauvegardées dans la mémoire de l’app. Elles disparaissent si l’on efface les données de l’appli ou du site, si l’on retire l’appli de l’écran d’accueil, ou si l’iPhone manque de place : seule une copie les protège.</p>
+    <p style="margin:0 0 8px">Vos interviews sont sauvegardées dans la mémoire de l’app. Elles disparaissent si l’on efface les données de l’app ou si l’on supprime l’app de l’écran d’accueil.</p>
     ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite.</p>'}
     </div>${Sauve.placeBox()}
     ${Sauve.listCard()}
@@ -443,7 +449,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   action(a, el, rec) {
     // Sans chemin choisi (menu, page du texte) : on les propose d'abord.
     if (S.copie && !ICI()) S.copie = 0;
-    if (a === 'bkWay') { Sauve.pick = el.dataset.way; Sauve.ready = null; Sauve.note = ''; draw(); const b = document.querySelector('[data-act="bkOne"][data-way]'); if (b) b.scrollIntoView({ block: 'nearest' }); return true; }
+    if (a === 'bkWay') { Sauve.pick = el.dataset.way; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkClose') { S.copie = 0; S.choix = null; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkOne' && !el.dataset.way) Sauve.pick = null;
     if (a === 'bkOne' && rec && ICI() && (!S.sheet || S.sheet.t === 'menu')) {
