@@ -1,9 +1,52 @@
 'use strict';
 // MOTEUR : stockage sur l'appareil, enregistrement, écoute et fichiers à exporter. Aucun écran ici.
 
+// ---------- Un seul onglet à la fois ----------
+// Chaque onglet garde sa propre copie des interviews et réécrit la fiche entière : à deux, le dernier effacerait les corrections de l'autre.
+// Le navigateur prête un « verrou » à un seul onglet et le rend dès que l'onglet se ferme ou se recharge. Personne n'est bloqué à tort :
+// sans cette fonction dans le navigateur, ou si l'onglet qui tient le verrou ne répond plus (l'iPhone endort les onglets cachés), l'appli s'ouvre
+// ici, et c'est l'autre onglet qui se ferme à son réveil (`onPerdu`).
+const Onglet = {
+  NOM: 'avh-un-seul-onglet', attend: true, actif: false, rendre: null, canal: null, onPerdu: () => {},
+  demande(options, ms) {
+    return new Promise(ok => {
+      const stop = new AbortController(); let fini = false, tenu = false;
+      const fin = v => { if (fini) return; fini = true; clearTimeout(timer); ok(v); };
+      const timer = setTimeout(() => { fin(false); stop.abort(); }, ms);
+      try {
+        navigator.locks.request(Onglet.NOM, options || { signal: stop.signal }, () => {
+          if (fini) return;   // réponse trop tardive : le verrou est rendu aussitôt
+          tenu = Onglet.actif = true; fin(true);
+          return new Promise(rendu => { Onglet.rendre = () => { tenu = Onglet.actif = false; rendu(); }; });
+        }).catch(() => { if (tenu) { tenu = Onglet.actif = false; Onglet.onPerdu(); } else fin(false); });
+      } catch (e) { fin(false); }
+    });
+  },
+  // L'onglet qui tient le verrou est-il bien éveillé ? S'il l'est, il répond tout de suite.
+  repond: () => new Promise(ok => {
+    if (!Onglet.canal) return ok(true);
+    const timer = setTimeout(() => ok(false), 1500);
+    Onglet.reponse = () => { clearTimeout(timer); ok(true); };
+    Onglet.canal.postMessage('qui ?');
+  }),
+  // Rend « faux » seulement si l'appli est ouverte, et éveillée, dans un autre onglet.
+  async prendre() {
+    try { if (!Onglet.canal) { Onglet.canal = new BroadcastChannel(Onglet.NOM); Onglet.canal.onmessage = e => { if (e.data === 'qui ?' && Onglet.actif) Onglet.canal.postMessage('ici'); if (e.data === 'ici' && Onglet.reponse) Onglet.reponse(); }; } } catch (e) { /* absent : le verrou seul décide */ }
+    if (navigator.locks && navigator.locks.request && !await Onglet.demande(null, 1500)) {
+      if (await Onglet.repond()) return false;
+      await Onglet.demande({ steal: true }, 1500);
+    }
+    Onglet.attend = false;
+    return true;
+  }
+};
+// Page quittée : le verrou est rendu. Si Safari l'avait gardée en mémoire et la remontre, ses données peuvent être dépassées : elle est rechargée.
+addEventListener('pagehide', () => { if (Onglet.rendre) Onglet.rendre(); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
 // ---------- Stockage (IndexedDB, la base de données du navigateur) ----------
 const Base = {
-  db: null, again: null,
+  db: null, again: null, ferme: false,   // ferme : un autre onglet a pris la suite, cette copie des fiches ne doit plus être écrite
   open() {
     return new Promise((ok, ko) => {
       const r = indexedDB.open('a-voix-haute', 2);
@@ -43,7 +86,7 @@ const Base = {
     }
   },
   range: id => IDBKeyRange.bound([id], [id, []]),
-  save: i => Base.run('interviews', 'readwrite', s => s.put(i)),
+  save: i => Base.ferme ? Promise.reject(new Error('l’appli est ouverte dans un autre onglet')) : Base.run('interviews', 'readwrite', s => s.put(i)),
   all: () => Base.run('interviews', 'readonly', s => s.getAll()),
   chunk: c => Base.run('chunks', 'readwrite', s => s.put(c)),
   // Seule la partie demandée est lue, jamais toute l'interview.
@@ -271,9 +314,7 @@ Micro.sleepy = Micro.noLock;
 // ---------- Écoute ----------
 const Lecteur = {
   el: null, audio: null, key: '', url: '', onChange: () => {}, onEnd: () => {},
-  until: null, timer: 0,   // { part, t } : où s'arrêter (lecture d'un passage)
   stop() {
-    Lecteur.until = null;
     if (Lecteur.audio) Lecteur.audio.pause();
     if (Lecteur.url) URL.revokeObjectURL(Lecteur.url);
     Lecteur.audio = null; Lecteur.key = ''; Lecteur.url = '';
@@ -299,16 +340,9 @@ const Lecteur = {
     a.onended = () => { if (Lecteur.key === key && a.currentTime > 0) Lecteur.onEnd(interview, part); };
     return a;
   },
-  async play(interview, part, seconds, until = null) {
+  async play(interview, part, seconds) {
     const a = await Lecteur.load(interview, part);
     if (!a) return;
-    Lecteur.until = until; clearInterval(Lecteur.timer);
-    if (until) Lecteur.timer = setInterval(() => {
-      if (Lecteur.until !== until) return clearInterval(Lecteur.timer);
-      if (Lecteur.key !== interview.id + '/' + until.part || a.currentTime < until.t - 0.05) return;
-      clearInterval(Lecteur.timer); Lecteur.until = null;
-      if (a.currentTime < until.t + 1) a.pause();   // plus loin : le curseur a été déplacé à la main, on laisse lire
-    }, 50);
     if (seconds !== undefined) a.currentTime = seconds;
     await a.play();
   }
@@ -349,13 +383,6 @@ const Fichiers = {
       ['_rels/.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
       ['word/document.xml', `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`]
     ]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-  },
-  // Sur le téléphone : le menu de partage (AirDrop, Mail, Fichiers…). Ailleurs, ou s'il ne s'ouvre pas : un téléchargement (revue, n° 9).
-  async give(blob, name) {
-    const file = new File([blob], name, { type: blob.type.split(';')[0] });
-    let can = false; try { can = PHONE && navigator.share && navigator.canShare({ files: [file] }); } catch (e) { can = false; }
-    if (can) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    Fichiers.download(blob, name);
   },
   download(blob, name) {
     const a = document.createElement('a');

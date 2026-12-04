@@ -330,6 +330,10 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
   // Un fichier peut venir de quelqu'un d'autre : seuls les champs connus, du type attendu, sont repris. Rien d'autre n'entre
   // dans l'appli (une « photo » ou une « heure » trafiquée pourrait sinon exécuter du code et lire les clés).
   IMG: /^(photos\/\d{1,3}\.jpg|data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+|data:image\/svg\+xml,[^"'<>\s]+)$/,
+  wiki: v => typeof v === 'string' && /^https:\/\/[a-z-]+(\.m)?\.wikipedia\.org\/[^\s"'<>]*$/.test(v) ? v : '',   // un lien vers Wikipédia, rien d'autre
+  // Bien plus que la plus longue des interviews : au-delà, le fichier est trafiqué ou abîmé, et bloquerait l'appli.
+  MAX: { segs: 20000, texte: 20000, parts: 200 },
+  jour: id => Number.isInteger(id) && id >= Date.UTC(2020, 0, 1) && id <= Date.now() + 2 * 86400000,   // l'identifiant est la date de l'enregistrement
   clean(r, audio) {
     const str = (v, max = 5000) => typeof v === 'string' ? v.slice(0, max) : '', num = v => Number.isFinite(v) && v >= 0 ? v : undefined, int = v => Number.isInteger(v) && v >= 0 ? v : 0;
     const list = v => Array.isArray(v) ? v : [], set = (o, k, v) => { if (v !== undefined && v !== '') o[k] = v; };
@@ -347,13 +351,14 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
       parts: r.parts.map((p, k) => ({ type: /^audio\/[\w.+-]+(;\s*codecs=[\w.,"-]+)?$/.test(p && p.type) ? p.type : 'audio/mp4', ms: num(p && p.ms) || 0, bytes: audio[k].file ? audio[k].size : 0 })),
       ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: r.lang === 'english' ? 'english' : 'french', ai: {}, done: true };
     for (const k of Object.keys(TASKS)) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };
+    if (int(r.combien) >= 1 && r.combien <= 6) rec.combien = r.combien;
     if (r.fav) rec.fav = true; if (r.ready) rec.ready = true;
     if (int(r.heard)) rec.heard = Math.min(int(r.heard), rec.parts.length);
     for (const k of ['joints', 'check']) if (Array.isArray(r[k])) rec[k] = r[k].filter(n => Number.isInteger(n) && n >= 0).slice(0, 500);
     if ([true, 'voix', 'parts'].includes(r.guessed)) rec.guessed = r.guessed;
     if (MODELS.voice.some(m => m[0] === r.where)) rec.where = r.where;
     set(rec, 'timing', str(r.timing, 200)); set(rec, 'photo', img(r.photo));
-    if (r.placeImg && typeof r.placeImg.place === 'string') rec.placeImg = { place: str(r.placeImg.place, 300), src: img(r.placeImg.src), page: /^https:\/\/[a-z-]+(\.m)?\.wikipedia\.org\/[^\s"'<>]*$/.test(r.placeImg.page) ? r.placeImg.page : '' };
+    if (r.placeImg && typeof r.placeImg.place === 'string') rec.placeImg = { place: str(r.placeImg.place, 300), src: img(r.placeImg.src), page: Sauve.wiki(r.placeImg.page) };
     return rec;
   },
   async restore(file) {
@@ -373,8 +378,9 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
       if (!doc || doc.format !== Sauve.FORMAT) return stop('Ce fichier n’est pas une sauvegarde de À Voix Haute.');
       if (!(doc.version <= Sauve.VERSION)) return stop('Cette sauvegarde vient d’une version plus récente de l’appli. Mettez l’appli à jour, puis réessayez.');
       const r = doc.interview, audio = doc.audio;
-      const ok = r && Number.isFinite(r.id) && Array.isArray(r.meta) && r.meta.length >= 3 && Array.isArray(r.names) && Array.isArray(r.parts) && Array.isArray(r.segs) && Array.isArray(audio) && audio.length === r.parts.length;
+      const ok = r && Sauve.jour(r.id) && Array.isArray(r.meta) && r.meta.length >= 3 && Array.isArray(r.names) && Array.isArray(r.parts) && Array.isArray(r.segs) && Array.isArray(audio) && audio.length === r.parts.length;
       if (!ok) return stop('Ce fichier est abîmé : la fiche de l’interview est incomplète.');
+      if (r.parts.length > Sauve.MAX.parts || r.segs.length > Sauve.MAX.segs || r.segs.some(g => g && typeof g.x === 'string' && g.x.length > Sauve.MAX.texte)) return stop('Ce fichier contient bien plus de texte ou de sons qu’une interview : il est refusé.');
       for (const [k, a] of audio.entries()) {
         if (!a || typeof a !== 'object') return stop('Ce fichier est abîmé : la fiche de l’interview est incomplète.');
         if (!a.file) continue;
@@ -440,7 +446,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
     <p style="margin:0 0 8px">Vos interviews sont sauvegardées dans la mémoire de l’app. Elles disparaissent si l’on efface les données de l’app ou si l’on supprime l’app de l’écran d’accueil.</p>
-    ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite.</p>'}
+    ${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Cette page est ouverte dans Safari : sans l’icône sur l’écran d’accueil, l’iPhone peut aussi effacer les données après 7 jours sans visite. Pour la mettre : Partager, puis « Sur l’écran d’accueil ». L’icône aura sa propre mémoire, vide : sauvegardez d’abord ces interviews.</p>'}
     </div>${Sauve.placeBox()}
     ${Sauve.listCard()}
     <div id="gone">${Reel.gone()}</div>`;

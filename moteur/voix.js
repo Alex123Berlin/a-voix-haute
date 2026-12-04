@@ -365,7 +365,7 @@ Voix.ecouter = async (rec, seul, suite) => {
       const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
       found.segs.forEach(g => { if (g.t === null) g.t = mmss(offset(g.part || 0) + g.start); });
       const had = rec.segs.filter(g => g.fr).length, lost = had && found.segs.some(g => !g.fr);
-      rec.segs.splice(0, rec.segs.length, ...found.segs); oublie(rec.segs);
+      rec.segs.splice(0, rec.segs.length, ...found.segs); oublieVoix(rec.segs);
       if (lost) Reel.warn = 'Les voix ont été écoutées. Certains passages ont été découpés : leur traduction est à refaire, avec « Traduire en français ».';
       if (!suite) rec.guessed = 'voix';
       if (current() === rec) S.sel = null;

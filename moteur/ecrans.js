@@ -33,18 +33,49 @@ if (Reel.settings.dark) document.body.classList.add('dark');
 // Les deux services en ligne. Chaque clé est saisie dans Réglages, gardée sur cet appareil, jamais dans le code.
 const ONLINE = {
   groq: { name: 'Groq', store: 'a-voix-haute.groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', max: 24 * 1024 * 1024,
-    hint: 'gsk_…',
+    hint: 'gsk_…', faut: 'Il faut d’abord une clé, gratuite chez Groq.',
     info: '<b>Ce que Groq reçoit.</b> Le son seulement. Le sujet, le lieu et les noms des personnes restent sur votre téléphone : les noms propres peuvent donc être un peu moins bien écrits, à corriger dans le texte.<br><br>Rapide et gratuit : une heure d’interview est transcrite en moins d’une minute, avec un très bon texte. Par rapport à ElevenLabs : Groq ne distingue pas correctement les voix des différents interlocuteurs (l’application les propose, à vérifier) et il est un peu moins précis ; en échange, son offre gratuite est large.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers. Le contrat de Groq lui interdit d’entraîner une IA avec. Le son n’est pas conservé, sauf en cas de panne ou d’abus suspecté (30 jours au plus). L’étape « Zero Data Retention » des instructions supprime aussi cette exception.<br><br><b>Qui parle.</b> Après chaque transcription, votre appareil écoute le son et propose qui parle ; rien n’est envoyé pour cela. La première fois, il télécharge 18 Mo. Gardez la page ouverte : comptez environ un quart d’heure pour une heure de son (mesuré sur un ordinateur). Le texte, lui, est déjà là, et « Arrêter » interrompt l’écoute.<br>Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).',
-    steps: ['Ouvrez console.groq.com et créez un compte gratuit.', 'Dans le menu, touchez « API Keys », puis « Create API Key ».', 'Copiez la clé affichée : elle commence par « gsk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé ».', 'Touchez « Tester la clé », mode Avion désactivé.', 'Conseillé : sur console.groq.com, dans « Settings », ouvrez « Data Controls » et activez « Zero Data Retention » : Groq ne garde alors plus rien du son ni du texte.'],
+    steps: ['Ouvrez <a class="textlink" href="https://console.groq.com" target="_blank" rel="noopener">console.groq.com</a> et créez un compte gratuit.', 'Dans le menu, touchez « API Keys », puis « Create API Key ».', 'Copiez la clé affichée : elle commence par « gsk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé » : l’appli la vérifie aussitôt (mode Avion désactivé).', 'Conseillé : sur console.groq.com, dans « Settings », ouvrez « Data Controls » et activez « Zero Data Retention » : Groq ne garde alors plus rien du son ni du texte.'],
     auth: key => ({ Authorization: `Bearer ${key}` }), check: 'https://api.groq.com/openai/v1/models' },
   scribe: { name: 'ElevenLabs', store: 'a-voix-haute.eleven', url: 'https://api.elevenlabs.io/v1/speech-to-text', max: 0,
-    hint: 'sk_…',
+    hint: 'sk_…', faut: 'Il faut d’abord une clé (compte gratuit possible).',
     info: 'Le plus précis, et il distingue les voix des différents interlocuteurs en les écoutant. Par rapport à Groq : il est un peu plus lent (environ une minute par heure d’interview), 4 h 30 de transcription par mois sont gratuites, pour un usage non professionnel ; au-delà, il est payant.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers, qui les conserve. Possibilité d’activer la confidentialité dans les paramètres de votre compte ElevenLabs : sans ce réglage, vos données peuvent servir à entraîner ses modèles (dernière étape des instructions). La non-conservation est réservée à leur offre Entreprise.',
-    steps: ['Ouvrez elevenlabs.io et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé ».', 'Touchez « Tester la clé », mode Avion désactivé.', 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
+    steps: ['Ouvrez <a class="textlink" href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a> et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé » : l’appli la vérifie aussitôt (mode Avion désactivé).', 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
     auth: key => ({ 'xi-api-key': key }), check: 'https://api.elevenlabs.io/v1/user' }
 };
 const keyOf = svc => { try { return (localStorage.getItem(ONLINE[svc].store) || '').trim(); } catch (e) { return ''; } };
 const groqKey = () => keyOf('groq');
+// 4 déc. 2026 (audit d'usage) : « ✓ Activée » seulement si le service a accepté la clé. 'ok', 'attente' (pas encore vérifiée) ou 'refus'.
+// Une clé enregistrée avant cette version n'a pas de mention : elle servait déjà, elle reste « Activée ».
+const etatCle = svc => !keyOf(svc) ? '' : (Reel.settings.cles || {})[svc] || 'ok';
+const noteCle = (svc, v) => { if (etatCle(svc) !== v) { Reel.settings.cles = { ...Reel.settings.cles, [svc]: v }; remember(); } };
+// Ce que veut dire un refus. Le texte du service est en anglais : il n'est jamais montré.
+async function refus(svc, r) {
+  let t = ''; try { t = JSON.stringify(await r.json()); } catch (e) { /* réponse sans texte */ }
+  const n = ONLINE[svc].name;
+  if (/missing_permission/i.test(t)) return ['droits', `${n} reconnaît cette clé, mais elle n’autorise pas la transcription : recréez-la en autorisant « Speech to Text ».`];
+  if (/quota/i.test(t)) return ['quota', `le crédit de votre compte ${n} est épuisé pour ce mois.`];
+  if (/unusual_activity/i.test(t)) return ['bloque', `${n} bloque l’offre gratuite depuis cette connexion. Si vous utilisez un VPN, coupez-le.`];
+  return r.status === 401 ? ['refus', `${n} refuse la clé : collez-la de nouveau, en entier, dans Réglages.`] : ['bloque', `${n} a bloqué la demande (code ${r.status}). Si vous utilisez un VPN, coupez-le, puis réessayez.`];
+}
+// Question gratuite au service : aucun son n'est envoyé.
+async function testeCle(svc) {
+  const o = ONLINE[svc], key = keyOf(svc), dit = (ok, text) => { (Reel.keyTest = Reel.keyTest || {})[svc] = { ok, text }; };
+  if (!key) return;
+  dit(null, 'Vérification de la clé…'); draw();
+  let etat = '', r = null;
+  try { r = await fetch(o.check, { headers: o.auth(key) }); } catch (e) { /* pas de réseau */ }
+  const non = r && !r.ok && (r.status === 401 || r.status === 403) ? await refus(svc, r) : null;
+  if (keyOf(svc) !== key) return;   // la clé a été changée ou supprimée entre-temps
+  if (!r) dit(null, `Votre clé est gardée, mais elle n’a pas pu être vérifiée : pas de connexion Internet (le mode Avion la coupe). Touchez « Tester la clé » une fois connecté.`);
+  else if (r.ok) { etat = 'ok'; dit(true, `✓ ${o.name} accepte cette clé.`); }
+  // Une clé ElevenLabs limitée à « Speech to Text » n'a pas le droit de répondre à cette question : elle est reconnue, c'est tout ce qu'on voulait savoir.
+  else if (non && non[0] === 'droits') { etat = 'ok'; dit(true, `✓ ${o.name} reconnaît cette clé. Elle est limitée : vérifiez que « Speech to Text » y est autorisé.`); }
+  else if (non && non[0] === 'refus') { etat = 'refus'; dit(false, `${o.name} refuse cette clé. Copiez-la de nouveau, en entier, puis collez-la dans le cadre.`); }
+  else dit(null, non ? `Votre clé est gardée, mais pas encore vérifiée : ${non[1]}` : `Votre clé est gardée, mais ${o.name} n’a pas pu la vérifier (code ${r.status}). Réessayez dans un moment.`);
+  if (etat) noteCle(svc, etat);
+  if (S.screen === 'settings') draw();
+}
 // Où transcrire CETTE interview : le choix fait sur sa page, sinon celui des Réglages.
 const whereFor = rec => MODELS.voice.some(m => m[0] === rec.where) ? rec.where : Reel.settings.voice;
 const LOCAL_MODEL = PHONE ? 'Xenova/whisper-tiny' : 'Xenova/whisper-small';
@@ -56,11 +87,6 @@ const short = ms => ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const modelName = (kind, id) => (MODELS[kind].find(m => m[0] === id) || MODELS[kind][1]);
 const trashButton = `<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`;
-// Trace du dernier calcul : si la page a été fermée par le téléphone en plein calcul, on le dit à la réouverture.
-const TRACE = 'avh.calcul';
-const trace = step => { try { step ? localStorage.setItem(TRACE, step) : localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ } };
-let crashed = ''; try { crashed = localStorage.getItem(TRACE) || ''; localStorage.removeItem(TRACE); } catch (e) { /* sans mémoire */ }
-const crashNote = () => crashed ? `<div class="warn" role="alert" onclick="crashed='';this.remove()">La dernière fois, l’application s’est arrêtée pendant : « ${esc(crashed)} ». Le téléphone a sans doute manqué de mémoire. Dans Réglages, essayez la qualité « Très rapide ». Touchez ce message pour le fermer.</div>` : '';
 const message = () => (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
@@ -127,7 +153,7 @@ function refreshRow(rec) {
 // « quiet » : sans redessiner, pour ne pas effacer ce qui est en cours de saisie dans la fiche.
 Reel.sync = async quiet => {
   const d = DATA[S.cur], rec = d && d.rec;
-  if (!rec || !['text', 'word', 'process'].includes(S.screen)) return;
+  if (!rec || !['text', 'process'].includes(S.screen)) return;
   if (d.custom) rec.photo = d[9];
   rec.names = [...S.names];
   rec.meta = [whoIn(rec), d[1], d[2]];
@@ -150,13 +176,13 @@ async function lookupPlace(rec) {
     if (!src || /\.svg|logo|blason|coat|armoiries|flag|drapeau|map|carte|locator|plan/i.test(decodeURIComponent(src))) throw new Error('pas de photo');
     const blob = await (await fetch(src)).blob();
     const data = await new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = ko; f.readAsDataURL(blob); });
-    rec.placeImg = { place: key, src: data, page: (page.content_urls && page.content_urls.desktop && page.content_urls.desktop.page) || '' };
+    rec.placeImg = { place: key, src: data, page: Sauve.wiki(page.content_urls && page.content_urls.desktop && page.content_urls.desktop.page) };
   } catch (e) { /* hors ligne ou lieu inconnu : le dessin par défaut reste */ }
   await Base.save(rec);
   refreshRow(rec);
   if (!S.sheet) draw();
 }
-Reel.photoCredit = () => { const rec = current(), p = rec && rec.placeImg; return p && p.src && p.page && DATA[S.cur][9] === p.src ? ` Photo du lieu : <a class="textlink" href="${esc(p.page)}" target="_blank" rel="noopener">Wikipédia</a> (licence libre, auteur indiqué sur la page).` : ''; };
+Reel.photoCredit = () => { const rec = current(), p = rec && rec.placeImg; return p && p.src && Sauve.wiki(p.page) && DATA[S.cur][9] === p.src ? ` Photo du lieu : <a class="textlink" href="${esc(p.page)}" target="_blank" rel="noopener">Wikipédia</a> (licence libre, auteur indiqué sur la page).` : ''; };
 
 // ---------- Enregistrement ----------
 // Un seul démarrage à la fois : un second appel (bouton « Reprendre » pendant la reprise automatique) attend le premier,
@@ -169,7 +195,7 @@ function record(interview, agreed, quiet) {
   return starting;
 }
 const micError = e => {
-  const place = e && e.name === 'QuotaExceededError', micro = e && e.mic;
+  const micro = e && e.mic, place = !micro && e && e.name === 'QuotaExceededError';
   return place ? ['Plus assez de place', 'Il n’y a plus assez de place sur l’iPhone pour enregistrer. Vérifiez vos fichiers de sauvegarde, supprimez les interviews les plus anciennes, puis réessayez. Rien de ce qui est déjà enregistré n’est perdu.']
     : micro ? ['Micro indisponible', e.name === 'NotAllowedError' ? (PHONE ? 'L’iPhone refuse le micro à cette page. Autorisez-le dans Réglages de l’iPhone > Apps > Safari > Micro, puis rouvrez l’appli.' : 'Le navigateur refuse le micro à cette page. Autorisez-le (icône à gauche de l’adresse), puis réessayez.') : 'Le micro ne répond pas. Il est peut-être pris par un appel ou une autre appli. Fermez-la, puis réessayez.']
     : ['Enregistrement impossible', 'La mémoire de l’appli ne répond pas : rien ne serait gardé. Fermez l’appli, rouvrez-la, puis réessayez. Ce qui est déjà enregistré est gardé.'];
@@ -192,8 +218,9 @@ async function begin(interview, agreed, quiet) {
   } catch (e) {
     if (e && e.name === 'Abandon') return false;
     if (fresh) { await Base.erase(interview.id).catch(() => {}); Object.assign(S, { ready: false, screen: from }); }
-    if (e && e.name === 'QuotaExceededError') Sauve.full = true;
-    if (!quiet) { const [title, text] = micError(e); S.sheet = { t: 'error', title, text }; if (Sauve.full) Sauve.openPlace(); draw(); }
+    const place = e && !e.mic && e.name === 'QuotaExceededError';   // un micro refusé ne parle jamais de place, même si elle manquait avant
+    if (place) Sauve.full = true;
+    if (!quiet) { const [title, text] = micError(e); S.sheet = { t: 'error', title, text }; if (place) Sauve.openPlace(); draw(); }
     return false;
   }
   Object.assign(S, { screen: 'record', ready: false, live: true, stopped: false, paused: false, sec: interview.ms / 1000, marks: interview.marks.length, agreed });
@@ -361,7 +388,6 @@ function remove(d, stay) {
 
 // ---------- Intelligence artificielle ----------
 function stopJob(note) {
-  trace('');
   const job = Reel.job;
   if (!job) return;
   clearInterval(job.timer);
@@ -373,7 +399,7 @@ function stopJob(note) {
 }
 // Un seul calcul à la fois, toujours lancé par un bouton, toujours arrêtable.
 function startJob(kind, rec, payload, receive, end) {
-  stopJob(); Reel.warn = ''; crashed = '';
+  stopJob(); Reel.warn = '';
   // Ouverte comme un simple fichier, la page n’a pas le droit de lancer le moteur de calcul (« The operation is insecure »).
   if (location.protocol === 'file:') { Reel.warn = 'La transcription et l’analyse ne marchent pas quand la page est ouverte comme un simple fichier. Fermez-la, puis double-cliquez sur « Ouvrir le prototype.command ».'; return draw(); }
   let worker;
@@ -387,7 +413,7 @@ function startJob(kind, rec, payload, receive, end) {
   worker.onmessage = ({ data }) => {
     queue = queue.then(async () => {
       if (Reel.job !== job) return;
-      if (data.step) { job.step = data.step; trace(`${kind === 'transcribe' ? 'Transcription' : kind === 'translate' ? 'Traduction' : 'Analyse'} — ${data.step}`); showStep(); }
+      if (data.step) { job.step = data.step; showStep(); }
       if (data.computing) job.computing = job.computing || Date.now();
       if (data.block) { job.total = data.total; job.first = job.first || data.block; job.blockAt = job.blockAt || Date.now(); job.block = data.block; }
       if (data.error) { stopJob('Le calcul a échoué : ' + data.error); return redraw(); }
@@ -403,7 +429,6 @@ function startJob(kind, rec, payload, receive, end) {
     }).catch(e => { stopJob('Une erreur est survenue : ' + e.message); redraw(); });
   };
   worker.onerror = e => { stopJob('Le moteur n’a pas démarré. ' + (e.message || '')); redraw(); };
-  trace(`${kind} — démarrage du moteur`);
   worker.postMessage({ type: kind, ...payload });
   draw();
 }
@@ -478,10 +503,27 @@ async function addSuite(rec, P, n, listened) {
   if (rec.segs.some(g => g.ch)) found[0].ch = 'Suite';
   rec.guessed = rec.guessed || new Set([...rec.segs, ...found].map(g => g.s)).size > 1;
   rec.segs = [...rec.segs, ...found]; rec.ready = false;
-  await Base.save(rec); refreshRow(rec);
+  refreshRow(rec);   // avant l'écriture : un appui à cet instant remettrait l'ancien texte
   const i = DATA.findIndex(d => d.rec === rec);
   if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen });
+  try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
   return true;
+}
+// L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète, et d'un seul coup : la liste et l'écran suivent AVANT l'écriture,
+// sinon un appui à cet instant remettrait l'ancien texte. L'ancien état (passages, voix, noms, chapitres) reste dans le retour en arrière.
+async function remplace(rec, found, change) {
+  const ici = current() === rec;
+  if (ici) { if (S.edit) { if (!S.edit.raw.trim()) interrompt(); else endEdit(); } S.qui = null; regle(); }   // ce qui est en train d'être tapé entre d'abord dans l'ancien texte
+  const l = HISTO.get(rec.segs) || [];
+  if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
+  change();
+  rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
+  chapters(rec);
+  HISTO.set(rec.segs, l);
+  refreshRow(rec);
+  if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '', sheet: S.sheet && ['fix', 'chap'].includes(S.sheet.t) ? null : S.sheet });   // ces fenêtres montraient l'ancien texte
+  draw();
+  try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
 }
 async function transcribeOnline(rec, svc, suite) {
   stopJob(); Reel.warn = '';
@@ -525,13 +567,15 @@ async function transcribeOnline(rec, svc, suite) {
           if (r.status === 422 || r.status === 400) r = await send(fields('scribe_v2'));
         }
         if (!r.ok) {
-          let detail = '';
-          try { const j = await r.json(), d = j.detail; detail = (j.error && j.error.message) || (Array.isArray(d) ? (d[0] && d[0].msg) : d && (d.message || (typeof d === 'string' ? d : ''))) || ''; } catch (e) { /* réponse sans détail */ }
-          throw new Error(r.status === 401 || r.status === 403 ? `${S0.name} refuse la clé : vérifiez-la dans Réglages. ${detail}`.trim()
+          const non = r.status === 401 || r.status === 403 ? await refus(svc, r) : null;
+          if (non && non[0] === 'refus') noteCle(svc, 'refus');
+          throw new Error(non ? non[1]
             : r.status === 429 ? `la limite de ${S0.name} est atteinte. Réessayez plus tard : la transcription reprendra à la partie ${k + 1}.`
             : r.status === 413 ? `la partie ${k + 1} est trop lourde pour ${S0.name}.`
-            : `${S0.name} a répondu ${r.status}. ${detail}`.trim());
+            : r.status >= 500 ? `${S0.name} est en panne (code ${r.status}). Réessayez dans un moment.`
+            : `${S0.name} n’a pas pu lire ce son (code ${r.status}).`);
         }
+        noteCle(svc, 'ok');
         const data = await r.json();
         // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
         const heard = String(data.language || data.language_code || '').toLowerCase();
@@ -559,24 +603,20 @@ async function transcribeOnline(rec, svc, suite) {
     stopJob();
     rec.timing = `Dernier calcul : ${mmss(took)}, en ligne (${S0.name}).`;
     if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && svc === 'groq' && window.Voix) Voix.apres(rec, suite); return draw(); }
-    delete rec.partial; rec.heard = n;
-    if (detected) rec.lang = detected;
-    if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
-    // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
-    if (rec.combien === 1) { guessVoices(found, 1); rec.guessed = false; }
-    else if (svc === 'groq') { guessVoices(found); rec.guessed = true; }
-    else {
-      rec.guessed = n > 1 ? 'parts' : false;
-      const most = found.reduce((m, g) => Math.max(m, g.s), 0);
-      while (rec.names.length <= most) rec.names.push(`Interlocuteur ${rec.names.length + 1}`);
-    }
-    enoughNames(rec);
-    rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
-    chapters(rec);
-    await Base.save(rec);
-    refreshRow(rec);
-    const i = DATA.findIndex(d => d.rec === rec);
-    if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '' });
+    delete rec.partial;
+    if (!found.length) { rec.heard = n; if (detected) rec.lang = detected; Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
+    await remplace(rec, found, () => {
+      rec.heard = n; if (detected) rec.lang = detected;
+      // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
+      if (rec.combien === 1) { guessVoices(found, 1); rec.guessed = false; }
+      else if (svc === 'groq') { guessVoices(found); rec.guessed = true; }
+      else {
+        rec.guessed = n > 1 ? 'parts' : false;
+        const most = found.reduce((m, g) => Math.max(m, g.s), 0);
+        while (rec.names.length <= most) rec.names.push(`Interlocuteur ${rec.names.length + 1}`);
+      }
+      enoughNames(rec);
+    });
     if (svc === 'groq' && window.Voix) Voix.apres(rec);
   } catch (e) {
     if (e.name === 'AbortError') return;
@@ -617,16 +657,9 @@ async function transcribe(rec, suite) {
     await Base.save(rec);
   }, async () => {
     if (suite) { if (await addSuite(rec, P, n, false) && window.Voix) Voix.apres(rec, suite); return; }
-    // L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète.
-    delete rec.partial; rec.heard = n;
-    if (!found.length) { Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return; }
-    guessVoices(found, rec.combien); rec.guessed = rec.combien !== 1; enoughNames(rec);
-    rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
-    chapters(rec);
-    await Base.save(rec);
-    refreshRow(rec);
-    const i = DATA.findIndex(d => d.rec === rec);
-    if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '' });
+    delete rec.partial;
+    if (!found.length) { rec.heard = n; Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return; }
+    await remplace(rec, found, () => { rec.heard = n; guessVoices(found, rec.combien); rec.guessed = rec.combien !== 1; enoughNames(rec); });
     if (window.Voix) Voix.apres(rec);
   });
 }
@@ -710,9 +743,23 @@ function chapters(rec) {
 }
 
 // ---------- Lecture vocale : l’état de l’enregistrement est annoncé à chaque changement ----------
+// Un seul onglet à la fois (`Onglet`, moteur.js) : l'écran de celui qui n'a pas la main.
+const AILLEURS = '<div class="phone"><div class="screen"><div class="scroll center" style="display:flex;flex-direction:column;justify-content:center;gap:14px" role="alert"><h2>L’appli est déjà ouverte ailleurs</h2><p>Elle ne marche que dans un onglet à la fois, pour que vos corrections ne s’effacent pas entre elles.</p><p class="mut">Fermez l’autre onglet ou l’autre fenêtre, puis touchez « Réessayer ». Vos interviews ne sont pas touchées.</p><button class="btn" onclick="location.reload()">Réessayer</button></div></div></div>';
+Onglet.onPerdu = () => {   // cet onglet dormait : un autre a pris la suite
+  Base.ferme = Reel.ailleurs = true;
+  stopRetry(); Micro.cancel(); stopJob(); Lecteur.stop(); clearTimeout(ficheTimer); clearTimeout(editTimer); Corbeille.list = [];
+  Object.assign(S, { live: false, ready: false, edit: null, qui: null, neuf: null, sheet: null });
+  if (Micro.r) Micro.close().catch(() => {}).then(() => { Micro.r = null; });
+  draw();
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { interrompt(); return; }   // la dernière lettre tapée est écrite avant que l'onglet s'endorme
+  if (Reel.ailleurs && navigator.locks && navigator.locks.query) navigator.locks.query().then(q => { if (!q.held.some(l => l.name === Onglet.NOM)) location.reload(); }).catch(() => {});
+});
 let spoken = '';
 const plainDraw = draw;
 draw = () => {
+  if (Reel.ailleurs) { stage.innerHTML = AILLEURS; return fit(); }
   if (!S.sheet) Reel.audioReady = null;   // libère la mémoire dès que la fiche est refermée
   plainDraw();
   const state = S.live ? (S.stopped ? 'Enregistrement arrêté.' : S.paused ? 'Enregistrement en pause.' : 'Enregistrement en cours.') : (spoken ? 'Enregistrement terminé.' : '');
@@ -753,7 +800,7 @@ const choixIci = (rec, suite) => { const k = S.choix; if (!k || k.id !== rec.id 
   if (k.t === 'combien') return `${perdu}<div id="choix" style="margin-top:12px"><div class="card pad"><b>${suite ? 'Combien de personnes parlent dans la suite' : 'Combien de personnes ont parlé'}, vous compris ?</b><span class="dit">Groq écrit le texte. Ce nombre aide ensuite l’appli à reconnaître qui parle.</span><div class="combien">${[1, 2, 3, 4, 5, 6].map(n => `<button data-act="combien" data-v="${n}" class="${rec.combien === n ? 'on' : ''}">${n}</button>`).join('')}</div><button class="textlink" data-act="combien" data-v="0" style="display:block;margin:12px auto 0;font-size:13.5px">Je ne sais pas</button></div></div>`;
   // 3 déc. 2026 (demande) : aucun service choisi d'avance ; chaque service a sa description sous son nom, et « Lancer » s'ouvre sous celui qu'on touche.
   const on = k.where, list = suite ? MODELS.voice.filter(m => ONLINE[m[0]]) : MODELS.voice;
-  return `${perdu}<div id="choix" style="margin-top:12px"><div class="card">${list.map(x => `<button class="row choixrow" data-act="where" data-v="${x[0]}" aria-pressed="${x[0] === on}"><span style="text-align:left"><b>${x[1]}</b><span class="dit">${x[2]}</span></span><span class="coche">${x[0] === on ? '✓' : ''}</span></button>`).join('')}</div></div>`; };
+  return `${perdu}<div id="choix" style="margin-top:12px"><div class="card">${list.map(x => `<button class="row choixrow" data-act="where" data-v="${x[0]}" aria-pressed="${x[0] === on}"><span style="text-align:left"><b>${x[1]}</b><span class="dit">${x[2]}</span>${ONLINE[x[0]] && rec.parts.length && !String(rec.id).startsWith('demo') && ['', 'refus'].includes(etatCle(x[0])) ? `<span class="dit" style="color:var(--warn)">🔑 ${etatCle(x[0]) ? 'Votre clé a été refusée : elle est à recoller dans Réglages.' : ONLINE[x[0]].faut}</span>` : ''}</span><span class="coche">${x[0] === on ? '✓' : ''}</span></button>`).join('')}</div></div>`; };
 // Rien n'est écrit tant qu'aucune copie n'existe (3 déc. 2026, demande).
 const dejaCopie = rec => { const t = Sauve.etat(rec); return t ? `<p class="small mut" style="margin:10px 2px 0">${t}</p>` : ''; };
 Reel.choisit = rec => !(Reel.job && Reel.job.id === rec.id) && (S.copie === rec.id || !!(S.choix && S.choix.id === rec.id));
@@ -777,7 +824,7 @@ V.process = () => {
   // ouvert, les boutons disparaissent, « Transcrire » compris. Jamais deux fiches à la fois : celle de la page s'efface si « Infos » est ouvert.
   const ici = !busy && !ouvre(rec), tag = ici ? 'div' : 'button', d = DATA[S.cur];
   return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
-  ${redo ? '' : player(rec)}${message()}
+  ${redo ? '' : player(rec, ici && rec.parts.length && !Micro.r ? '<button class="textlink continuer" data-act="again">● Continuer l’enregistrement</button>' : '')}${message()}
   ${ici && !(S.sheet && S.sheet.t === 'meta') ? `<div class="fiche">${fiche(d)}</div>` : ''}
   ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? '<p class="small mut" style="margin-top:14px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
@@ -788,13 +835,15 @@ V.process = () => {
   ${redo || ouvre(rec) ? '' : '<button class="btn suppr" data-act="delHere">Supprimer</button>'}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
 };
 
-function player(rec) {
+// « plus » : « Continuer l'enregistrement », sous le lecteur ; à côté des parties quand il y en a plusieurs, pour ne pas allonger la page.
+function player(rec, plus = '') {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
   const total = (rec.parts[part] ? rec.parts[part].ms : 0) / 1000;
   const a = Lecteur.key === rec.id + '/' + part ? Lecteur.audio : null;
   const at = a ? a.currentTime : 0;
-  return `${rec.parts.length > 1 ? `<div class="chips parts">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}">Partie ${k + 1}</button>`).join('')}</div>` : ''}
-  <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button><input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>`;
+  const cote = plus && rec.parts.length > 1;
+  return `${cote ? '<div class="cote">' : ''}${rec.parts.length > 1 ? `<div class="chips parts">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}">Partie ${k + 1}</button>`).join('')}</div>` : ''}${cote ? plus + '</div>' : ''}
+  <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button><input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>${cote ? '' : plus}`;
 }
 Reel.player = player;
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
@@ -820,9 +869,7 @@ Lecteur.onChange = () => {
 Lecteur.onEnd = (rec, k) => {
   if (k + 1 >= rec.parts.length || (Micro.r && !Micro.r.closed)) return;
   Reel.part = { id: rec.id, k: k + 1 };
-  const until = Lecteur.until;
-  if (until && until.part === k + 1 && until.t < 0.1) { Lecteur.until = null; return; }
-  Lecteur.play(rec, k + 1, 0, until).then(() => { if (current() === rec && S.screen === 'text') draw(); }).catch(() => draw());
+  Lecteur.play(rec, k + 1, 0).then(() => { if (current() === rec && S.screen === 'text') draw(); }).catch(() => draw());
 };
 
 V.ia = () => {
@@ -838,23 +885,31 @@ V.ia = () => {
 
 // Clés des services en ligne, dans Réglages : une ligne par service (activée ou non) ; un clic la déplie pour coller,
 // tester ou supprimer la clé. Les deux services peuvent être activés en même temps.
-const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc;
-  return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="small" style="color:${k ? 'var(--ok)' : 'var(--mut)'}">${k ? `✓ Activée · ${esc(k.slice(0, 4))}…${esc(k.slice(-4))}` : 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions']].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}
-  ${k ? (ask
+// 4 déc. 2026 (audit d'usage) : dans Safari sur iPhone, un cadre discret sur l'accueil invite à mettre l'appli sur l'écran d'accueil.
+// Source (webkit.org/tracking-prevention) : Safari efface ce qu'un site a écrit après 7 jours d'utilisation sans y toucher ; une appli ouverte par son
+// icône en est dispensée, et ses données sont séparées de celles de Safari : ni les interviews ni les clés ne passent de l'un à l'autre.
+const SAFARI = /iPhone|iPod/.test(navigator.userAgent) && /Version\/.*Safari\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA|DuckDuckGo|YaBrowser|Brave|FBAN|FBAV|Instagram/.test(navigator.userAgent)
+  && navigator.standalone !== true && !(typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
+const PARTAGER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3"/></svg>';
+Reel.icone = () => { let ferme = !SAFARI; try { ferme = ferme || !!localStorage.getItem('avh.icone'); } catch (e) { /* sans mémoire */ }
+  if (ferme) return '';
+  const n = DATA.filter(d => d.rec).length, cle = keyOf('groq') || keyOf('scribe');
+  return `<div class="icone"><b>Gardez l’appli sur l’écran d’accueil</b>${n ? `<button class="textlink" data-go="settings">Sauvegardez d’abord ${n > 1 ? `vos ${n} interviews` : 'votre interview'}</button>\u00a0: l’icône ne ${n > 1 ? 'les ' : 'l’'}aura pas. Puis t` : 'T'}ouchez <span style="white-space:nowrap">Partager ${PARTAGER}</span> et « Sur l’écran d’accueil ». Sinon, l’iPhone peut ${n > 1 ? 'les effacer' : n ? 'l’effacer' : 'effacer vos interviews'} après 7 jours sans ouvrir l’appli.${cle ? ' Votre clé sera à recoller.' : ''}<button class="ferme" data-act="iconeNon" aria-label="Fermer ce conseil">✕</button></div>`; };
+const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
+  const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
+  return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="small" style="color:${{ ok: 'var(--ok)', attente: 'var(--warn)', refus: 'var(--rec)' }[etat] || 'var(--mut)'}">${{ ok: '✓ Activée', attente: 'Gardée, pas encore vérifiée', refus: 'Clé refusée' }[etat] || 'Non activée'}${k ? ` · ${esc(k.slice(0, 4))}…${esc(k.slice(-4))}` : ''}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions']].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
+  ${k && etat !== 'refus' ? (ask
       ? `<span class="small" style="display:block">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
-      : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${t ? `<span class="small" style="display:block;margin-top:6px;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--warn)' : 'var(--mut)'}">${esc(t.text)}</span>` : ''}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
-    : `<input id="key-${svc}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>`}</div>` : ''}`; }).join('')}</div>`;
+      : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
+    : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '4 décembre 2026, version 6';
+const APP_DATE = '4 décembre 2026, version 7';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
   return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages</h1></div><div class="scroll">
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
-  <h3 class="section">Transcription par défaut</h3><p class="small mut" style="margin:0 2px 8px">Choisissez le mode selon la qualité attendue, le nombre de voix à distinguer et la confidentialité de vos données.</p><div class="card">${(Reel.voiceOpen ? MODELS.voice : [MODELS.voice.find(m => m[0] === Reel.settings.voice) || MODELS.voice[0]]).map(m => Reel.voiceOpen
-    ? `<button class="row" data-act="model" data-kind="voice" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2]}</span></span><span>${Reel.settings.voice === m[0] ? '✓' : ''}</span></button>`
-    : `<button class="row" data-act="voiceOpen" aria-expanded="false"><span style="text-align:left"><b>${m[1]}</b></span><span>›</span></button>`).join('')}</div>
   ${keyRows()}
   ${Sauve.settings()}
   ${HorsLigne.row()}
@@ -864,49 +919,36 @@ V.settings = () => {
 const demoSheet = sheet;
 sheet = () => {
   const k = S.sheet, rec = current();
-  const wrap = h => `<div class="sheet" data-act="close"><div data-act="none"><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h}</div></div>`;
+  const wrap = fenetre;
   if (k && k.t === 'error') return wrap(`<h2>${esc(k.title || 'Enregistrement impossible')}</h2><p class="mut" style="margin:8px 0 16px">${esc(k.text)}</p><button class="btn" data-act="close2">Compris</button>`);
   if (k && k.t === 'place') return wrap(Sauve.placeSheet());
   if (k && k.t === 'copied') return wrap(Sauve.copiedSheet(k.id));
-  if (k && k.t === 'nokey') return wrap(`<h2>Il manque la clé ${ONLINE[k.svc].name}</h2><p class="mut" style="margin:8px 0 16px">Pour transcrire via ${ONLINE[k.svc].name}, collez d’abord votre clé dans Réglages. Votre enregistrement est gardé.</p><button class="btn" data-act="keyGo" data-svc="${k.svc}">Ouvrir les Réglages</button>`);
-  if (k && k.t === 'rechap') return wrap('<h2>Recréer les chapitres ?</h2><p class="mut" style="margin:8px 0 16px">Les titres de chapitre actuels, y compris ceux que vous avez écrits, seront remplacés.</p><button class="btn" data-act="autoChapYes">Recréer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder les miens</button>');
+  if (k && k.t === 'nokey') return wrap(`<h2>Il faut une clé ${ONLINE[k.svc].name}</h2><p class="mut" style="margin:8px 0 16px">C’est un code personnel que ${ONLINE[k.svc].name} donne quand on crée un compte${k.svc === 'groq' ? ' (gratuit)' : ' (gratuit possible)'}. L’appli vous guide, et c’est à faire une seule fois. Votre enregistrement est gardé.</p><button class="btn" data-act="keyGo" data-svc="${k.svc}">Ajouter ma clé</button>`);
   if (k && k.t === 'bk' && rec) return wrap(Sauve.sheet(rec));
   if (k && k.t === 'ways' && rec) { Sauve.warm(rec); return wrap(Sauve.ways('bkOne').replace('<h3>', '<h2 style="margin-bottom:12px">').replace('</h3>', '</h2>')); }
   if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Interviews, tout en bas → Importer un enregistrement → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">« Via cet ordinateur », puis Transcrire. Modèle Whisper « small », téléchargé une fois. Le texte reste sur l’ordinateur.</span></span></div>${rec && S.screen !== 'settings' ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
-  if (k && k.t === 'export' && !rec) {
-    const row = (v, label) => `<button class="row" data-act="file" data-v="${v}"><span>${label}</span>↓</button>`;
-    return wrap(`<h2>Exporter</h2><div class="card" style="margin-top:12px"><button class="row" data-go="word"><span>Aperçu du document Word</span>›</button></div><div class="card" style="margin-top:12px">${row('docx', 'Document Word (.docx)')}${row('txt', 'Texte simple (.txt)')}</div><p class="small mut center">Démonstration : texte inventé, sans enregistrement audio.</p>`);
-  }
-  if (k && k.t === 'export' && rec) {
-    const row = (attributes, label, sign) => `<button class="row" ${attributes}><span>${label}</span>${sign}</button>`;
-    return wrap(`<h2>Exporter</h2>${rec.segs.length ? `<div class="card" style="margin-top:12px">${row('data-go="word"', 'Aperçu du document Word', '›')}</div>` : ''}
-    <div class="card" style="margin-top:12px">${rec.segs.length ? row('data-act="file" data-v="docx"', 'Document Word (.docx)', '↓') + row('data-act="file" data-v="txt"', 'Texte simple (.txt)', '↓') : ''}${row('data-act="file" data-v="audio"', Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : `Audio (${rec.parts.length} fichier${rec.parts.length > 1 ? 's' : ''})`, '↓')}</div><p class="small mut center">${PHONE ? 'L’iPhone demande où envoyer le fichier : AirDrop, Mail, Fichiers…' : 'Word et texte : le fichier arrive dans Téléchargements.'} Une fois sortis, ces fichiers ne sont plus protégés par l’application.</p>`);
-  }
   return demoSheet();
 };
 
 const entete = rec => [rec.meta[0], rec.meta[2]].filter(v => v && !v.startsWith('À préciser')).concat(new Date(rec.id).toLocaleString('fr-FR'), short(rec.ms)).join(' · ');
-async function exportFile(rec, kind) {
+// « Via mon ordinateur » : le son, à envoyer à l'ordinateur.
+async function exportFile(rec) {
   const stem = (rec.meta[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'interview').slice(0, 60);
-  const { intro, segs } = Voix.export(rec, entete(rec));
-  if (kind === 'audio') {
-    const kept = Reel.audioReady && Reel.audioReady.id === rec.id ? Reel.audioReady.files : null, files = kept || [];
-    for (let k = 0; !kept && k < rec.parts.length; k++) {
-      const blob = await Base.audio(rec, k);
-      if (blob) files.push(new File([blob], `${stem}-partie-${k + 1}.${blob.type.includes('webm') ? 'webm' : blob.type.includes('wav') ? 'wav' : blob.type.includes('mpeg') ? 'mp3' : 'm4a'}`, { type: blob.type }));
+  const kept = Reel.audioReady && Reel.audioReady.id === rec.id ? Reel.audioReady.files : null, files = kept || [];
+  for (let k = 0; !kept && k < rec.parts.length; k++) {
+    const blob = await Base.audio(rec, k);
+    if (blob) files.push(new File([blob], `${stem}-partie-${k + 1}.${blob.type.includes('webm') ? 'webm' : blob.type.includes('wav') ? 'wav' : blob.type.includes('mpeg') ? 'mp3' : 'm4a'}`, { type: blob.type }));
+  }
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); Reel.audioReady = null; return draw(); }
+    catch (e) {
+      if (e.name === 'AbortError') return;
+      // Longue lecture : l'iPhone exige un nouveau geste. Les fichiers restent prêts et le bouton le dit.
+      if (e.name === 'NotAllowedError' && !kept) { Reel.audioReady = { id: rec.id, files }; return draw(); }
     }
-    if (navigator.canShare && navigator.canShare({ files })) {
-      try { await navigator.share({ files }); Reel.audioReady = null; return draw(); }
-      catch (e) {
-        if (e.name === 'AbortError') return;
-        // Longue lecture : l'iPhone exige un nouveau geste. Les fichiers restent prêts et le bouton le dit.
-        if (e.name === 'NotAllowedError' && !kept) { Reel.audioReady = { id: rec.id, files }; return draw(); }
-      }
-    }
-    Reel.audioReady = null;
-    files.forEach(f => Fichiers.download(f, f.name));
-  } else if (kind === 'docx') await Fichiers.give(Fichiers.docx(rec.meta[1], intro, segs, rec.names), stem + '.docx');
-  else await Fichiers.give(new Blob([Fichiers.text(rec.meta[1], intro, segs, rec.names)], { type: 'text/plain;charset=utf-8' }), `${stem}.${kind}`);
+  }
+  Reel.audioReady = null;
+  files.forEach(f => Fichiers.download(f, f.name));
 }
 
 // Importe un fichier audio (par exemple enregistré sur le téléphone) comme une nouvelle interview.
@@ -967,6 +1009,13 @@ function showExamples(show) {
   else hidden.splice(0).forEach(([d, t]) => { DATA.push(d); talks.push(t); });
   S.cur = 0; S.segs = talks[0] || [];
 }
+// Avant de continuer un enregistrement : la suite se place d'après la durée de ce qui existe. Une durée restée inconnue (son importé, appli fermée
+// brutalement) est mesurée ; un repère posé dans les dernières secondes, perdues à la fermeture, est ramené à la fin de ce qui a été gardé.
+async function mesure(rec) {
+  for (const [k, p] of rec.parts.entries()) if (!p.ms) { const a = await Lecteur.load(rec, k).catch(() => null); if (a && isFinite(a.duration)) p.ms = Math.round(a.duration * 1000); }
+  rec.ms = rec.parts.reduce((sum, p) => sum + (p.ms || 0), 0);
+  rec.marks = rec.marks.map(m => Math.min(m, rec.ms));
+}
 const fail = e => { Reel.warn = 'Une erreur est survenue : ' + (e && e.message); draw(); };
 // 3 déc. 2026 : dans une démonstration, « Retranscrire l'audio » et « Sauvegarder une copie » montrent les mêmes choix que pour une vraie
 // interview ; rien ne part, et c'est dit au moment de valider.
@@ -983,6 +1032,7 @@ function demoGeste(a, el) {
   return false;
 }
 Reel.action = (a, el, i) => {
+  if (Onglet.attend) return true;   // les interviews ne sont pas encore lues
   if (Reel.busy && a !== 'jobStop') return true;   // « Arrêter » doit marcher pendant un envoi
   const rec = current(), done = p => { Reel.busy = true; Promise.resolve(p).catch(fail).finally(() => { Reel.busy = false; }); return true; };
   if (!rec && S.screen === 'text' && DATA[S.cur] && demoGeste(a, el)) return true;
@@ -990,7 +1040,7 @@ Reel.action = (a, el, i) => {
   // Le bouton rouge « Démarrer » démarre vraiment : une fois touché, on peut poser le téléphone.
   if (a === 'start' || a === 'go') return done(record(null, true));
   if (a === 'quick') return done(record(null, false));
-  if (a === 'again' && rec) { if (!Micro.r || (Micro.r.closed && Micro.r.interview.id !== rec.id)) Reel.suite = { id: rec.id, parts: rec.parts.length, marks: rec.marks.length }; S.sheet = null; return done(record(rec, true)); }
+  if (a === 'again' && rec) { if (!Micro.r || (Micro.r.closed && Micro.r.interview.id !== rec.id)) Reel.suite = { id: rec.id, parts: rec.parts.length, marks: rec.marks.length }; S.sheet = null; return done(mesure(rec).then(() => record(rec, true))); }
   if (a === 'back') { S.screen = 'record'; draw(); return true; }
   if (a === 'pause') { if (S.paused) Micro.resume(); else Micro.pause(); S.paused = !S.paused; draw(); return true; }
   if (a === 'stop') return done(Micro.close().then(() => { S.stopped = true; draw(); }));
@@ -998,7 +1048,7 @@ Reel.action = (a, el, i) => {
   if (a === 'finish') return done(finish());
   // 3 déc. 2026 (question) : en pause, le temps n'avance pas ; les repères tombaient tous au même endroit. Un double appui n'en pose qu'un.
   if (a === 'mark' && (S.paused || !Micro.r || Micro.r.before + Micro.elapsed(Micro.r) - (Micro.r.interview.marks[Micro.r.interview.marks.length - 1] ?? -1e9) < 1000)) return true;
-  if (a === 'mark') { Micro.r.interview.marks.push(Micro.r.before + Micro.elapsed(Micro.r)); }
+  if (a === 'mark') { Micro.r.interview.marks.push(Micro.r.before + Micro.elapsed(Micro.r)); Base.save(Micro.r.interview).catch(() => {}); }   // écrit tout de suite : gardé même si l'appli est fermée brutalement
   if (a === 'discardYes') {
     // « live » : la demande vient de l’enregistrement en cours (son écran ou son bandeau), pas d’une interview ouverte.
     if (S.sheet && S.sheet.live && Micro.r) { stopRetry(); Micro.cancel(); starting = null; const r = Micro.r.interview, suite = Reel.addition(); return done(Micro.close().then(() => { Micro.r = null; S.live = false; S.stopped = false; return suite ? dropSuite(r, suite) : remove(row(r)); })); }
@@ -1020,31 +1070,25 @@ Reel.action = (a, el, i) => {
   if (a === 'places') { Reel.settings.places = !Reel.settings.places; remember(); draw(); return true; }
   if (a === 'examples') { showExamples(!Reel.examples); Reel.settings.demo = Reel.examples; remember(); draw(); return true; }
   if (a === 'model') { Reel.settings[el.dataset.kind] = el.dataset.v; remember(); Reel.voiceOpen = false; if (el.dataset.v === 'computer') S.sheet = { t: 'later' }; draw(); return true; }
-  if (a === 'keySave') { Reel.keyDraft = ''; const svc = el.dataset.svc, f = document.getElementById('key-' + svc), v = f ? f.value.trim() : ''; if (v) { try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { /* sans mémoire */ } } draw(); return true; }
+  if (a === 'keySave') { const svc = el.dataset.svc, f = document.getElementById('key-' + svc), v = f ? f.value.replace(/\s+/g, '') : '', non = t => { (Reel.keyTest = Reel.keyTest || {})[svc] = { ok: false, text: t }; draw(); const x = document.getElementById('key-' + svc); if (x) x.focus(); return true; };
+    if (!v) return non('Collez d’abord votre clé dans le cadre ci-dessus.');
+    if (/[^\x21-\x7e]/.test(v)) return non(`Ce texte n’est pas une clé : elle commence par « ${ONLINE[svc].hint.slice(0, -1)} », sans accent.`);
+    try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { return non('La clé n’a pas pu être gardée sur ce téléphone : la mémoire de l’appli est pleine ou fermée.'); }
+    Reel.keyDraft = ''; Reel.keyTab = null; if (f) f.value = f.defaultValue; noteCle(svc, 'attente'); testeCle(svc); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
-  if (a === 'keyGo') { Object.assign(Reel, { keyOpen: el.dataset.svc, keyTab: 'steps', keyAsk: null, keyDraft: '' }); Object.assign(S, { sheet: null, screen: 'settings' }); draw(); const f = document.getElementById('key-' + el.dataset.svc); if (f) f.scrollIntoView({ block: 'center' }); return true; }
-  if (a === 'keyOpen') { Reel.keyOpen = Reel.keyOpen === el.dataset.svc ? null : el.dataset.svc; Reel.keyAsk = null; Reel.keyTab = null; Reel.keyDraft = ''; draw(); return true; }
+  // De retour sur l'interview, le service choisi est toujours coché : il ne reste qu'à lancer.
+  if (a === 'keyBack') { const b = Reel.retourCle, n = b ? DATA.findIndex(d => d.rec && d.rec.id === b.id) : -1; Reel.retourCle = null;
+    if (n < 0) { S.screen = 'home'; draw(); return true; }
+    Object.assign(S, { cur: n, segs: talks[n], names: [...DATA[n].rec.names], sheet: null, copie: 0, screen: b.screen, choix: b.choix }); montreChoix(); return true; }
+  if (a === 'keyGo') { Reel.retourCle = rec && ICI() ? { id: rec.id, svc: el.dataset.svc, screen: S.screen, choix: S.choix } : null; Object.assign(Reel, { keyOpen: el.dataset.svc, keyTab: 'steps', keyAsk: null, keyDraft: '' }); Object.assign(S, { sheet: null, screen: 'settings' }); draw(); const f = document.getElementById('key-' + el.dataset.svc); if (f) f.scrollIntoView({ block: 'center' }); return true; }
+  if (a === 'keyOpen') { Reel.keyOpen = Reel.keyOpen === el.dataset.svc ? null : el.dataset.svc; Reel.keyAsk = null; Reel.keyTab = null; Reel.keyDraft = ''; if (Reel.keyTest) delete Reel.keyTest[el.dataset.svc]; draw(); return true; }
   if (a === 'keyTab') { const f = document.querySelector('[id^="key-"]'); Reel.keyDraft = f ? f.value : ''; Reel.keyTab = Reel.keyTab === el.dataset.v ? null : el.dataset.v; draw(); return true; }
   if (a === 'keyInfo') { Reel.keyInfo = Reel.keyInfo === el.dataset.svc ? null : el.dataset.svc; draw(); return true; }
-  if (a === 'voiceOpen') { Reel.voiceOpen = !Reel.voiceOpen; draw(); return true; }
+  if (a === 'iconeNon') { try { localStorage.setItem('avh.icone', '1'); } catch (e) { /* sans mémoire */ } draw(); return true; }
   if (a === 'importInfo') { Reel.importInfo = !Reel.importInfo; draw(); return true; }
   if (a === 'keyKeep') { Reel.keyAsk = null; draw(); return true; }
-  if (a === 'keyTest') {
-    // Question gratuite au service (aucun son n'est envoyé).
-    const svc = el.dataset.svc, o = ONLINE[svc], set = v => { (Reel.keyTest = Reel.keyTest || {})[svc] = v; };
-    set({ text: 'Test en cours…' }); draw();
-    fetch(o.check, { headers: o.auth(keyOf(svc)) })
-      .then(r => set(r.ok ? { ok: true, text: `✓ ${o.name} accepte cette clé.` } : r.status === 401 || r.status === 403 ? { ok: false, text: svc === 'scribe' ? 'Le test n’a pas abouti. Si votre clé est limitée à « Speech to Text », c’est normal : essayez de transcrire. Sinon, collez-la de nouveau, en entier.' : `${o.name} refuse cette clé : supprimez-la et collez-la de nouveau, en entier.` } : { ok: false, text: `${o.name} a répondu ${r.status} : réessayez dans un moment.` }))
-      .catch(() => set({ ok: false, text: `${o.name} est injoignable : vérifiez la connexion Internet (le mode Avion la coupe).` }))
-      .then(() => draw());
-    return true;
-  }
+  if (a === 'keyTest') { testeCle(el.dataset.svc); return true; }
   if (a === 'jobStop') { stopJob('Calcul arrêté.'); draw(); return true; }
-  if (a === 'file' && !rec) {
-    const d = DATA[S.cur], stem = d[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60), intro = `${d[0]} · ${d[2]} · ${d[3]} · ${d[4]}`;
-    Fichiers.give(el.dataset.v === 'docx' ? Fichiers.docx(d[1], intro, S.segs, S.names) : new Blob([Fichiers.text(d[1], intro, S.segs, S.names)], { type: 'text/plain;charset=utf-8' }), `${stem}.${el.dataset.v}`);
-    return true;
-  }
   if (!rec) return false;
   if (a === 'suite' || a === 'transcribe') { const suite = a === 'suite', k = S.choix;
     S.choix = ICI() && k && k.id === rec.id && k.suite === suite ? null : { id: rec.id, t: 'choix', suite };
@@ -1063,14 +1107,6 @@ Reel.action = (a, el, i) => {
   if (a === 'translate') { translate(rec); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
   if (a === 'where') { rec.where = el.dataset.v; if (S.choix) S.choix = { ...S.choix, where: rec.where }; return done(Base.save(rec).then(() => draw())); }
-  if (a === 'lang') { rec.lang = el.dataset.v; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
-  if (a === 'autoChap' && S.segs.some(g => g.ch)) { S.sheet = { t: 'rechap' }; draw(); return true; }
-  if (a === 'autoChap' || a === 'autoChapYes') { memo();
-    S.sheet = null;
-    if (!chapters(rec)) Reel.warn = 'Interview trop courte pour être découpée en chapitres (moins de 5 minutes environ).';
-    return done(Base.save(rec).then(() => { refreshRow(rec); draw(); }));
-  }
-  if (a === 'fav') { const same = Sauve.status(rec) === 'ok'; rec.fav = !rec.fav; if (same) rec.backup.stamp = Sauve.stamp(rec); S.sheet = null; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'markPlay') {
     let t = rec.marks[i], k = 0;
     while (k < rec.parts.length - 1 && t > rec.parts[k].ms) t -= rec.parts[k++].ms;
@@ -1079,7 +1115,7 @@ Reel.action = (a, el, i) => {
   }
   if (a === 'ready') { rec.ready = !rec.ready; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'useTitle') { rec.meta[1] = rec.ai.titre.text.split('\n')[0].replace(/^["«\s]+|["»\s.]+$/g, '').slice(0, 120); return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
-  if (a === 'file') return done(exportFile(rec, el.dataset.v));
+  if (a === 'file') return done(exportFile(rec));
   if (a === 'part') { Lecteur.stop(); Reel.part = { id: rec.id, k: i }; draw(); return true; }
   if (a === 'play') {
     const k = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
@@ -1087,27 +1123,43 @@ Reel.action = (a, el, i) => {
     if (Lecteur.key === rec.id + '/' + k && !Lecteur.audio.paused) { Lecteur.audio.pause(); return true; }
     return done(Lecteur.play(rec, k));
   }
-  if (a === 'listen2') { S.sheet = null; a = 'listen'; }
-  if (a === 'listen') {
-    const g = S.segs[S.sel];
-    Reel.part = { id: rec.id, k: g.part }; Lecteur.stop(); draw();
-    // 3 déc. 2026 (demande) : la lecture s'arrête dès que quelqu'un d'autre parle (dans l'ordre du son, même si des passages ont été déplacés)
-    const next = S.segs.filter(x => x.start !== undefined && x.s !== g.s && (x.part > g.part || x.part === g.part && x.start > g.start)).sort((x, y) => x.part - y.part || x.start - y.start)[0];
-    return done(Lecteur.play(rec, g.part, g.start, next ? { part: next.part, t: next.start } : null));
-  }
   return false;
 };
-// La fiche de la page « Transcrire » : gardée à chaque lettre, sans bouton. Le lieu n'est cherché qu'une fois le champ quitté (`change`).
+// La fiche, dans la page « Transcrire » comme dans la fenêtre ouverte depuis le texte : gardée à chaque lettre, sans bouton. Le lieu n'est cherché qu'une fois le champ quitté (`change`).
 let ficheTimer = 0;
-const surFiche = e => (e.target.id === 'm1' || e.target.id === 'm2') && !S.sheet && S.screen === 'process' && current();
-document.addEventListener('input', e => { const rec = surFiche(e); if (!rec) return;
-  const d = DATA[S.cur], v = e.target.value.trim();
-  if (e.target.id === 'm1') { d[1] = v || titreAuto(rec.id); const t = document.querySelector('.headcard .subject'); if (t) t.textContent = d[1]; } else d[2] = v || 'À préciser : lieu';
+const surFiche = e => (e.target.id === 'm1' || e.target.id === 'm2') && (S.sheet ? S.sheet.t === 'meta' : S.screen === 'process') && DATA[S.cur];
+document.addEventListener('input', e => { const d = surFiche(e); if (!d) return;
+  const rec = d.rec, v = e.target.value.trim();
+  if (e.target.id === 'm1') { d[1] = v || (rec ? titreAuto(rec.id) : d[1]); const t = rec && document.querySelector('.headcard .subject'); if (t) t.textContent = d[1]; } else d[2] = v || 'À préciser : lieu';
   const dit = document.querySelector(`.cases [data-i="${e.target.id === 'm1' ? 1 : 2}"] span`); if (dit) dit.textContent = caseDit(d, e.target.id === 'm1' ? 1 : 2);
+  if (!rec) return;   // démonstration : rien à écrire sur l'appareil
   rec.meta = [whoIn(rec), d[1], d[2]];
   clearTimeout(ficheTimer); ficheTimer = setTimeout(() => Base.save(rec).catch(fail), 300); });
 document.addEventListener('change', e => { if (surFiche(e)) Reel.sync(true).catch(fail); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && surFiche(e)) e.target.blur(); });
+// Pendant la saisie : ✓ (ou la touche du clavier) valide, ✕ remet ce qu'il y avait avant. Comme chaque lettre est déjà gardée, l'état d'avant est
+// noté à l'entrée dans le champ, avec la photo choisie d'après le titre ou le lieu, et réécrit sur l'appareil.
+document.addEventListener('focusin', e => { const d = surFiche(e); if (!d) return;
+  const id = e.target.id, n = id === 'm1' ? 1 : 2, rec = d.rec;
+  if (!S.saisie || S.saisie.id !== id || S.saisie.k !== cleFiche(d)) S.saisie = { id, n, k: cleFiche(d), champ: e.target.value, texte: d[n], photo: d[9], auto: rec && rec.auto, lieu: rec && rec.placeImg };
+  e.target.parentNode.classList.add('saisie'); });
+// Le court délai laisse passer l'appui sur ✓ ou ✕ si l'iPhone quitte le champ avant, et un simple réaffichage de la page.
+document.addEventListener('focusout', e => { const s = S.saisie; if (!s || e.target.id !== s.id) return;
+  setTimeout(() => { const x = document.activeElement; if (S.saisie !== s || (x && x.id === s.id)) return; S.saisie = null; const f = document.getElementById(s.id); if (f) f.parentNode.classList.remove('saisie'); }, 300); });
+for (const t of ['pointerdown', 'mousedown']) document.addEventListener(t, e => { if (e.target.closest && e.target.closest('.field button')) e.preventDefault(); });   // le clavier ne se ferme pas avant l'appui
+function finSaisie(garde) {
+  const s = S.saisie, f = s && document.getElementById(s.id), d = DATA[S.cur]; S.saisie = null;
+  if (!s || !f || s.k !== cleFiche(d)) return;
+  f.parentNode.classList.remove('saisie');
+  if (!garde) {
+    clearTimeout(ficheTimer); f.value = s.champ; d[s.n] = s.texte; d[9] = s.photo;
+    const rec = d.rec, t = document.querySelector('.headcard .subject'), dit = document.querySelector(`.cases [data-i="${s.n}"] span`);
+    if (rec) { rec.auto = s.auto; rec.placeImg = s.lieu; rec.meta = [whoIn(rec), d[1], d[2]]; if (s.n === 1 && t) t.textContent = d[1]; Base.save(rec).then(() => refreshRow(rec)).catch(fail); }
+    if (dit) dit.textContent = caseDit(d, s.n);
+  }
+  f.blur();
+  if (garde) Reel.sync(true).catch(fail);
+}
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (surFiche(e)) { e.preventDefault(); finSaisie(true); } else if (/^key-/.test(e.target.id || '')) document.querySelector('[data-act="keySave"]').click(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'question') Reel.question = e.target.value;
   if (e.target.id === 'seek') {
@@ -1169,6 +1221,7 @@ const HorsLigne = {
 
 // Au démarrage : retrouver les interviews enregistrées, y compris après une fermeture brutale.
 Reel.ready = (async () => {
+  if (!await Onglet.prendre()) { Reel.ailleurs = true; return draw(); }
   try {
     await Base.open();
     await Base.recover();
