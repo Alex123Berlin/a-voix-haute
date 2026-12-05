@@ -809,12 +809,13 @@ const montreChoix = () => { draw(); const b = document.getElementById('choix'), 
   else if (b) b.scrollIntoView({ block: 'nearest' }); };
 const motCopie = rec => Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin:8px 2px 0" role="status">${esc(Sauve.note)}</p>` : '';
 // 4 déc. 2026 (demande) : la page du texte finit comme celle d'avant la transcription. Les boutons laissent la place au texte pendant une
-// modification ou une transcription. 5 déc. 2026 (demande) : d'abord seulement [Options] [✓] ; « Options » montre au-dessus Retranscrire,
-// Sauvegarder une copie et Supprimer, sans déplacer le ✓.
+// modification ou une transcription. 5 déc. 2026 (demande) : d'abord seulement [Options] [✓] ; « Options » montre au-dessus Retranscrire et
+// Sauvegarder une copie, et laisse sa place à Supprimer, sans déplacer le ✓.
 Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.id === rec.id)) return '';
   if (!String(rec.id).startsWith('demo')) Sauve.avance(rec);
   const o = !!S.options;
-  return `<div class="pied fixe">${o ? `<button class="btn" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier')}<button class="btn suppr" data-act="delHere">Supprimer</button>` : ''}${motCopie(rec)}<div class="valrang"><button class="btn soft options" data-act="options" aria-expanded="${o}">Options <i aria-hidden="true">${o ? '▾' : '▴'}</i></button>${coche(o)}</div></div>`; };
+  // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
+  return `<div class="pied fixe">${o ? `<button class="btn" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier')}` : ''}${motCopie(rec)}<div class="valrang">${o ? '<button class="btn suppr" data-act="delHere">Supprimer</button>' : '<button class="btn options" data-act="options" aria-expanded="false">Options</button>'}${coche(o)}</div></div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();

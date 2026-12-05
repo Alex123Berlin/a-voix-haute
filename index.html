@@ -344,7 +344,7 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 /* 5 déc. 2026 (demandes) : le ✓ vert à droite de « Supprimer », d'« Options » et de « Revenir en arrière » ; il ne change jamais de place. */
 .valrang{display:flex;gap:8px;align-items:stretch;min-height:44px;margin-top:12px}.valrang>.btn{flex:1;min-width:0;margin:0!important}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}.pied.fixe .valrang,.retour .valrang{margin-top:8px}
 .valide{flex:none;width:52px;border-radius:16px;background:#157a48;color:#fff;display:grid;place-items:center;cursor:pointer}.valide svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
-.btn.options[aria-expanded=true]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--acc)}.btn.options i{font-style:normal;font-size:12px}
+/* 5 déc. 2026 : « Options » a le dessin de « Retranscrire » ; dans la rangée du ✓, le bord de « Supprimer » est un trait dessiné, pour que les deux aient la même hauteur */.valrang>.btn.suppr{border:0;box-shadow:inset 0 0 0 1px var(--rec)}
 /* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. « Continuer l'enregistrement » en haut, à gauche du bouton rouge. */
 p.remplace{font-size:17px;font-weight:700;line-height:1.3;color:var(--ink)}
 .nav .continuer{margin:0;padding:0 2px;min-height:44px;font-size:13px;white-space:nowrap;text-decoration:none}.nav .continuer b{color:var(--rec)}
