@@ -423,9 +423,10 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     const n = Sauve.mine().length, e = Sauve.est;
     if (!n || !Sauve.measuredAt) return '';
     const t = Sauve.total(), q = e && e.quota, p = q ? Math.min(100, t / q * 100) : 0, dit = p < 1 ? '< 1 %' : `${Math.round(p)} %`;
-    // 4 déc. 2026, le soir (demande) : la place n'est plus dans le bouton ; elle est dessous, sans cadre, avec son titre.
-    return q ? `<div class="espace"><b>Espace disque disponible sur l’application</b><div class="jauge" role="img" aria-label="${Sauve.mo(t)} utilisés, ${Sauve.mo(q - t)} disponibles"><i><b style="width:${p.toFixed(2)}%"></b></i><span>${Sauve.mo(t)} utilisés (${dit})</span><span>${Sauve.mo(q - t)} disponibles</span></div></div>`
-      : `<div class="espace"><b>Espace utilisé par vos interviews</b><span>${Sauve.mo(t)}</span></div>`;
+    // 4 déc. 2026, le soir (demande) : la place n'est plus dans le bouton. 5 déc. 2026 (demande) : section « Espace disque » à part, tout en bas
+    // des Réglages, la barre dans un cadre comme « Affichage » (V.settings, moteur/ecrans.js) ; le titre de la section suffit.
+    return q ? `<div class="espace"><div class="jauge" role="img" aria-label="${Sauve.mo(t)} utilisés, ${Sauve.mo(q - t)} disponibles"><i><b style="width:${p.toFixed(2)}%"></b></i><span>${Sauve.mo(t)} utilisés (${dit})</span><span>${Sauve.mo(q - t)} disponibles</span></div></div>`
+      : `<div class="espace"><b>Utilisé par vos interviews</b><span>${Sauve.mo(t)}</span></div>`;
   },
   listCard() {
     const list = Sauve.todo(), busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
@@ -438,7 +439,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
     return `<div class="card" id="bk-liste"><div class="row"><span style="text-align:left;flex:1;min-width:0"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} interview${s(list.length)} non sauvegardée${s(list.length)}` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span></span></div>
     ${list.length || wait || busy || note ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
       : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} fichiers` : 'Choisir où le ranger'}</button>`
-      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>${Sauve.room()}`;
+      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
   },
   // Bloc des Réglages
   settings() {

@@ -516,11 +516,11 @@ async function addSuite(rec, P, n, listened) {
 async function remplace(rec, found, change) {
   const ici = current() === rec;
   if (ici) { if (S.edit) { if (!S.edit.raw.trim()) interrompt(); else endEdit(); } S.qui = null; }   // ce qui est en train d'être tapé entre d'abord dans l'ancien texte
-  const l = HISTO.get(rec.segs) || [];
+  const l = HISTO.get(rec.segs) || [], avant = rec.segs;
   if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
   change();
   rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
-  chapters(rec);
+  reporteChapitres(avant, rec.segs);
   HISTO.set(rec.segs, l);
   refreshRow(rec);
   if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '', sheet: S.sheet && ['fix', 'chap'].includes(S.sheet.t) ? null : S.sheet });   // ces fenêtres montraient l'ancien texte
@@ -711,37 +711,16 @@ function checkQuotes(text, rec) {
   }).join('');
 }
 
-// ---------- Chapitres automatiques ----------
-// Calcul immédiat, sans modèle : un chapitre toutes les 3 minutes environ, nommé d'après les mots
-// qui reviennent dans ce passage plus que dans le reste de l'interview.
-const COMMON = new Set('alors aussi autre autres avant avec avoir avait avons avez beaucoup comme dans depuis donc elle elles encore entre etait etaient etre faire fait leur leurs mais meme notre nous parce pendant plus pour pourquoi quand quel quelle quelque quelques sans sera sont tous tout toute toutes tres votre vous cela cette ceux chez comment dont vraiment toujours jamais aujourd apres peut peux veux voila chose choses about after because before being could every from have their there these they this those were what when where which with would your really think thing things'.split(' '));
-function chapters(rec) {
-  const segs = rec.segs, sec = g => { const [m, s] = g.t.split(':').map(Number); return m * 60 + s; };
-  segs.forEach(g => { delete g.ch; });
-  const total = segs.length ? sec(segs[segs.length - 1]) : 0, count = Math.min(12, Math.round(total / 180));
-  if (segs.length < 8 || count < 2) return 0;
-  const starts = [0];
-  for (let k = 1; k < count; k++) {
-    const target = total * k / count;
-    let best = -1;
-    segs.forEach((g, i) => { if (i > starts[starts.length - 1] + 1 && (best < 0 || Math.abs(sec(g) - target) < Math.abs(sec(segs[best]) - target))) best = i; });
-    if (best > 0) starts.push(best);
-  }
-  const groups = starts.map((from, k) => segs.slice(from, starts[k + 1] ?? segs.length));
-  const words = groups.map(group => {
-    const seen = new Map();
-    for (const w of group.map(g => g.x).join(' ').match(/\p{L}{5,}/gu) || []) {
-      const key = norm(w);
-      if (!COMMON.has(key)) seen.set(key, { n: (seen.get(key)?.n || 0) + 1, w: seen.get(key)?.w || w.toLowerCase() });
-    }
-    return seen;
+// ---------- Chapitres ----------
+// 5 déc. 2026 (demande) : plus de chapitres automatiques (un toutes les 3 minutes, nommés d'après deux mots fréquents : peu utiles).
+// Les chapitres se posent à la main (« Ajouter des chapitres », en mode Modifier). Après « Retranscrire », chacun est reporté sur le
+// nouveau passage le plus proche dans le temps, dans la même partie de l'enregistrement.
+function reporteChapitres(anciens, nouveaux) {
+  anciens.filter(g => g.ch && g.start !== undefined).forEach(g => {
+    let best = null;
+    nouveaux.forEach(n => { if (n.start !== undefined && (n.part || 0) === (g.part || 0) && (!best || Math.abs(n.start - g.start) < Math.abs(best.start - g.start))) best = n; });
+    if (best) best.ch = best.ch ? best.ch + ' · ' + g.ch : g.ch;
   });
-  groups.forEach((group, k) => {
-    const title = [...words[k]].map(([key, v]) => [v.w, v.n * Math.log(1 + groups.length / words.filter(m => m.has(key)).length)])
-      .sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]).join(', ');
-    group[0].ch = title ? title[0].toUpperCase() + title.slice(1) : `Partie ${k + 1}`;
-  });
-  return groups.length;
 }
 
 // ---------- Lecture vocale : l’état de l’enregistrement est annoncé à chaque changement ----------
@@ -763,7 +742,9 @@ const plainDraw = draw;
 draw = () => {
   if (Reel.ailleurs) { stage.innerHTML = AILLEURS; return fit(); }
   if (!S.sheet) Reel.audioReady = null;   // libère la mémoire dès que la fiche est refermée
+  const t0 = document.querySelector('.tete.seule'), haut = t0 ? t0.scrollTop : -1, cale = t0 ? t0.style.paddingBottom : '';
   plainDraw();
+  const t1 = haut >= 0 && document.querySelector('.tete.seule'); if (t1) { t1.style.paddingBottom = cale; t1.scrollTop = haut; }   // un service coché : l'avertissement reste en haut
   const state = S.live ? (S.stopped ? 'Enregistrement arrêté.' : S.paused ? 'Enregistrement en pause.' : 'Enregistrement en cours.') : (spoken ? 'Enregistrement terminé.' : '');
   const text = [state, S.live ? Reel.warn : ''].filter(Boolean).join(' '), zone = document.getElementById('announce');
   if (text !== spoken && zone) zone.textContent = text;
@@ -794,8 +775,10 @@ const choose = (kind) => { const m = modelName(kind, Reel.settings[kind]); retur
 // 3 déc. 2026 (demande) : un seul choix visible ; un appui l'ouvre, et chaque mode touché montre sa description.
 // 3 déc. 2026 (demandes) : « Transcrire » et « Retranscrire » demandent combien de personnes ont parlé, puis avec quel service. Les deux
 // questions s'affichent sous le bouton, comme les choix de « Sauvegarder une copie » ; un second appui referme.
+// 5 déc. 2026 (demande) : cet avertissement en gros et en gras ; « Retranscrire » le fait venir tout en haut de l'écran (`montreChoix`).
+const REMPLACE = '<p class="remplace" style="margin:10px 2px 0">La transcription actuelle et vos corrections seront remplacées.</p>';
 const choixIci = (rec, suite) => { const k = S.choix; if (!k || k.id !== rec.id || k.suite !== suite) return '';
-  const perdu = S.screen === 'text' && !suite ? '<p class="small mut" style="margin:10px 2px 0">La transcription actuelle et vos corrections seront remplacées.</p>' : '';
+  const perdu = S.screen === 'text' && !suite ? REMPLACE : '';
   // 3 déc. 2026 (demande) : cette question ne vient qu'avec Groq, après « Lancer la transcription ». Groq n'a pas de réglage pour la recevoir :
   // le nombre sert juste après, quand l'appli compare elle-même les voix. ElevenLabs distingue les voix sans cette aide.
   if (k.t === 'combien') return `${perdu}<div id="choix" style="margin-top:12px"><div class="card pad"><b>${suite ? 'Combien de personnes parlent dans la suite' : 'Combien de personnes ont parlé'}, vous compris ?</b><span class="dit">Groq écrit le texte. Ce nombre aide ensuite l’appli à reconnaître qui parle.</span><div class="combien">${[1, 2, 3, 4, 5, 6].map(n => `<button data-act="combien" data-v="${n}" class="${rec.combien === n ? 'on' : ''}">${n}</button>`).join('')}</div><button class="textlink" data-act="combien" data-v="0" style="display:block;margin:12px auto 0;font-size:13.5px">Je ne sais pas</button></div></div>`;
@@ -812,16 +795,26 @@ const ouvre = rec => S.copie === rec.id || !!(S.choix && S.choix.id === rec.id);
 // 4 déc. 2026 (demande) : le bouton qui valide est toujours là, au-dessus de « Revenir en arrière », quel que soit le choix (gris tant que rien
 // n'est choisi). Toucher un choix le coche, sans changer sa forme. Seule la question « combien de personnes » (Groq) répond d'un appui.
 const valider = rec => S.copie === rec.id ? Sauve.valider(rec) : S.choix.t === 'choix' ? `<button class="btn" data-act="lancer" ${S.choix.where ? '' : 'disabled'}>Lancer la transcription</button>` : '';
-const retour = rec => Reel.choisit(rec) ? `<div class="retour">${valider(rec)}<button class="btn soft" data-act="bkClose">Revenir en arrière</button></div>` : '';
+// 5 déc. 2026 (demandes) : un ✓ vert à droite de « Supprimer », d'« Options » et de « Revenir en arrière », toujours à la même place.
+// Quelque chose est ouvert : il le referme. Tout est fermé : il ramène à la liste des interviews.
+const COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
+const coche = ouvert => `<button class="valide" ${ouvert ? 'data-act="valide"' : 'data-go="home"'} aria-label="Valider">${COCHE}</button>`;
+const retour = rec => Reel.choisit(rec) ? `<div class="retour">${valider(rec)}<div class="valrang"><button class="btn soft" data-act="bkClose">Revenir en arrière</button>${coche(true)}</div></div>` : '';
 Reel.retour = retour;
 const ICI = () => S.screen === 'text' || S.screen === 'process';   // les deux pages où les choix s'ouvrent sous leur bouton
-const montreChoix = () => { draw(); const b = document.getElementById('choix'); if (b) b.scrollIntoView({ block: 'nearest' }); };
+const montreChoix = () => { draw(); const b = document.getElementById('choix'), m = document.querySelector('p.remplace'), z = m && m.closest('.tete,.scroll');
+  // 5 déc. 2026 (demande) : l'avertissement tout en haut. S'il n'y a pas assez à faire défiler dessous, une marge est ajoutée en bas.
+  if (b && z) { z.style.paddingBottom = ''; const monte = (m.getBoundingClientRect().top - z.getBoundingClientRect().top) / zoom() - 8, manque = monte - (z.scrollHeight - z.clientHeight - z.scrollTop);
+    if (manque > 0 && z.matches('.tete')) z.style.paddingBottom = Math.ceil(manque) + 'px'; z.scrollTop += monte; z.scrollTop += (m.getBoundingClientRect().top - z.getBoundingClientRect().top) / zoom() - 8; }
+  else if (b) b.scrollIntoView({ block: 'nearest' }); };
 const motCopie = rec => Sauve.noteId === rec.id && Sauve.note ? `<p class="small mut" style="margin:8px 2px 0" role="status">${esc(Sauve.note)}</p>` : '';
-// 4 déc. 2026 (demande) : la page du texte finit comme celle d'avant la transcription : les trois mêmes boutons, au même endroit. Ils laissent
-// la place au texte pendant une modification ou une transcription.
+// 4 déc. 2026 (demande) : la page du texte finit comme celle d'avant la transcription. Les boutons laissent la place au texte pendant une
+// modification ou une transcription. 5 déc. 2026 (demande) : d'abord seulement [Options] [✓] ; « Options » montre au-dessus Retranscrire,
+// Sauvegarder une copie et Supprimer, sans déplacer le ✓.
 Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.id === rec.id)) return '';
   if (!String(rec.id).startsWith('demo')) Sauve.avance(rec);
-  return `<div class="pied fixe"><button class="btn" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier')}${motCopie(rec)}<button class="btn suppr" data-act="delHere">Supprimer</button></div>`; };
+  const o = !!S.options;
+  return `<div class="pied fixe">${o ? `<button class="btn" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier')}<button class="btn suppr" data-act="delHere">Supprimer</button>` : ''}${motCopie(rec)}<div class="valrang"><button class="btn soft options" data-act="options" aria-expanded="${o}">Options <i aria-hidden="true">${o ? '▾' : '▴'}</i></button>${coche(o)}</div></div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -831,18 +824,20 @@ V.process = () => {
   // 4 déc. 2026 (demandes) : la fiche est dans la page, à la place de « Donner un nom… » ; elle se garde à chaque lettre. Dès qu'un choix est
   // ouvert, les boutons disparaissent, « Transcrire » compris. Jamais deux fiches à la fois : celle de la page s'efface si « Infos » est ouvert.
   const ici = !busy && !ouvre(rec), tag = ici ? 'div' : 'button', d = DATA[S.cur];
-  return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
-  ${redo ? '' : player(rec, ici && rec.parts.length && !Micro.r ? '<button class="textlink continuer" data-act="again">● Continuer l’enregistrement</button>' : '')}${message()}
+  // 5 déc. 2026 (demande) : « Continuer l'enregistrement » en haut, juste à gauche du bouton rouge et du logo.
+  const continuer = !redo && ici && rec.parts.length && !Micro.r ? '<button class="textlink continuer" data-act="again"><b aria-hidden="true">●</b> Continuer l’enregistrement</button>' : '';
+  return `${nav(redo ? 'text' : 'home', continuer)}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
+  ${redo ? '' : player(rec)}${message()}
   ${ici && !(S.sheet && S.sheet.t === 'meta') ? `<div class="fiche">${fiche(d)}</div>` : ''}
-  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? '<p class="small mut" style="margin-top:14px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
+  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
-  ${rec.segs.length ? '<p class="small mut" style="margin-top:6px">La transcription actuelle et vos corrections seront remplacées.</p>' : ''}`}
+  ${rec.segs.length ? REMPLACE : ''}`}
   ${!rec.parts.length || ouvre(rec) ? '' : `${Sauve.bouton(rec, 'btn soft copier')}${motCopie(rec) || dejaCopie(rec)}`}
-  ${redo || ouvre(rec) ? '' : '<button class="btn suppr" data-act="delHere">Supprimer</button>'}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
+  ${redo || ouvre(rec) ? '' : `<div class="valrang"><button class="btn suppr" data-act="delHere">Supprimer</button>${coche(false)}</div>`}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
 };
 
-// « plus » : « Continuer l'enregistrement », sous le lecteur ; à côté des parties quand il y en a plusieurs, pour ne pas allonger la page.
+// « plus » : ce qui va à côté des parties quand il y en a plusieurs (5 déc. 2026 : « Continuer l'enregistrement » est maintenant en haut).
 function player(rec, plus = '') {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
   const total = (rec.parts[part] ? rec.parts[part].ms : 0) / 1000;
@@ -913,11 +908,14 @@ V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
+  // 5 déc. 2026 (demande) : « Espace disque » est la dernière section, seulement quand la place est mesurée (Sauve.room()).
+  const reglages = Sauve.settings(), place = Sauve.room();
   return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages</h1></div><div class="scroll">
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
   ${keyRows()}
-  ${Sauve.settings()}
+  ${reglages}
   ${HorsLigne.row()}
+  ${place ? `<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
   <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p></div>${tabs('settings')}</div>`;
 };
 

@@ -267,7 +267,6 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 .group .headrow{display:flex;align-items:stretch;position:relative}
 .tete+.reader{min-height:90px}.tete{padding:0 20px;flex:0 1 auto;min-height:120px;overflow-y:auto}.tete::-webkit-scrollbar{display:none}
 .relue{position:absolute;top:6px;right:6px;z-index:2;display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:14px;font-size:13px;font-weight:700;background:#f08a24;color:#2b1500}.relue::before{content:"";position:absolute;inset:-8px -6px}.relue svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.relue.on{background:#16794f;color:#fff}.group .headcard .subject{padding-right:82px}
-.headrow.glisse{background:var(--rec);overflow:hidden}.headrow.glisse::after{content:"Supprimer";position:absolute;right:16px;top:50%;transform:translateY(-50%);color:#fff;font:700 13px/1 -apple-system,sans-serif;opacity:.75}.headrow.glisse.assez::after{opacity:1;font-size:15px}.headrow.glisse .headcard{position:relative;z-index:1}.headrow.lache .headcard,.headrow.lache .relue{transition:transform .18s}.headrow{touch-action:pan-y}
 .undo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 12px;background:var(--soft);border-radius:8px;font-size:13px}.undo button{color:var(--acc);font-weight:700;white-space:nowrap}.undo.bas{position:absolute;left:20px;right:20px;bottom:8px;margin:0;z-index:4;padding:11px 14px;background:#1d1a33;color:#fff;box-shadow:0 4px 16px #0005}.undo.bas span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.undo.bas button{color:#c9c2ff}.group .headcard .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who-name{font-size:12.5px;font-weight:700;color:var(--ink);padding:2px 0;text-decoration:underline dotted;text-underline-offset:3px}
 .fixbox{background:var(--card);border-radius:8px;padding:12px;margin:12px 0;line-height:1.5}.fixbox mark{background:#ffe08a;color:#171410;border-radius:3px;padding:0 2px}.group .headcard{flex:1;min-width:0;margin:0;box-shadow:none;border-radius:0}
@@ -301,7 +300,7 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 @media (max-height:740px){.scroll.bas{padding-bottom:8px}.bas .fiche{margin:8px 0 10px}.bas .cases button{padding:8px 10px}.bas .cases svg:not(.crayon){width:26px;height:26px}.bas .cases b{margin-top:2px}.bas .casebox .lib{padding:8px 12px}.bas .pied .btn{padding:11px 15px}.bas .pied .btn+.btn{margin-top:8px!important}.bas .player{padding-top:6px;padding-bottom:6px;margin-top:8px}}
 /* 4 déc. 2026 (audit d'usage). Couleurs : `--accf` et `--recf` sont les fonds qui portent un texte blanc (contraste d'au moins 4,5, aussi en mode sombre). */
 .btn,.player>button,.combien button.on,.trio button,.champ button{background:var(--accf)}.btn.soft{background:var(--soft)}.bkrow .pick[aria-checked=true] i{background:var(--accf);border-color:var(--accf)}
-.btn.red,.delbig,.ask .yes,.ask-box .yes,.bkrow .yes,.story.glisse,.headrow.glisse{background:var(--recf)}.btn.vert{background:#157a48}.story.glisse::after,.headrow.glisse::after{opacity:1}
+.btn.red,.delbig,.ask .yes,.ask-box .yes,.bkrow .yes,.story.glisse{background:var(--recf)}.btn.vert{background:#157a48}.story.glisse::after{opacity:1}
 .btn.suppr{background:none}.trio button.on{background:var(--soft)}::placeholder{color:var(--mut);opacity:1}
 .news .subject,.headcard .subject,.group .headcard .subject{font-size:12px;line-height:1.3;letter-spacing:.1px}.mag.rows .story:has(.nuage) .subject{padding-right:0}.news .meta,.headcard .meta,.news .who,.headcard .who{font-size:12px}
 /* Une fenêtre a ses propres couleurs de texte, même au-dessus de l'écran d'enregistrement (fond sombre) ou de l'accueil (papier crème). */
@@ -330,12 +329,26 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 /* Écran d'enregistrement : message, temps et barres à égale distance ; légendes des trois boutons sur une même ligne. */
 .recmid{position:relative;justify-content:space-evenly;gap:0}.recmid>.meter{flex:0 1 90px}.avion.encours>.etatrec{visibility:visible}.etatrec{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px}.etatrec p{margin:0}.etatrec p:empty{display:none}
 .ouvremicro{position:absolute;left:24px;right:24px;bottom:0;margin:0}.ctl{align-items:flex-start;padding-top:20px}.ctl button{gap:16px}.ctl button:not(.main) span{margin:21px 0}
-/* Réglages : place occupée, clé montrée à la demande. */
-.espace{margin:16px 4px 20px;font-size:14px}.espace>span{display:block;margin-top:4px;color:var(--mut)}.jauge{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;margin-top:8px;font-size:13px;color:var(--mut)}.jauge i{flex:0 0 100%;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.jauge i b{display:block;height:100%;min-width:5px;border-radius:4px;background:var(--acc)}.jauge>span:last-child{text-align:right}
+/* Réglages : place occupée (5 déc. 2026 (demande) : dans le cadre « Espace disque »), clé montrée à la demande. */
+.espace{font-size:14px}.espace>span{display:block;margin-top:4px;color:var(--mut)}.jauge{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;font-size:13px;color:var(--mut)}.jauge i{flex:0 0 100%;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.jauge i b{display:block;height:100%;min-width:5px;border-radius:4px;background:var(--acc)}.jauge>span:last-child{text-align:right}
 .etatcle{display:inline-block;margin-top:5px;font-size:12.5px;color:var(--mut)}.etatcle.ok,.etatcle.attente,.etatcle.refus{padding:3px 9px;border-radius:11px;font-weight:700}.etatcle.ok{background:#16794f;color:#fff}.etatcle.attente{background:#f08a24;color:#2b1500}.etatcle.refus{background:var(--recf);color:#fff}
 .cleen{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--soft);font:13.5px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
 /* Page d'après l'enregistrement : la fiche au milieu de la place libre. */
 .scroll.bas>.fiche{margin:auto 0;padding:14px 0}.scroll.bas>.fiche~.pied{margin-top:0}
+/* 5 déc. 2026 (demandes) : « Modifier » seul en haut (surligné pendant la modification) ; les outils de modification dans une rangée en bas. */
+.modif .chap{padding-right:132px}.outils button.on,.outils button.on:last-child{background:none;padding:0 10px;margin-right:-10px;isolation:isolate}.outils button.on::after{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:10px;background:var(--soft)}.outils button.on svg{background:none;color:currentColor}
+.barremodif{flex:none;padding:4px 10px 6px;border-top:1px solid var(--line);background:var(--bg)}.barremodif .rang{display:flex;align-items:center;justify-content:space-between;gap:2px}
+.barremodif button{min-height:44px;padding:0 6px;font-size:13.5px;font-weight:600;line-height:1.15;color:var(--acc);text-align:center;border-radius:10px}.barremodif button:disabled{opacity:.4;cursor:default}
+.barremodif button[aria-pressed=true]{background:var(--soft)}.barremodif .fini{background:var(--accf);color:#fff;padding:0 10px}.barremodif p{margin:4px 6px 2px;font-size:13.5px;line-height:1.35}
+.chap.neuf{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-weight:400}.chap.neuf input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink);font-size:15px}.chap.neuf button{flex:none;min-width:44px;height:44px;font-weight:700;color:var(--acc);font-size:14px}
+/* 5 déc. 2026 (demandes) : le ✓ vert à droite de « Supprimer », d'« Options » et de « Revenir en arrière » ; il ne change jamais de place. */
+.valrang{display:flex;gap:8px;align-items:stretch;min-height:44px;margin-top:12px}.valrang>.btn{flex:1;min-width:0;margin:0!important}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}.pied.fixe .valrang,.retour .valrang{margin-top:8px}
+.valide{flex:none;width:52px;border-radius:16px;background:#157a48;color:#fff;display:grid;place-items:center;cursor:pointer}.valide svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
+.btn.options[aria-expanded=true]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--acc)}.btn.options i{font-style:normal;font-size:12px}
+/* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. « Continuer l'enregistrement » en haut, à gauche du bouton rouge. */
+p.remplace{font-size:17px;font-weight:700;line-height:1.3;color:var(--ink)}
+.nav .continuer{margin:0;padding:0 2px;min-height:44px;font-size:13px;white-space:nowrap;text-decoration:none}.nav .continuer b{color:var(--rec)}
+@media (max-height:740px){.bas .chips.parts{padding-top:4px}.bas .chips.parts button{min-height:34px}.bas .chips.parts+.player.real{margin:4px 0 2px}.bas .pied p+.valrang{margin-top:6px}.bas .pied .btn+.valrang{margin-top:8px}.retour{padding:6px 20px 8px}.retour .btn{padding:9px}.pied.fixe .valrang,.retour .valrang{margin-top:6px}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}}
 @media (max-height:740px){.scroll.bas>.fiche{margin:auto 0;padding:6px 0}.pied.fixe{padding:6px 20px 8px}.pied.fixe .btn{padding:9px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:6px}.tete .player.real{margin-top:8px;padding:4px 12px}.ctl{padding-bottom:24px}}
 </style>
 </head>
@@ -514,7 +527,8 @@ const liveBar = () => S.live?`<div class="liverow"><button class="live" data-act
 const marked = (text,q) => { if(!q) return esc(text); const n=norm(text); let out='', from=0, at
   while((at=n.indexOf(q,from))>=0){ out+=esc(text.slice(from,at))+'<mark class="hitw">'+esc(text.slice(at,at+q.length))+'</mark>'; from=at+q.length }
   return out+esc(text.slice(from)) }
-// « Relue » est en haut à droite du cadre ; supprimer = le bouton du bas, ou glisser le cadre vers la gauche ; toucher le titre ou la photo ouvre les infos.
+// « Relue » est en haut à droite du cadre ; supprimer = le bouton du bas ; toucher le titre ou la photo ouvre les infos.
+// 5 déc. 2026 (demande) : plus de balayage sur ce cadre ; il ne sert que dans la liste des interviews.
 // 4 déc. 2026 (demande) : un seul « Annuler », celui de la dernière modification, posé en bas par-dessus le texte (il ne pousse rien) ; il
 // s'efface au bout de 5 secondes.
 // 4 déc. 2026 (demande) : jusqu'à 30 retours en arrière, par interview, tant que l'appli est ouverte. `memo()` avant chaque modification.
@@ -534,10 +548,16 @@ function reculer(){ S.edit=S.qui=null; const u=histo().pop(); if(!u) return draw
   const e=a<L.length&&document.querySelector(`#read .seg[data-i="${a}"]`), r=document.getElementById('read').getBoundingClientRect(); if(e){ const q=e.getBoundingClientRect(); if(q.bottom<r.top+20||q.top>r.bottom-20) e.scrollIntoView({block:'center'}) }
   if(window.Reel) Reel.sync(true) }
 const premierVu=ok=>{ const r=document.getElementById('read'); if(!r) return null; const y=r.getBoundingClientRect().top, e=[...r.querySelectorAll('.seg')].find(x=>x.getBoundingClientRect().bottom>y+60&&ok(S.segs[+x.dataset.i])); return e?S.segs[+e.dataset.i]:null }
-// 4 déc. 2026 (demande) : « Modifier » est sur la ligne du titre de chapitre, tout à droite, et n'a plus de rangée à lui. Touché, il devient
-// « Terminer », avec « Mot partout » et le retour arrière à sa gauche. La ligne reste en haut quand le texte défile.
+// 4 déc. 2026 (demande) : « Modifier » est sur la ligne du titre de chapitre, tout à droite, et n'a plus de rangée à lui. La ligne reste en haut
+// quand le texte défile. 5 déc. 2026 (demande) : pendant la modification, il reste là, surligné (le toucher termine aussi) ; les outils sont en bas (`barreModif`).
 const CRAYON='<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>'
-const outils=()=>`<div class="outils">${S.modif?`${S.segs.length?`<button data-act="fixOpen" aria-label="Corriger un même mot partout">Mot partout</button>`:''}<button data-act="reculer" ${histo().length?'':'disabled'} aria-label="Annuler la dernière modification"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>`:''}<button data-act="modif" class="${S.modif?'on':''}" aria-pressed="${!!S.modif}" aria-label="${S.modif?'Terminer les modifications':'Modifier le texte et les interlocuteurs'}">${S.modif?'':`<svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg>`}${S.modif?'Terminer':'Modifier'}</button></div>`
+const outils=()=>`<div class="outils"><button data-act="modif" class="${S.modif?'on':''}" aria-pressed="${!!S.modif}" aria-label="${S.modif?'Modification en cours. Toucher pour terminer':'Modifier le texte et les interlocuteurs'}"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg>Modifier</button></div>`
+// 5 déc. 2026 (demande) : en bas de l'écran pendant la modification, au-dessus des onglets ; le texte défile au-dessus jusqu'au bout.
+const barreModif=()=>{ const vide=!S.segs.length
+  return `<div class="barremodif" role="toolbar" aria-label="Outils de modification">${S.pose?'<p role="status">Touchez le passage où commence le nouveau chapitre.</p>':''}<div class="rang"><button data-act="poseChap" aria-pressed="${!!S.pose}" ${vide?'disabled':''}>Ajouter des chapitres</button><button data-act="fixOpen" ${vide?'disabled':''} aria-label="Remplacer un mot partout">Remplacer un mot partout</button><button data-act="reculer" ${histo().length?'':'disabled'} aria-label="Annuler la dernière modification">Annuler</button><button class="fini" data-act="modifFin" aria-label="J’ai terminé les modifications">J’ai terminé</button></div></div>` }
+// 5 déc. 2026 (demande) : un chapitre ajouté au passage touché ; son nom se tape sur place (`S.chapNeuf`). Laissé vide, rien n'est ajouté.
+function nommeChap(){ const g=S.chapNeuf; if(!g) return; const c=document.getElementById('chneuf'), v=c?c.value.trim():''; S.chapNeuf=null
+  if(v&&S.segs.includes(g)){ memo(); g.ch=v; if(window.Reel) Reel.sync(true) } }
 const trouve=()=>`<span class="trouve" ${S.find.trim()?'':'hidden'}><button data-act="prev" aria-label="Résultat précédent">‹</button><b id="count" role="status"></b><button data-act="next" aria-label="Résultat suivant">›</button></span>`
 // La liste des interlocuteurs, sous le nom touché. « Interlocuteur 3 » n'y est pas quand on a répondu que deux personnes parlaient (sauf s'il sert).
 const enTrop=(n,i)=>{ const r=DATA[S.cur].rec; return !!(r&&r.combien)&&i>=r.combien&&/^Interlocuteur \d+$/.test(n)&&!S.segs.some(g=>g.s===i) }
@@ -588,12 +608,13 @@ function fixSheet(){ const f=S.fix
   if(f.done) return `<h2>Corriger un mot partout</h2><p style="margin:10px 0 14px">${f.seen?`« ${esc(f.from)} » → « ${esc(f.to)} » : ${f.n} remplacement${f.n>1?'s':''} sur ${f.seen} endroit${f.seen>1?'s':''} montré${f.seen>1?'s':''}.`:`« ${esc(f.from)} » n’apparaît pas dans cette transcription.`}</p><button class="btn" data-act="fixOpen">Corriger un autre mot</button><button class="btn soft" data-act="close2" style="margin-top:8px">Fermer</button>`
   const g=S.segs[f.cur.i], a=Math.max(0,f.cur.at-70), b=Math.min(g.x.length,f.cur.at+f.cur.len+70), left=fixCount()
   return `<h2>« ${esc(f.from)} » → « ${esc(f.to)} »</h2><p class="small mut" style="margin-top:4px">${esc(S.names[g.s])} · ${esc(g.t)} · encore ${left} endroit${left>1?'s':''}</p><div class="fixbox">${a?'…':''}${esc(g.x.slice(a,f.cur.at))}<mark>${esc(g.x.substr(f.cur.at,f.cur.len))}</mark>${esc(g.x.slice(f.cur.at+f.cur.len,b))}${b<g.x.length?'…':''}</div><button class="btn" data-act="fixYes">Remplacer</button><button class="btn soft" data-act="fixNo" style="margin-top:8px">Ne pas remplacer ici</button><button class="btn soft" data-act="fixStop" style="margin-top:8px">Ne plus me montrer ce mot</button>${left>1?`<button class="textlink" data-act="fixAll" style="display:block;margin:12px auto 0">Remplacer les ${left} d’un coup</button>`:''}` }
+// 5 déc. 2026 (demande) : sans titre de chapitre, la ligne du haut reste vide (plus de « Transcription ») : elle porte « Modifier ».
 // 3 déc. 2026 (demande) : une seule personne parle : son nom n'est écrit qu'une fois, en haut, sans carré de couleur.
 const solo=()=>S.segs.length>0&&S.segs.every(g=>g.s===S.segs[0].s)
 const segHtml=(g,i,q)=>{ const m=S.modif, ici=S.edit&&S.edit.g===g, qui=S.qui&&S.qui.g===g, nom=esc(S.names[g.s]), av=`style="background:${COL[g.s%COL.length]}"`, seul=solo()&&!m
   return `<div class="seg" data-act="sel" data-i="${i}" data-t="${esc(g.t)}">${seul?'':m?`<button class="av" data-act="who" data-i="${i}" ${av} aria-label="Qui parle : ${nom}">${esc(ini(S.names[g.s]))}</button>`:`<span class="av" ${av} aria-hidden="true">${esc(ini(S.names[g.s]))}</span>`}<div class="body">${m?`<button class="who-name" data-act="who" data-i="${i}" aria-expanded="${!!qui}" aria-label="Changer d’interlocuteur : ${nom}">${nom} <i>▾</i></button>`:seul&&i?'':`<span class="who-name">${nom}</span>`} <span class="small mut heure">${esc(g.t)}</span>${qui?liste(g):''}${deplacer(i,-1)}${ici?`<p class="ici" contenteditable="plaintext-only" role="textbox" aria-label="Texte du passage" enterkeyhint="done">${esc(S.edit.raw)}</p>`:`<p>${marked(g.x,q)}</p>`}${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}${deplacer(i,1)}</div></div>` }
 function segs(){ const q=norm(S.find.trim())
-  return S.segs.map((g,i)=>`${g.ch?S.modif?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i?'':'<div class="chap">Transcription</div>'}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview${S.modif?' · touchez un texte pour le corriger, un nom pour changer qui parle':''}</p>`
+  return S.segs.map((g,i)=>`${S.chapNeuf===g?`<div class="chap neuf"><input id="chneuf" placeholder="Nom du nouveau chapitre" aria-label="Nom du nouveau chapitre" maxlength="80" enterkeyhint="done" autocomplete="off"><button data-act="chapOk">OK</button></div>`:g.ch?S.modif?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i?'':'<div class="chap" aria-hidden="true"></div>'}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview${S.modif?' · touchez un texte pour le corriger, un nom pour changer qui parle':''}</p>`
 }
 // résultats de la recherche dans l'interview : compteur et passage d'un résultat à l'autre
 function hits(move){ const read=document.getElementById('read'); if(!read) return
@@ -652,7 +673,7 @@ text:()=>{const d=DATA[S.cur], rec=d.rec||Reel.demoRec(), isLong=!d.rec&&S.segs.
  return `<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}"></label></div>
  <div class="tete ${Reel.choisit(rec)?'seule':''}"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${d.rec?'':'<b style="background:#171410;color:#fff;border-radius:2px;padding:1px 5px;margin-right:6px;font-size:9.5px;letter-spacing:.5px">DÉMO</b>'}${esc(d[1])}</span>${d[0].startsWith('À préciser')?'':`<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${relue(d.rec?d.rec.ready:d[6]=='prête')}</div></div>${d.rec&&!Reel.choisit(rec)?Reel.player(d.rec):''}${Reel.ouvert(rec)}${d.rec?Reel.tools(d.rec):''}</div>${Reel.choisit(rec)?'':trouve()}
  <div class="reader">${Reel.choisit(rec)?'':outils()}${isLong?'<div class="rail" id="rail"><b></b></div>':''}<button class="up jump top" data-act="top">↑ Début</button><button class="up jump" data-act="bottom">↓ Fin</button><div class="scroll ${isLong?'long':''}" id="read" style="margin-top:2px">${segs()}</div></div>
- ${Reel.pied(rec)}${Reel.retour(rec)}${tabs('home')}`},
+ ${Reel.pied(rec)}${S.modif&&!Reel.choisit(rec)?barreModif():''}${Reel.retour(rec)}${tabs('home')}`},
 settings:()=>`<div class="scroll"><h1 style="margin-top:6px">Réglages</h1><div class="center" style="margin-top:16px">${ART.safe}<h2 style="margin-top:8px">Tout reste sur l’iPhone</h2><p class="small mut">Un fichier ne sort que lorsque vous l’envoyez.</p></div>
  <h3>Interviews</h3><div class="card"><div class="row"><span>Langues</span><span class="mut">Français, anglais</span></div><div class="row"><span>Traduire l’anglais en français</span><button class="sw on" data-act="flip" aria-label="Traduire"></button></div><div class="row"><span>Conservation</span><span class="mut">90 jours ›</span></div></div>
  <h3>Apparence</h3><div class="card"><div class="row"><span>Mode sombre</span><button class="sw ${document.body.classList.contains('dark')?'on':''}" data-act="dark" aria-label="Mode sombre"></button></div><button class="row" data-go="brand"><span>Logo et illustrations</span>›</button></div>
@@ -702,6 +723,11 @@ function editText(i,x,y){ const live=()=>document.querySelector(`#read .seg[data
   saveEdit(); S.qui=null; if(vide()) i=S.segs.indexOf(g); S.sel=i; S.edit={g,x:g.x,fr:g.fr,raw:g.x,h:histo().length}; draw()
   const q=live(); document.getElementById('read').scrollTop+=q.getBoundingClientRect().top-top; setCaret(q,n) }
 let editTimer=0
+function poseChap(i){ const g=S.segs[i]; if(!g) return; touche=g
+  if(g.ch){ S.pose=false; S.sheet={t:'chap',i}; return draw() }   // il a déjà un titre : on le renomme
+  S.chapNeuf=g; draw(); const c=document.getElementById('chneuf'); if(c) c.focus({preventScroll:true}) }
+document.addEventListener('keydown',e=>{ if(e.target.id!='chneuf'||e.isComposing) return
+  if(e.key=='Enter'){ e.preventDefault(); nommeChap(); S.pose=false; draw() } if(e.key=='Escape'){ e.preventDefault(); S.chapNeuf=null; draw() } })
 // Un passage vidé par la personne disparaît quand elle valide (OK, Entrée, ou un appui ailleurs) ; la flèche le ramène, son chapitre passe au suivant.
 // Tant que ce n'est pas validé, l'ancien texte reste dans g.x : une correction interrompue (appli fermée, téléphone verrouillé) ne supprime rien.
 // Le dernier passage du texte ne s'efface pas ainsi : il reste la poubelle.
@@ -732,7 +758,8 @@ let touche=null   // dernier passage touché
 document.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('#read .seg'); if(x) touche=S.segs[+x.dataset.i] },true)
 function draw(){
   if(S.edit&&(S.screen!='text'||!S.segs.includes(S.edit.g))) S.edit=null
-  if(S.screen!='text') S.modif=false
+  if(S.screen!='text') S.modif=S.options=false
+  if(!S.modif) S.pose=S.chapNeuf=null
   if(S.qui&&(!S.modif||!S.segs.includes(S.qui.g))) S.qui=null
   if(S.edit&&!S.modif) S.edit=null
   const was=S.edit?caretIn(document.querySelector('.ici')):null
@@ -784,30 +811,35 @@ document.addEventListener('input',e=>{ if(e.target.id=='find'){S.find=e.target.v
 document.addEventListener('input',e=>{ if(e.target.id=='q'){S.q=e.target.value;e.target.closest('.screen').querySelector('#list').innerHTML=list()} })
 // Balayage d'une ligne vers la GAUCHE seulement (vue en lignes) : au tiers de la largeur, la question « Supprimer ? » remplace la ligne. Rien n'est
 // effacé par le geste seul, et une interview supprimée se récupère pendant 3 minutes (Corbeille, moteur/ecrans.js). Le bord gauche est laissé au « retour » de l'iPhone.
+// 5 déc. 2026 (demande) : seulement dans la liste des interviews ; plus sur le cadre en haut de la page d'une interview.
 let swipe=null, swiped=0, tap={at:0}
-document.addEventListener('touchstart',e=>{ const st=e.target.closest('.mag.rows .story:not(.ask-box),.headrow'), t=e.touches[0]
+document.addEventListener('touchstart',e=>{ const st=e.target.closest('.mag.rows .story:not(.ask-box)'), t=e.touches[0]
   swipe=st&&e.touches.length===1&&t.clientX>24?{st,x:t.clientX,y:t.clientY,dx:0,on:false}:null },{passive:true})
 document.addEventListener('touchmove',e=>{ const w=swipe; if(!w) return
   const t=e.touches[0], dx=t.clientX-w.x, dy=t.clientY-w.y
   if(!w.on){ if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){ swipe=null; return } if(dx>12){ swipe=null; return } if(dx>-12) return; w.on=true; w.st.classList.add('glisse') }
   if(e.cancelable) e.preventDefault()
   w.dx=Math.min(0,dx); w.st.classList.toggle('assez',-w.dx>w.st.offsetWidth/3)
-  w.st.querySelectorAll('.open,.star,.headcard,.relue').forEach(x=>x.style.transform=`translateX(${w.dx}px)`) },{passive:false})
+  w.st.querySelectorAll('.open,.star').forEach(x=>x.style.transform=`translateX(${w.dx}px)`) },{passive:false})
 const swipeEnd=cancel=>{ const w=swipe; swipe=null; if(!w||!w.on) return
   swiped=Date.now()
-  if(!cancel&&-w.dx>w.st.offsetWidth/3){ if(w.st.matches('.headrow')){ S.sheet={t:'delete'}; return draw() } S.del=+w.st.querySelector('.open').dataset.i; return draw() }
-  w.st.classList.add('lache'); w.st.querySelectorAll('.open,.star,.headcard,.relue').forEach(x=>x.style.transform='')
+  if(!cancel&&-w.dx>w.st.offsetWidth/3){ S.del=+w.st.querySelector('.open').dataset.i; return draw() }
+  w.st.classList.add('lache'); w.st.querySelectorAll('.open,.star').forEach(x=>x.style.transform='')
   setTimeout(()=>w.st.classList.remove('glisse','assez','lache'),190) }
 document.addEventListener('touchend',()=>swipeEnd(false)); document.addEventListener('touchcancel',()=>swipeEnd(true))
 document.addEventListener('click',e=>{
-  if(Date.now()-swiped<350&&e.target.closest('.story,.headrow')) return   // la fin d'un balayage n'ouvre pas l'interview
+  if(Date.now()-swiped<350&&e.target.closest('.story')) return   // la fin d'un balayage n'ouvre pas l'interview
   // Un appui ailleurs termine la correction en cours (le texte est gardé) et referme la liste des interlocuteurs.
   const avant=S.segs.length
   if(S.qui&&!e.target.closest('.liste,[data-act="who"]')){ S.qui=null; draw() }
   if(S.edit&&!e.target.closest('.ici,.deplacer,.seg p')) endEdit()
   if(S.segs.length!==avant&&e.target.closest('#read')) return   // un passage resté vide vient de disparaître : les numéros ont changé
+  // 5 déc. 2026 (demande) : nouveau chapitre. Un appui ailleurs garde le nom tapé ; en mode « Ajouter des chapitres », le passage touché le reçoit.
+  if(S.chapNeuf&&!e.target.closest('.chap.neuf')){ nommeChap(); S.pose=false; if(!e.target.closest('[data-act],[data-go]')||e.target.closest('#read .seg')) return draw() }
+  if(S.pose&&e.target.closest('#read .seg')) return poseChap(+e.target.closest('#read .seg').dataset.i)
   const el=e.target.closest('[data-go],[data-act]'); if(!el||el.disabled) return
   if(el.dataset.act=='open') S.vient=el.dataset.vient||''   // ouverte depuis Réglages : la flèche y ramène (4 déc. 2026)
+  if(el.dataset.go) S.options=false
   if(el.dataset.go){const vers=el.dataset.go=='home'&&el.matches('.round')&&S.vient||el.dataset.go;if(!['text','process'].includes(vers))S.vient='';if(window.Reel)Reel.retourCle=null;if(S.ready&&!S.live&&window.Reel)Reel.giveUp();S.choix=S.tetePhoto=null;S.modif=false;S.copie=0;if(el.dataset.go=='welcome')nextQuote();S.screen=vers;S.sheet=null;return draw()}
   const a=el.dataset.act,i=+el.dataset.i,g=S.segs[S.sel]
   if(!window.APP_OK) return
@@ -816,6 +848,7 @@ document.addEventListener('click',e=>{
   if(a=='none'||(a=='close'&&e.target!==el)) return
   if(el.id=='find') return
   if(a=='flip') return el.classList.toggle('on')
+  if(a=='lancer'||a=='combien') S.options=false   // la transcription part : la page revient à [Options] [✓]
   if(window.Reel&&Reel.action(a,el,i)) return
   if(a=='photo'||a=='photoAuto'){const d=DATA[S.cur]; d.custom=a=='photo'; d[9]=d.custom?el.dataset.v:pickPhoto(d[1],d[2],talks[S.cur],d.rec?d.rec.id:S.cur,d.rec&&d.rec.placeImg&&d.rec.placeImg.src); if(a=='photoAuto'&&d.rec) d.rec.photo=null
     if(window.Reel) Reel.sync(true); return draw()}
@@ -825,7 +858,7 @@ document.addEventListener('click',e=>{
   if(a=='view'){S.view=S.view=='rows'?'grid':'rows'}
   if(a=='favAt'){const d=DATA[i]; if(d.rec){const same=Sauve.status(d.rec)=='ok';d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;if(same)d.rec.backup.stamp=Sauve.stamp(d.rec);Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
   if(a=='sort') S.sort=S.sort=='date'?'nom':'date'
-  if(a=='open'){S.modif=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
+  if(a=='open'){S.modif=S.options=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
   if(a=='consent'){S.sheet=S.choix=null;S.copie=0;S.back=S.screen;S.screen='record'}   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
   if(a=='ok') S.ok=!S.ok
   if(a=='plane') S.plane=!S.plane
@@ -833,8 +866,14 @@ document.addEventListener('click',e=>{
   if(a=='agree') S.agreed=true
   if(a=='ready'){const d=DATA[S.cur];d[6]=d[6]=='prête'?'à relire':'prête'}
   if(a=='chap') S.sheet={t:'chap',i}
+  if(a=='poseChap'){ S.pose=!S.pose; S.chapNeuf=null }
+  if(a=='chapOk'){ nommeChap(); S.pose=false }
+  // 5 déc. 2026 (demande) : « Options » montre Retranscrire, Sauvegarder une copie et Supprimer ; le ✓ vert referme ce qui est ouvert
+  // (un second appui, tout étant fermé, ramène à la liste : il porte alors data-go="home").
+  if(a=='options') S.options=!S.options
+  if(a=='valide'){ S.options=false; S.choix=null; S.copie=0; if(window.Sauve) Object.assign(Sauve,{pick:null,ready:null,note:''}) }
   if(a=='saveChap'||a=='delChap') memo()
-  if(a=='saveChap'){const c=S.segs[S.sheet.i];c.ch=document.getElementById('chname').value.trim()||c.ch;S.sheet=null}
+  if(a=='saveChap'){const c=S.segs[S.sheet.i],v=document.getElementById('chname').value.trim();if(v)c.ch=v;else delete c.ch;S.sheet=null}   // 5 déc. 2026 (demande) : nom effacé = plus de chapitre
   if(a=='delChap'){delete S.segs[S.sheet.i].ch;S.sheet=null}
   if(a=='meta'){ S.sheet={t:'meta'}; S.tetePhoto=S.fiche=null }
   if(a=='case'){ S.fiche={k:cleFiche(DATA[S.cur]),n:i}; return draw() }
@@ -861,7 +900,7 @@ document.addEventListener('click',e=>{
   if(a=='saveMeta'){const d=DATA[S.cur];[1,2].forEach(n=>{const v=document.getElementById('m'+n).value.trim();if(v!==caseDit(d,n)&&(v||n==2))d[n]=v||'À préciser : lieu'})
     if(d[6]=='à compléter'&&!d.slice(1,3).some(v=>v.startsWith('À préciser')))d[6]='en cours';S.sheet=null }
   if(a=='mark') S.marks++
-  if(a=='modif'){ const haut=document.getElementById('read').scrollTop<4; touche=premierVu(()=>true)||touche; S.modif=!S.modif; S.qui=null; draw()
+  if(a=='modif'||a=='modifFin'){ S.options=false; const haut=document.getElementById('read').scrollTop<4; touche=premierVu(()=>true)||touche; S.modif=a=='modif'&&!S.modif; S.qui=null; draw()
     if(haut) document.getElementById('read').scrollTop=0   // en haut du texte, on y reste : le premier nom ne passe pas sous les boutons
     return }
   if(a=='reculer') return reculer()
