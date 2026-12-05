@@ -348,6 +348,7 @@ Aucune clé ni aucun mot de passe n'est enregistré dans ce fichier.
       ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: r.lang === 'english' ? 'english' : 'french', ai: {}, done: true };
     for (const k of Object.keys(TASKS)) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };
     if (int(r.combien) >= 1 && r.combien <= 6) rec.combien = r.combien;
+    if (int(r.marksFaits)) rec.marksFaits = Math.min(r.marksFaits, rec.marks.length);   // 5 déc. 2026 : moments déjà devenus chapitres (pas recréés)
     if (r.fav) rec.fav = true; if (r.ready) rec.ready = true;
     if (int(r.heard)) rec.heard = Math.min(int(r.heard), rec.parts.length);
     for (const k of ['joints', 'check']) if (Array.isArray(r[k])) rec[k] = r[k].filter(n => Number.isInteger(n) && n >= 0).slice(0, 500);

@@ -505,6 +505,7 @@ async function addSuite(rec, P, n, listened) {
   if (rec.segs.some(g => g.ch)) found[0].ch = 'Suite';
   rec.guessed = rec.guessed || new Set([...rec.segs, ...found].map(g => g.s)).size > 1;
   rec.segs = [...rec.segs, ...found]; rec.ready = false;
+  marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés pendant la suite
   refreshRow(rec);   // avant l'écriture : un appui à cet instant remettrait l'ancien texte
   const i = DATA.findIndex(d => d.rec === rec);
   if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen });
@@ -521,6 +522,7 @@ async function remplace(rec, found, change) {
   change();
   rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
   reporteChapitres(avant, rec.segs);
+  marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés à l'enregistrement, pas encore devenus chapitres
   HISTO.set(rec.segs, l);
   refreshRow(rec);
   if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '', sheet: S.sheet && ['fix', 'chap'].includes(S.sheet.t) ? null : S.sheet });   // ces fenêtres montraient l'ancien texte
@@ -715,6 +717,29 @@ function checkQuotes(text, rec) {
 // 5 déc. 2026 (demande) : plus de chapitres automatiques (un toutes les 3 minutes, nommés d'après deux mots fréquents : peu utiles).
 // Les chapitres se posent à la main (« Ajouter des chapitres », en mode Modifier). Après « Retranscrire », chacun est reporté sur le
 // nouveau passage le plus proche dans le temps, dans la même partie de l'enregistrement.
+// 5 déc. 2026 (demande) : les repères posés pendant l'enregistrement (bouton « Repère », inchangé) deviennent des chapitres dans le texte.
+// Chaque moment (`rec.marks`, en ms depuis le début de l'enregistrement) donne « Chapitre N » au passage dont le début (`start`, en s dans sa
+// partie) est le plus proche, dans la même partie ; N = son rang parmi les chapitres, dans l'ordre du texte. Un passage qui a déjà un chapitre le garde.
+// `rec.marksFaits` compte les moments déjà traités : un chapitre supprimé ensuite n'est jamais recréé ; un moment d'une partie pas encore transcrite attend.
+function marquesEnChapitres(rec) {
+  const M = rec.marks || [], L = rec.segs || [], P = rec.parts || [];
+  let n = Math.min(rec.marksFaits || 0, M.length);
+  if (n >= M.length || !L.length) return false;
+  const cibles = new Set(), n0 = n;
+  for (; n < M.length; n++) {
+    let t = M[n], k = 0;
+    while (k < P.length - 1 && t > (P[k].ms || 0)) t -= P[k++].ms || 0;
+    const ici = L.filter(g => (g.part || 0) === k);
+    if (!ici.length) break;
+    let best = null; t /= 1000;
+    ici.forEach(g => { if (typeof g.start === 'number' && (!best || Math.abs(g.start - t) < Math.abs(best.start - t))) best = g; });
+    if (best && !best.ch) cibles.add(best);
+  }
+  rec.marksFaits = n;
+  let r = 0; L.forEach(g => { if (g.ch || cibles.has(g)) r++; if (cibles.has(g)) g.ch = `Chapitre ${r}`; });
+  return n > n0;
+}
+Reel.marquesEnChapitres = marquesEnChapitres;
 function reporteChapitres(anciens, nouveaux) {
   anciens.filter(g => g.ch && g.start !== undefined).forEach(g => {
     let best = null;
@@ -838,6 +863,15 @@ V.process = () => {
   ${redo || ouvre(rec) ? '' : `<div class="valrang"><button class="btn suppr" data-act="delHere">Supprimer</button>${coche(false)}</div>`}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
 };
 
+// 5 déc. 2026 (demande) : sur la barre du lecteur (page du texte), un petit trait numéroté au moment de chaque chapitre de la partie affichée
+// (numéro = rang du chapitre dans le texte). Sans chapitre, la barre reste telle quelle. Les traits ne prennent pas les appuis.
+function traits(rec, part, total, barre) {
+  if (S.screen !== 'text' || current() !== rec || !(total > 0)) return barre;
+  const L = []; let r = 0;
+  S.segs.forEach(g => { if (!g.ch) return; r++; if (typeof g.start === 'number' && (g.part || 0) === part) L.push([r, Math.min(1, Math.max(0, g.start / total))]); });
+  if (!L.length) return barre;
+  return `<span class="piste">${barre}<span class="traits" aria-hidden="true">${L.map(([n, x]) => `<i style="--x:${x.toFixed(4)}"><b>${n}</b></i>`).join('')}</span></span>`;
+}
 // « plus » : ce qui va à côté des parties quand il y en a plusieurs (5 déc. 2026 : « Continuer l'enregistrement » est maintenant en haut).
 function player(rec, plus = '') {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
@@ -846,17 +880,26 @@ function player(rec, plus = '') {
   const at = a ? a.currentTime : 0;
   const cote = plus && rec.parts.length > 1;
   return `${cote ? '<div class="cote">' : ''}${rec.parts.length > 1 ? `<div class="chips parts">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}">Partie ${k + 1}</button>`).join('')}</div>` : ''}${cote ? plus + '</div>' : ''}
-  <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button><input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>${cote ? '' : plus}`;
+  <div class="player real"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button>${traits(rec, part, total, `<input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position">`)}<span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></div>${cote ? '' : plus}`;
 }
 Reel.player = player;
+// 5 déc. 2026 (demande) : les flèches de chapitre placent aussi la lecture au début du chapitre, si le passage a son temps (`start`).
+// Ce qui jouait continue de jouer depuis là ; sinon la lecture attend, simplement placée.
+Reel.chapAudio = g => {
+  const rec = current();
+  if (!rec || !g || typeof g.start !== 'number' || !(rec.parts || []).length) return;
+  const k = Math.min(g.part || 0, rec.parts.length - 1), avant = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
+  const joue = !!Lecteur.audio && !Lecteur.audio.paused && Lecteur.key === rec.id + '/' + avant;
+  if (k !== avant) { Reel.part = { id: rec.id, k }; if (joue) return Lecteur.play(rec, k, g.start).then(() => draw()).catch(fail); Lecteur.stop(); draw(); }
+  Lecteur.load(rec, k).then(a => { if (a) { a.currentTime = g.start; Lecteur.onChange(); } }).catch(fail);
+};
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
 // Ce qui s'ouvre sous le cadre : les questions de « Retranscrire ».
 Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : S.copie === rec.id ? Sauve.inline(rec) : choixIci(rec, false);
 Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
-  const marks = rec.marks.length ? `<div class="chips tools2">${rec.marks.map((m, k) => `<button data-act="markPlay" data-i="${k}" aria-label="Écouter le repère ${k + 1}">⚑ ${mmss(m / 1000)}</button>`).join('')}</div>` : '';
   const more = !busy && suiteFrom(rec) ? `<div class="joint" style="margin:10px 0 0"><b>La suite n’est pas encore transcrite (${suiteTime(rec)})</b><div><button data-act="suite">Transcrire la suite</button></div></div>` : '';
-  return `${message()}${more}${choixIci(rec, true)}${marks}${busy ? jobBox() : `${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
+  return `${message()}${more}${choixIci(rec, true)}${busy ? jobBox() : `${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
 };
 Lecteur.onChange = () => {
   const a = Lecteur.audio, seek = document.getElementById('seek'), pos = document.getElementById('pos');
@@ -1067,6 +1110,7 @@ Reel.action = (a, el, i) => {
   }
   if (a === 'open' && DATA[i].rec) {
     const r = DATA[i].rec;
+    if (r.segs.length && marquesEnChapitres(r)) Base.save(r).catch(fail);   // 5 déc. 2026 (demande) : interview déjà transcrite, moments pas encore convertis
     Object.assign(S, { cur: i, segs: talks[i], names: [...r.names], sel: null, hit: 0, sheet: null, find: norm(S.q.trim()).length > 2 ? S.q.trim() : '', screen: r.segs.length ? 'text' : 'process' });
     Reel.warn = ''; draw(); return true;
   }
@@ -1111,12 +1155,7 @@ Reel.action = (a, el, i) => {
   if (a === 'translate') { translate(rec); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
   if (a === 'where') { rec.where = el.dataset.v; if (S.choix) S.choix = { ...S.choix, where: rec.where }; return done(Base.save(rec).then(() => draw())); }
-  if (a === 'markPlay') {
-    let t = rec.marks[i], k = 0;
-    while (k < rec.parts.length - 1 && t > rec.parts[k].ms) t -= rec.parts[k++].ms;
-    Reel.part = { id: rec.id, k }; Lecteur.stop(); draw();
-    return done(Lecteur.play(rec, k, t / 1000));
-  }
+  // 5 déc. 2026 (demande) : plus de puces « ⚑ mm:ss » sous le lecteur ; les moments posés sont des chapitres (flèches ▲ ▼ à côté de « Modifier »).
   if (a === 'ready') { rec.ready = !rec.ready; return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'useTitle') { rec.meta[1] = rec.ai.titre.text.split('\n')[0].replace(/^["«\s]+|["»\s.]+$/g, '').slice(0, 120); return done(Base.save(rec).then(() => { refreshRow(rec); draw(); })); }
   if (a === 'file') return done(exportFile(rec));
