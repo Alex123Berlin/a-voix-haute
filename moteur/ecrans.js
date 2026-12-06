@@ -27,7 +27,8 @@ try { Object.assign(Reel.settings, JSON.parse(localStorage.getItem('a-voix-haute
 if (!(Reel.settings.v >= 2) || !MODELS.voice.some(m => m[0] === Reel.settings.voice)) Reel.settings.voice = 'groq';
 // Les interviews de démonstration et la photo du lieu (Wikipédia) restent toujours actives : leurs interrupteurs ont été
 // retirés des Réglages à la demande du propriétaire, qui veut garder les deux (2 déc. 2026).
-Reel.settings.demo = true; Reel.settings.places = true; Reel.settings.v = 4;
+// 6 déc. 2026 (demande) : plus d'interviews de démonstration. Seule l'adresse « ?demo » les remontre (essais d'écran).
+Reel.settings.demo = /[?&]demo\b/.test(location.search); Reel.settings.places = true; Reel.settings.v = 4;
 if (Reel.settings.dark) document.body.classList.add('dark');
 // La clé Groq est saisie dans Réglages et ne quitte cet appareil que pour appeler Groq. Elle n'est jamais dans le code.
 // Les deux services en ligne. Chaque clé est saisie dans Réglages, gardée sur cet appareil, jamais dans le code.
