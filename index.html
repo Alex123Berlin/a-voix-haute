@@ -363,6 +363,7 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .valrang{display:flex;gap:8px;align-items:stretch;min-height:44px;margin-top:12px}.valrang>.btn{flex:1;min-width:0;margin:0!important}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}.pied.fixe .valrang,.retour .valrang{margin-top:8px}
 /* Version 16 (demande) : le menu Options s'ouvre en superposition, ancré juste au-dessus de [Options] [✓] ; rien d'autre ne bouge ni ne change de taille. */
 .menuancre{position:relative}.menuopt{position:absolute;left:-8px;right:-8px;bottom:calc(100% + 8px);z-index:30;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:18px;background:var(--bg);box-shadow:0 8px 30px #0000003d,0 0 0 1px var(--line)}.menuopt>.btn{width:100%;margin:0!important}.menuopt>.dejacopie{margin:-2px 6px 0!important}
+/* Version 17 (demande) : menu Options ouvert, le champ du nom (et celui du lieu), cadre compris, est invisible ; visibility et non display, pour que rien ne bouge. */.fiche.sousmenu .casebox:has(>section.on .field),.fiche.sousmenu .casebox:has(>section.on .field) *{visibility:hidden!important}
 .valide{flex:none;width:52px;border-radius:16px;background:#157a48;color:#fff;display:grid;place-items:center;cursor:pointer}.valide svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
 /* 5 déc. 2026 : « Options » a le dessin de « Retranscrire » ; dans la rangée du ✓, le bord de « Supprimer » est un trait dessiné, pour que les deux aient la même hauteur */.valrang>.btn.suppr{border:0;box-shadow:inset 0 0 0 1px var(--rec)}
 /* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. */
@@ -917,7 +918,7 @@ document.addEventListener('click',e=>{
   if(a=='chapOk'){ nommeChap(); S.pose=false }
   // 5 déc. 2026 (demande) : « Options » montre Retranscrire, Sauvegarder une copie et Supprimer ; le ✓ vert referme ce qui est ouvert
   // (un second appui, tout étant fermé, ramène à la liste : il porte alors data-go="home").
-  if(a=='options') S.options=!S.options
+  if(a=='options'){ S.options=!S.options; const f=document.activeElement; if(S.options&&f&&/^m[12]$/.test(f.id)) f.blur() }   // version 17 : le clavier se referme, le texte tapé est déjà gardé
   if(a=='valide'){ S.options=false; S.choix=null; S.copie=0; if(window.Sauve) Object.assign(Sauve,{pick:null,ready:null,note:''}) }
   if(a=='saveChap'||a=='delChap') memo()
   if(a=='saveChap'){const c=S.segs[S.sheet.i],v=document.getElementById('chname').value.trim();if(v)c.ch=v;else delete c.ch;S.sheet=null}   // 5 déc. 2026 (demande) : nom effacé = plus de chapitre
