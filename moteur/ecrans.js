@@ -866,7 +866,7 @@ V.process = () => {
   const o = !!S.options, menu = !redo, reprise = started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : '';
   const choix = `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
   const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
-  return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
+  return `${nav(redo ? 'text' : 'home', redo ? '' : partsRow(rec, true))}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
   ${'' /* Versions 17-18 (demande) : menu Options ouvert, tout le panneau sous les cases (photos, nom, lieu) est caché sans rien déplacer (visibility), puis revient tel quel. */}
   ${fichePage ? `<div class="fiche${o && menu ? ' sousmenu' : ''}">${fiche(d)}</div>` : ''}
@@ -891,13 +891,17 @@ function traits(rec, part, total, barre) {
 // « plus » : ce qui va à côté des parties quand il y en a plusieurs. « ecoute » (7 déc. 2026, version 12, page d'après l'enregistrement
 // seulement) : la barre prend toute la largeur, avec dessous « Réécouter l’interview » à gauche et le temps à droite.
 const MICRO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+// Version 19 (demande, « pour ne pas faire descendre tous les éléments ») : sur la page d’après l’enregistrement, Partie 1 / Partie 2
+// sont DANS la barre du haut, entre ← et les icônes rouges (voir V.process) : la page est au même endroit avec 1 ou 2 parties. Dès 3 parties,
+// « P1 » « P2 »… ; la rangée défile de côté si elle ne tient pas, jamais sur 2 lignes. Ailleurs, elle reste au-dessus du lecteur.
+const partsRow = (rec, haut = false) => { const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0; const court = haut && rec.parts.length > 2; return rec.parts.length > 1 ? `<div class="chips parts${haut ? ' enhaut' : ''}">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}"${court ? ` aria-label="Partie ${k + 1}"` : ''}>${court ? 'P' : 'Partie '}${k + 1}</button>`).join('')}</div>` : ''; };
 function player(rec, plus = '', ecoute = false) {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
   const total = (rec.parts[part] ? rec.parts[part].ms : 0) / 1000;
   const a = Lecteur.key === rec.id + '/' + part ? Lecteur.audio : null;
   const at = a ? a.currentTime : 0;
   const cote = plus && rec.parts.length > 1;
-  return `${cote ? '<div class="cote">' : ''}${rec.parts.length > 1 ? `<div class="chips parts">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}">Partie ${k + 1}</button>`).join('')}</div>` : ''}${cote ? plus + '</div>' : ''}
+  return `${cote ? '<div class="cote">' : ''}${ecoute ? '' : partsRow(rec)}${cote ? plus + '</div>' : ''}
   <div class="player real${ecoute ? ' ecoute' : ''}"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button>${traits(rec, part, total, `<input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position">`)}${ecoute ? '<span class="sousbarre"><span class="lib-ecoute">Réécouter l’interview</span>' : ''}<span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span>${ecoute ? '</span>' : ''}</div>${cote ? '' : plus}`;
 }
 Reel.player = player;
@@ -965,7 +969,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '7 décembre 2026, version 18';
+const APP_DATE = '7 décembre 2026, version 19';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;

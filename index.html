@@ -258,6 +258,7 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:#f6f1e4}
 .brand{position:absolute;top:14px;right:20px;z-index:1;pointer-events:none}
 .nav{padding-right:108px}.phone.rec .nav{padding-right:68px}.find:has(input:placeholder-shown) button{display:none}.news h1{padding-right:54px}
+/* Version 19 (demande) : Partie 1 / Partie 2 dans la barre du haut, entre ← et les icônes rouges ; une seule ligne, défile de côté si besoin ; toucher de 44 px. */.nav .chips.parts.enhaut{flex:1 1 auto;min-width:0;margin:-3px 0 -3px 10px;align-self:center;padding:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nav .chips.parts.enhaut::-webkit-scrollbar{display:none}.nav .chips.parts.enhaut button{flex:none;min-height:44px;padding:6px 14px}
 @media (max-width:500px){.brand{top:calc(30px + env(safe-area-inset-top))}.paper{padding-top:22px;padding-bottom:22px}}
 /* Accueil : la barre du bas prend le papier crème de la page, avec un filet fin, pour ne pas faire bloc à part. */
 .screen:has(.paper) .tabs{background:var(--papier);box-shadow:none;border-top:1px solid var(--filet2)}
