@@ -343,10 +343,14 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 /* Page d'après l'enregistrement (7 déc. 2026, version 12) : la fiche juste sous le lecteur ou la consigne ; la place libre va entre la fiche et « Transcrire » (.pied, margin-top:auto). */
 .scroll.bas>.fiche{margin:14px 0 0;padding:0}
 /* Consigne + micro bleu rond pour poursuivre l'interview ; « Réécouter l’interview » sous la barre du lecteur. */
-.consigne{margin:14px 0 0}.consigne p{margin:0;font-size:15.5px;line-height:1.35;font-weight:500;color:var(--ink)}.consigne .ligne{display:flex;align-items:center;gap:12px}.consigne .ligne p{flex:1}.consigne .ligne+p{margin-top:8px}
+.consigne{margin:14px 0 0}.consigne p{margin:0;padding-left:1.1em;text-indent:-1.1em;font-size:15.5px;line-height:1.35;font-weight:500;color:var(--ink)}.consigne p+p{margin-top:6px}
+/* Version 13 : le micro bleu dans la carte du haut, à droite, « Poursuivre l’interview » dessous ; le titre de la carte passe à la ligne avant. */
+.suitecarte{flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;gap:0;width:78px;margin-right:4px;padding:2px 0;color:var(--acc)}.suitecarte .micsuite{margin-bottom:-2px}.suitecarte .libsuite{font-size:12px;line-height:1.1;font-weight:600;text-align:center;color:var(--acc)}
 .micsuite{flex:none;position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--acc)}.micsuite::before{content:"";position:absolute;inset:2px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--acc)}body.dark .micsuite::before{background:var(--card)}.micsuite svg{position:relative;width:22px;height:22px}/* rond visible de 40 px, zone de toucher de 44 px */
 .player.real.ecoute{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;align-items:center}.player.real.ecoute>button{grid-row:1/3;width:52px;height:52px}.player.real.ecoute>button .ic{width:24px;height:24px}.player.real.ecoute #seek{width:100%;margin:0}.sousbarre{display:flex;justify-content:space-between;align-items:center;gap:8px}.lib-ecoute{font-size:12.5px;color:var(--mut);font-weight:500}.sousbarre{pointer-events:none}.sousbarre>*{white-space:nowrap}.dejacopie{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scroll.bas>.pied{padding-top:6px}.scroll.bas .pied .dejacopie{margin-top:6px!important}.scroll.bas:has(.dejacopie) .player.real.ecoute{padding-top:8px;padding-bottom:8px}
 @media (min-height:741px) and (max-height:790px){.bas .player.real.ecoute{padding-top:6px;padding-bottom:6px;margin-bottom:8px}.scroll.bas>.consigne{margin-top:8px}.scroll.bas>.fiche{margin-top:8px}}
+/* Version 14 : menu Options ouvert sur une hauteur moyenne (741 à 830 px) : les mêmes marges serrées que sur les petits écrans, pour que Supprimer et ✓ restent au-dessus des onglets. */
+@media (min-height:741px) and (max-height:830px){.scroll.bas:has(.pied .suppr) .player.real.ecoute{padding-top:4px;padding-bottom:4px;margin:8px 0 4px}.scroll.bas:has(.pied .suppr) .player.real.ecoute #seek{height:36px}.scroll.bas:has(.pied .suppr) .player.real.ecoute .sousbarre{margin-top:-4px}.scroll.bas:has(.pied .suppr) .cases button{padding:6px 10px}.scroll.bas:has(.pied .suppr) .cases svg:not(.crayon){width:22px;height:22px}.scroll.bas:has(.pied .suppr) .pied .btn{padding-top:9px;padding-bottom:9px}.scroll.bas:has(.pied .suppr)>.consigne{margin-top:6px}.scroll.bas:has(.pied .suppr)>.fiche{margin-top:6px}.scroll.bas:has(.pied .suppr) .suitecarte{padding:0}}
 @media (max-width:359px){.bas .player.real.ecoute{padding-left:6px;padding-right:6px;column-gap:8px}.bas .player.real.ecoute .sousbarre{gap:4px}.bas .player.real.ecoute #pos{font-size:11.5px}}
 /* 5 déc. 2026 (demandes) : « Modifier » seul en haut (surligné pendant la modification) ; les outils de modification dans une rangée en bas. */
 .modif .chap{padding-right:132px}.outils button.on,.outils button.on:last-child{background:none;padding:0 10px;margin-right:-10px;isolation:isolate}.outils button.on::after{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:10px;background:var(--soft)}.outils button.on svg{background:none;color:currentColor}
@@ -366,10 +370,10 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 /* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. */
 p.remplace{font-size:17px;font-weight:700;line-height:1.3;color:var(--ink)}
 @media (max-height:740px){.bas .chips.parts{padding-top:4px}.bas .chips.parts button{min-height:34px}.bas .chips.parts+.player.real{margin:4px 0 2px}.bas .pied p+.valrang{margin-top:6px}.bas .pied .btn+.valrang{margin-top:8px}.retour{padding:6px 20px 8px}.retour .btn{padding:9px}.pied.fixe .valrang,.retour .valrang{margin-top:6px}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}}
-@media (max-height:740px){.scroll.bas>.fiche{margin-top:6px}.bas .consigne{margin-top:4px}.bas .chips.parts{padding-top:2px}.bas .player.real.ecoute #seek{height:36px}.bas .player.real.ecoute .sousbarre{margin-top:-4px}.bas .headcard{margin-top:4px}.bas .headcard .pic{min-height:60px}.bas .cases button{padding:6px 10px}.bas .cases svg:not(.crayon){width:22px;height:22px}.scroll.bas:has(.dejacopie){padding-bottom:4px}.scroll.bas:has(.dejacopie) .pied .btn{padding-top:9px;padding-bottom:9px}.scroll.bas:has(.dejacopie)>.consigne{margin-top:2px}.scroll.bas:has(.dejacopie)>.fiche{margin-top:4px}.scroll.bas:has(.dejacopie) .headcard .pic{min-height:56px}.pied.fixe{padding:6px 20px 8px}.pied.fixe .btn{padding:9px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:6px}.tete .player.real{margin-top:8px;padding:4px 12px}.ctl{padding-bottom:24px}}
-/* 7 déc. 2026 (demande) : page d’après l’enregistrement, le nom de l’interview (tapé ou indicatif) a le bleu du bouton « Transcrire ». En mode sombre, ce bleu (--accf) n’atteint que 3,4 de contraste : le bleu clair --acc (environ 5,4) est pris pour rester lisible. */.scroll>.fiche #m1,.scroll>.fiche #m1::placeholder{color:var(--accf)}body.dark .scroll>.fiche #m1,body.dark .scroll>.fiche #m1::placeholder{color:var(--acc)}
-/* 7 déc. 2026 (demande) : page d’après l’enregistrement, le champ du nom (et celui du lieu, même cadre) 2 fois moins haut : 80 → 40 points. La case Photo, plus haute, ne compte plus quand un champ est ouvert. Le cadre laisse dépasser les zones de ✕ et ✓ (44 points). Le nom, tapé ou indicatif, est en gras. */
-.scroll>.fiche .casebox:has(>section.on .field){overflow:visible}.scroll>.fiche .casebox:has(>section.on .field)>section:not(.on){display:none}.scroll>.fiche .casebox .field{min-height:38px;padding:0 14px}.scroll>.fiche .casebox .field.saisie{padding-right:94px}.scroll>.fiche #m1,.scroll>.fiche #m1::placeholder{font-weight:700}
+@media (max-height:740px){.bas .suitecarte{padding:0}.bas .suitecarte .libsuite{line-height:1.02}.bas .consigne p+p{margin-top:3px}.scroll.bas>.fiche{margin-top:6px}.bas .consigne{margin-top:4px}.bas .chips.parts{padding-top:2px}.bas .player.real.ecoute #seek{height:36px}.bas .player.real.ecoute .sousbarre{margin-top:-4px}.bas .headcard{margin-top:4px}.bas .headcard .pic{min-height:60px}.bas .cases button{padding:6px 10px}.bas .cases svg:not(.crayon){width:22px;height:22px}.scroll.bas:has(.dejacopie){padding-bottom:4px}.scroll.bas:has(.dejacopie) .pied .btn{padding-top:9px;padding-bottom:9px}.scroll.bas:has(.dejacopie)>.consigne{margin-top:2px}.scroll.bas:has(.dejacopie)>.fiche{margin-top:4px}.scroll.bas:has(.dejacopie)>.pied{padding-top:4px}.scroll.bas:has(.dejacopie) .headcard .pic{min-height:56px}.pied.fixe{padding:6px 20px 8px}.pied.fixe .btn{padding:9px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:6px}.tete .player.real{margin-top:8px;padding:4px 12px}.ctl{padding-bottom:24px}}
+/* Version 13 (demande) : le nom de l’interview (aide et saisie) a exactement le style du champ Lieu (couleur, police, taille, graisse) ; il est centré et son aide s’efface dès que le curseur y entre. */.scroll>.fiche #m1{text-align:center}.scroll>.fiche #m1:focus::placeholder{color:transparent}
+/* 7 déc. 2026 (demande) : page d’après l’enregistrement, le champ du nom (et celui du lieu, même cadre) 2 fois moins haut : 80 → 40 points. La case Photo, plus haute, ne compte plus quand un champ est ouvert. Le cadre laisse dépasser les zones de ✕ et ✓ (44 points). */
+.scroll>.fiche .casebox:has(>section.on .field){overflow:visible}.scroll>.fiche .casebox:has(>section.on .field)>section:not(.on){display:none}.scroll>.fiche .casebox .field{min-height:38px;padding:0 14px}.scroll>.fiche .casebox .field.saisie{padding-right:94px}
 </style>
 </head>
 <body>
@@ -799,7 +803,8 @@ let touche=null   // dernier passage touché
 document.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('#read .seg'); if(x) touche=S.segs[+x.dataset.i] },true)
 function draw(){
   if(S.edit&&(S.screen!='text'||!S.segs.includes(S.edit.g))) S.edit=null
-  if(S.screen!='text') S.modif=S.options=false
+  if(S.screen!='text') S.modif=false
+  if(S.screen!='text'&&S.screen!='process') S.options=false   // version 13 : la page d'avant la transcription a aussi son menu « Options »
   if(!S.modif) S.pose=S.chapNeuf=null
   if(S.qui&&(!S.modif||!S.segs.includes(S.qui.g))) S.qui=null
   if(S.edit&&!S.modif) S.edit=null
@@ -961,6 +966,8 @@ document.addEventListener('click',e=>{
   if(a=='logo') S.logo=i
   if(a=='close') S.sheet=null
   draw()
+  // Version 14 : à l'ouverture d'« Options » sur la page d'avant la transcription, si la place manque, la page descend juste assez pour montrer Supprimer et ✓.
+  if(a=='options'&&S.options&&S.screen=='process'){ const v=[...document.querySelectorAll('.scroll .valrang')].pop(); if(v) v.scrollIntoView({block:'nearest'}) }
   if(window.Reel) Reel.sync()
 })
 const h=location.hash.slice(1); if(Object.prototype.hasOwnProperty.call(V,h)) S.screen=h
