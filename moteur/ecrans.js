@@ -825,6 +825,9 @@ const valider = rec => S.copie === rec.id ? Sauve.valider(rec) : S.choix.t === '
 // Quelque chose est ouvert : il le referme. Tout est fermé : il ramène à la liste des interviews.
 const COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 const coche = ouvert => `<button class="valide" ${ouvert ? 'data-act="valide"' : 'data-go="home"'} aria-label="Valider">${COCHE}</button>`;
+// Version 16 (demande) : le menu « Options » s’ouvre EN SUPERPOSITION, ancré juste au-dessus de [Options] [✓], qui ne bougent pas et ne changent
+// pas de taille ; rien d’autre dans la page ne bouge. Un toucher en dehors (ou sur Options) le referme (prototype.html, écouteur des appuis).
+const menuOpt = (o, items) => `<div class="valrang menuancre">${o ? `<div class="menuopt" role="group" aria-label="Options">${items}</div>` : ''}<button class="btn options" data-act="options" aria-expanded="${o}">Options</button>${coche(o)}</div>`;
 const retour = rec => Reel.choisit(rec) ? `<div class="retour">${valider(rec)}<div class="valrang"><button class="btn soft" data-act="bkClose">Revenir en arrière</button>${coche(true)}</div></div>` : '';
 Reel.retour = retour;
 const ICI = () => S.screen === 'text' || S.screen === 'process';   // les deux pages où les choix s'ouvrent sous leur bouton
@@ -842,7 +845,8 @@ Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.i
   const o = !!S.options;
   // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
   // 7 déc. 2026 (demande) : « Sauvegarder une copie » passe en haut, en bleu ; « Retranscrire » prend sa place et son dessin clair.
-  return `<div class="pied fixe">${o ? `${Sauve.bouton(rec, 'btn')}<button class="btn soft" data-act="transcribe">Retranscrire</button>` : ''}${motCopie(rec)}<div class="valrang">${o ? '<button class="btn suppr" data-act="delHere">Supprimer</button>' : '<button class="btn options" data-act="options" aria-expanded="false">Options</button>'}${coche(o)}</div></div>`; };
+  // Version 16 (demande) : les trois choix s'ouvrent en superposition au-dessus de [Options] [✓] (`menuOpt`), qui restent en place.
+  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `${Sauve.bouton(rec, 'btn')}<button class="btn soft" data-act="transcribe">Retranscrire</button><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -858,18 +862,20 @@ V.process = () => {
   // Version 13 (demande) : comme sur la page du texte, d'abord [Options] [✓] ; « Options » montre Transcrire et Sauvegarder une copie, et
   // Supprimer prend la place d'Options (même composant que `Reel.pied`). Une interview déjà transcrite (redo) garde l'ancienne présentation.
   // Version 14 : une transcription interrompue avant le premier texte garde « Reprendre la transcription… » visible, au-dessus d'Options.
-  const o = !!S.options, menu = !redo;
+  // Version 16 : Transcrire, Sauvegarder une copie et Supprimer s'ouvrent en superposition (`menuOpt`) ; rien d'autre ne bouge.
+  const o = !!S.options, menu = !redo, reprise = started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : '';
+  const choix = `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
   const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
   return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
   ${fichePage ? `<div class="fiche">${fiche(d)}</div>` : ''}
-  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
-    : menu && !o ? `${started(rec, 0) ? '<button class="btn" data-act="transcribe">Reprendre la transcription là où elle s’est arrêtée</button>' : ''}${motCopie(rec)}<div class="valrang"><button class="btn options" data-act="options" aria-expanded="false">Options</button>${coche(false)}</div>`
+  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? `${Sauve.inline(rec)}${menu ? menuOpt(o, choix) : ''}` : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
+    : menu ? `${reprise ? `<button class="btn" data-act="transcribe">${reprise}</button>` : ''}${motCopie(rec)}${menuOpt(o, choix)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? REMPLACE : ''}`}
-  ${!rec.parts.length || ouvre(rec) || (menu && !o) ? '' : `${Sauve.bouton(rec, 'btn soft copier')}${motCopie(rec) || dejaCopie(rec)}`}
-  ${redo || ouvre(rec) || (menu && !o) ? '' : `<div class="valrang"><button class="btn suppr" data-act="delHere">Supprimer</button>${coche(o)}</div>`}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
+  ${!rec.parts.length || ouvre(rec) || menu ? '' : `${Sauve.bouton(rec, 'btn soft copier')}${motCopie(rec) || dejaCopie(rec)}`}
+  ${redo || ouvre(rec) || menu ? '' : `<div class="valrang"><button class="btn suppr" data-act="delHere">Supprimer</button>${coche(o)}</div>`}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
 };
 
 // 5 déc. 2026 (demande) : sur la barre du lecteur (page du texte), un petit trait numéroté au moment de chaque chapitre de la partie affichée
@@ -958,7 +964,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '7 décembre 2026, version 15';
+const APP_DATE = '7 décembre 2026, version 16';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
