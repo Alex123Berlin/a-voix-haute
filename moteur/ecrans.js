@@ -868,7 +868,7 @@ V.process = () => {
   const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
   return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
-  ${'' /* Version 17 (demande) : menu Options ouvert, le champ du nom (ou du lieu) est caché sans rien déplacer (visibility), puis revient tel quel. */}
+  ${'' /* Versions 17-18 (demande) : menu Options ouvert, tout le panneau sous les cases (photos, nom, lieu) est caché sans rien déplacer (visibility), puis revient tel quel. */}
   ${fichePage ? `<div class="fiche${o && menu ? ' sousmenu' : ''}">${fiche(d)}</div>` : ''}
   ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? `${Sauve.inline(rec)}${menu ? menuOpt(o, choix) : ''}` : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : menu ? `${reprise ? `<button class="btn" data-act="transcribe">${reprise}</button>` : ''}${motCopie(rec)}${menuOpt(o, choix)}`
@@ -965,7 +965,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '7 décembre 2026, version 17';
+const APP_DATE = '7 décembre 2026, version 18';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
