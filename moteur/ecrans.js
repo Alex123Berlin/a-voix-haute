@@ -852,17 +852,15 @@ V.process = () => {
   // 4 déc. 2026 (demandes) : la fiche est dans la page, à la place de « Donner un nom… » ; elle se garde à chaque lettre. Dès qu'un choix est
   // ouvert, les boutons disparaissent, « Transcrire » compris. Jamais deux fiches à la fois : celle de la page s'efface si « Infos » est ouvert.
   const ici = !busy && !ouvre(rec), tag = ici ? 'div' : 'button', d = DATA[S.cur];
-  // 7 déc. 2026 (demande, version 13) : le micro bleu (poursuivre CETTE interview, une partie de plus) est dans la carte du haut, à droite, avec
-  // « Poursuivre l’interview » dessous ; sous le lecteur, la consigne numérotée. Le bouton rouge et le logo, eux, commencent une NOUVELLE interview.
-  const suite = !redo && ici && rec.parts.length && !Micro.r;
-  const continuer = suite ? '<div class="consigne"><p>1. Appuyer sur le micro bleu si vous souhaitez poursuivre l’interview.</p><p>2. Sinon, donnez-lui un nom ci-dessous.</p></div>' : '';
-  const micCarte = suite ? `<button class="suitecarte" data-act="again" aria-label="Poursuivre l’interview"><span class="micsuite">${MICRO}</span><span class="libsuite">Poursuivre l’interview</span></button>` : '';
+  // 7 déc. 2026 (demande, version 15) : sous le lecteur, la consigne numérotée ; le micro bleu (poursuivre CETTE interview, une partie de plus),
+  // dessin seul sans texte, est à droite de la phrase 1. Le bouton rouge et le logo, eux, commencent une NOUVELLE interview.
+  const continuer = !redo && ici && rec.parts.length && !Micro.r ? `<div class="consigne"><div class="ligne"><p>1. Appuyer sur ce micro bleu si vous souhaitez poursuivre l’interview.</p><button class="micsuite" data-act="again" aria-label="Poursuivre l’interview">${MICRO}</button></div><p>2. Sinon, donnez-lui un nom ci-dessous.</p></div>` : '';
   // Version 13 (demande) : comme sur la page du texte, d'abord [Options] [✓] ; « Options » montre Transcrire et Sauvegarder une copie, et
   // Supprimer prend la place d'Options (même composant que `Reel.pied`). Une interview déjà transcrite (redo) garde l'ancienne présentation.
   // Version 14 : une transcription interrompue avant le premier texte garde « Reprendre la transcription… » visible, au-dessus d'Options.
   const o = !!S.options, menu = !redo;
   const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
-  return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span>${micCarte}</${tag}></div>
+  return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
   ${fichePage ? `<div class="fiche">${fiche(d)}</div>` : ''}
   ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
@@ -960,7 +958,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '7 décembre 2026, version 14';
+const APP_DATE = '7 décembre 2026, version 15';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
