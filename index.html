@@ -357,12 +357,15 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .valrang{display:flex;gap:8px;align-items:stretch;min-height:44px;margin-top:12px}.valrang>.btn{flex:1;min-width:0;margin:0!important}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}.pied.fixe .valrang,.retour .valrang{margin-top:8px}
 .valide{flex:none;width:52px;border-radius:16px;background:#157a48;color:#fff;display:grid;place-items:center;cursor:pointer}.valide svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
 /* 5 déc. 2026 : « Options » a le dessin de « Retranscrire » ; dans la rangée du ✓, le bord de « Supprimer » est un trait dessiné, pour que les deux aient la même hauteur */.valrang>.btn.suppr{border:0;box-shadow:inset 0 0 0 1px var(--rec)}
-/* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. « Continuer l'enregistrement » en haut, à gauche du bouton rouge. */
+/* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. */
 p.remplace{font-size:17px;font-weight:700;line-height:1.3;color:var(--ink)}
-.nav .continuer{margin:0;padding:0 2px;min-height:44px;font-size:13px;white-space:nowrap;text-decoration:none}.nav .continuer b{color:var(--rec)}
+/* 7 déc. 2026 (demande) : « Poursuivre l’interview », lien discret au point rouge, juste au-dessus des cases Photo / Titre / Lieu (44 points à toucher). */
+.fiche .continuer{display:flex;align-items:center;gap:7px;min-height:44px;margin:0 0 6px;padding:0 2px;font-size:15px;white-space:nowrap;text-decoration:none}.fiche .continuer b{color:var(--rec);font-size:13px}
 @media (max-height:740px){.bas .chips.parts{padding-top:4px}.bas .chips.parts button{min-height:34px}.bas .chips.parts+.player.real{margin:4px 0 2px}.bas .pied p+.valrang{margin-top:6px}.bas .pied .btn+.valrang{margin-top:8px}.retour{padding:6px 20px 8px}.retour .btn{padding:9px}.pied.fixe .valrang,.retour .valrang{margin-top:6px}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}}
 @media (max-height:740px){.scroll.bas>.fiche{margin:auto 0;padding:6px 0}.pied.fixe{padding:6px 20px 8px}.pied.fixe .btn{padding:9px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:6px}.tete .player.real{margin-top:8px;padding:4px 12px}.ctl{padding-bottom:24px}}
 /* 7 déc. 2026 (demande) : page d’après l’enregistrement, le nom de l’interview (tapé ou indicatif) a le bleu du bouton « Transcrire ». En mode sombre, ce bleu (--accf) n’atteint que 3,4 de contraste : le bleu clair --acc (environ 5,4) est pris pour rester lisible. */.scroll>.fiche #m1,.scroll>.fiche #m1::placeholder{color:var(--accf)}body.dark .scroll>.fiche #m1,body.dark .scroll>.fiche #m1::placeholder{color:var(--acc)}
+/* 7 déc. 2026 (demande) : page d’après l’enregistrement, le champ du nom (et celui du lieu, même cadre) 2 fois moins haut : 80 → 40 points. La case Photo, plus haute, ne compte plus quand un champ est ouvert. Le cadre laisse dépasser les zones de ✕ et ✓ (44 points). Le nom, tapé ou indicatif, est en gras. */
+.scroll>.fiche .casebox:has(>section.on .field){overflow:visible}.scroll>.fiche .casebox:has(>section.on .field)>section:not(.on){display:none}.scroll>.fiche .casebox .field{min-height:38px;padding:0 14px}.scroll>.fiche .casebox .field.saisie{padding-right:94px}.scroll>.fiche #m1,.scroll>.fiche #m1::placeholder{font-weight:700}
 </style>
 </head>
 <body>

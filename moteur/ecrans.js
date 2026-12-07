@@ -852,11 +852,13 @@ V.process = () => {
   // 4 déc. 2026 (demandes) : la fiche est dans la page, à la place de « Donner un nom… » ; elle se garde à chaque lettre. Dès qu'un choix est
   // ouvert, les boutons disparaissent, « Transcrire » compris. Jamais deux fiches à la fois : celle de la page s'efface si « Infos » est ouvert.
   const ici = !busy && !ouvre(rec), tag = ici ? 'div' : 'button', d = DATA[S.cur];
-  // 5 déc. 2026 (demande) : « Continuer l'enregistrement » en haut, juste à gauche du bouton rouge et du logo.
-  const continuer = !redo && ici && rec.parts.length && !Micro.r ? '<button class="textlink continuer" data-act="again"><b aria-hidden="true">●</b> Continuer l’enregistrement</button>' : '';
-  return `${nav(redo ? 'text' : 'home', continuer)}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
+  // 7 déc. 2026 (demande) : « Poursuivre l'interview » (ex-« Continuer l'enregistrement », en haut depuis le 5 déc.) est juste au-dessus des
+  // cases Photo / Titre / Lieu. Il ajoute une partie à CETTE interview ; le bouton rouge et le logo, eux, en commencent une nouvelle.
+  const continuer = !redo && ici && rec.parts.length && !Micro.r ? '<button class="textlink continuer" data-act="again"><b aria-hidden="true">●</b> Poursuivre l’interview</button>' : '';
+  const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
+  return `${nav(redo ? 'text' : 'home')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec)}${message()}
-  ${ici && !(S.sheet && S.sheet.t === 'meta') ? `<div class="fiche">${fiche(d)}</div>` : ''}
+  ${fichePage || continuer ? `<div class="fiche">${continuer}${fichePage ? fiche(d) : ''}</div>` : ''}
   ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
@@ -874,7 +876,7 @@ function traits(rec, part, total, barre) {
   if (!L.length) return barre;
   return `<span class="piste">${barre}<span class="traits" aria-hidden="true">${L.map(([n, x]) => `<i style="--x:${x.toFixed(4)}"><b>${n}</b></i>`).join('')}</span></span>`;
 }
-// « plus » : ce qui va à côté des parties quand il y en a plusieurs (5 déc. 2026 : « Continuer l'enregistrement » est maintenant en haut).
+// « plus » : ce qui va à côté des parties quand il y en a plusieurs (7 déc. 2026 : « Poursuivre l'interview » est au-dessus de la fiche).
 function player(rec, plus = '') {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
   const total = (rec.parts[part] ? rec.parts[part].ms : 0) / 1000;
@@ -949,7 +951,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '7 décembre 2026, version 10';
+const APP_DATE = '7 décembre 2026, version 11';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
