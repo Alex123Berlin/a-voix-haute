@@ -841,7 +841,8 @@ Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.i
   if (!String(rec.id).startsWith('demo')) Sauve.avance(rec);
   const o = !!S.options;
   // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
-  return `<div class="pied fixe">${o ? `<button class="btn" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier')}` : ''}${motCopie(rec)}<div class="valrang">${o ? '<button class="btn suppr" data-act="delHere">Supprimer</button>' : '<button class="btn options" data-act="options" aria-expanded="false">Options</button>'}${coche(o)}</div></div>`; };
+  // 7 déc. 2026 (demande) : « Sauvegarder une copie » passe en haut, en bleu ; « Retranscrire » prend sa place et son dessin clair.
+  return `<div class="pied fixe">${o ? `${Sauve.bouton(rec, 'btn')}<button class="btn soft" data-act="transcribe">Retranscrire</button>` : ''}${motCopie(rec)}<div class="valrang">${o ? '<button class="btn suppr" data-act="delHere">Supprimer</button>' : '<button class="btn options" data-act="options" aria-expanded="false">Options</button>'}${coche(o)}</div></div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -948,20 +949,21 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '4 décembre 2026, version 9';
+const APP_DATE = '7 décembre 2026, version 10';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
+  // 7 déc. 2026 (demande) : le cadre « Nouvelle version » est tout en bas, sous la ligne de version.
   // 5 déc. 2026 (demande) : « Espace disque » est la dernière section, seulement quand la place est mesurée (Sauve.room()).
   const reglages = Sauve.settings(), place = Sauve.room();
   return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages</h1></div><div class="scroll">
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
   ${keyRows()}
   ${reglages}
-  ${HorsLigne.row()}
   ${place ? `<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
-  <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p></div>${tabs('settings')}</div>`;
+  <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p>
+  ${HorsLigne.row()}</div>${tabs('settings')}</div>`;
 };
 
 const demoSheet = sheet;
