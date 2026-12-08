@@ -199,7 +199,7 @@ const Micro = {
         // Ce qui est déjà écrit est gardé ; les morceaux non écrits attendent en mémoire (Micro.lost).
         if (r.full || r.error) return;
         r.full = !!e && e.name === 'QuotaExceededError'; r.error = !r.full;
-        Micro.interrupt(r.full ? 'Il n’y a plus assez de place sur l’iPhone. Ce qui est déjà enregistré est gardé.' : 'Le son ne s’écrit plus dans la mémoire de l’iPhone. Ce qui est déjà écrit est gardé.');
+        Micro.interrupt(r.full ? `Il n’y a plus assez de place sur ${le_appareil}. Ce qui est déjà enregistré est gardé.` : `Le son ne s’écrit plus dans la mémoire ${DU_APPAREIL}. Ce qui est déjà écrit est gardé.`);   // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js). 8 déc. 2026 (relecture) : « le MacBook ».
       });
       if (live && (ms >= r.partMs || st.bytes >= Micro.MAX_BYTES)) Micro.rotate();
     };
@@ -371,6 +371,8 @@ const Fichiers = {
     const size = index.reduce((s, b) => s + b.length, 0);
     return [...files, ...index, bytes([0x06054b50, 4], [0, 2], [0, 2], [entries.length, 2], [entries.length, 2], [size, 4], [offset, 4], [0, 2])];
   },
+  // 7 déc. 2026 (demande) : un Word PROPRE. Plus aucune partie cachée (l'ancienne fiche « customXml » est retirée) : le Word contient
+  // seulement le texte visible. Un 5e argument éventuel est ignoré. Les anciens Word à fiche se lisent toujours (Sauve.ficheWord).
   docx(title, intro, segs, names) {
     const run = (text, style = '') => `<w:r>${style && `<w:rPr>${style}</w:rPr>`}<w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
     const p = (...runs) => `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${runs.join('')}</w:p>`;

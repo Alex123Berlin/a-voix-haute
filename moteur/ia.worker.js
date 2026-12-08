@@ -16,13 +16,17 @@ async function load(task, name, dtype) {
   const lib = await import(OUTIL);
   // Un seul fil de calcul : sur iPhone, plusieurs fils font grossir la mémoire jusqu'à l'arrêt de la page.
   try { lib.env.backends.onnx.wasm.numThreads = 1; } catch (e) { /* réglage absent : valeur par défaut */ }
-  const seen = {};
+  // 7 déc. 2026 (demande) : « X Mo sur Y Mo » pendant le téléchargement. Chaque fichier ne donne sa taille qu'au moment où il commence :
+  // pour les modèles connus, le total est donné d'avance (tailles lues sur Hugging Face le 7 déc. 2026, version allégée « q8 »).
+  const seen = {}, total = {}, MO = { 'Xenova/whisper-small': 252 };
+  const sum = o => Math.round(Object.values(o).reduce((a, b) => a + b, 0) / 1e6);
   const pipe = await lib.pipeline(task, model, {
     device: gpu ? 'webgpu' : 'wasm', dtype,
     progress_callback: p => {
       if (p.status !== 'progress') return;
-      seen[p.file] = p.loaded;
-      say(`Chargement du modèle : ${Math.round(Object.values(seen).reduce((a, b) => a + b, 0) / 1e6)} Mo`);
+      seen[p.file] = p.loaded; if (p.total) total[p.file] = p.total;
+      const done = sum(seen), all = Math.max(gpu ? 0 : MO[model] || 0, sum(total));
+      say(`Chargement du modèle : ${done} Mo${all > done ? ` sur ${MO[model] && !gpu ? 'environ ' : ''}${all} Mo` : ''}`);
     }
   });
   return Object.assign(loaded, { name, model, lib, pipe });

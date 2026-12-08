@@ -1,15 +1,30 @@
 'use strict';
 // ÉCRANS : relie le moteur au prototype. Les interviews réelles ont une propriété « rec » ; les autres sont des exemples.
 
-const PHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 500px)').matches;
+// Téléphone : fenêtre étroite, OU écran tactile dont le plus petit côté fait au plus 500 px (un iPhone ouvert directement en paysage
+// reste un téléphone pour toute la session). Un ordinateur à souris n'est jamais compté comme téléphone par la 2e règle.
+const PHONE = typeof matchMedia === 'function' && (matchMedia('(max-width: 500px)').matches
+  || (matchMedia('(pointer: coarse)').matches && typeof screen === 'object' && Math.min(screen.width, screen.height) <= 500));
+// 7 déc. 2026 (demande) : une phrase pensée pour l’iPhone et sa version pour l’ordinateur (PHONE faux). Sur l’iPhone, rien ne change.
+// Seules les phrases d’explication et les messages passent par ici : jamais un titre ni le libellé d’un bouton.
+const selon = (iphone, ordi) => PHONE ? iphone : ordi;
+// 7 déc. 2026 (demande) : sur un Mac, l'appareil s'appelle « MacBook » (l'utilisateur n'a qu'un MacBook ; un Mac ne dit pas son modèle).
+const APPAREIL = PHONE ? 'iPhone' : /Macintosh/.test(navigator.userAgent) ? 'MacBook' : 'ordinateur';
+const LE_APPAREIL = APPAREIL === 'iPhone' ? 'L’iPhone' : `Le ${APPAREIL}`, DU_APPAREIL = APPAREIL === 'iPhone' ? 'de l’iPhone' : `du ${APPAREIL}`;
+// 8 déc. 2026 (relecture) : « l’iPhone » / « le MacBook » au milieu d'une phrase ; « touchez » sur l'iPhone, « cliquez sur » sur l'ordinateur
+// (phrases seulement, jamais un bouton) ; sur l'ordinateur, pas de mode Avion.
+const le_appareil = LE_APPAREIL[0].toLowerCase() + LE_APPAREIL.slice(1);
+const touchez = PHONE ? 'touchez' : 'cliquez sur', Touchez = PHONE ? 'Touchez' : 'Cliquez sur';
+const AVION_OFF = selon(' (mode Avion désactivé)', ' (connexion Internet nécessaire)');
 const MODELS = {
   // [identifiant, nom, description : 3 lignes au plus sur un téléphone, la même partout]
+  // 7 déc. 2026 (demande, soir) : ordre Groq, ElevenLabs, puis l'ordinateur ; même titre que sur l'iPhone : « Via mon ordinateur (confidentiel) » (demande : ne pas toucher aux titres).
   voice: [
-    ['groq', 'Via Groq (service tiers)', '⚡ Gratuit et efficace : une heure en moins d’une minute. Ne distingue pas correctement les voix des différents interlocuteurs. Le son est envoyé sur des serveurs aux États-Unis.'],
-    ['scribe', 'Via ElevenLabs (service tiers)', '🎯 Plus précis et capable de distinguer les voix des différents interlocuteurs. Limité à 4 h 30 max de transcription par mois. Le son est envoyé sur des serveurs aux États-Unis. Possibilité d’activer la confidentialité dans les paramètres du service.'],
-    ...(PHONE
-      ? [['computer', 'Via mon ordinateur (confidentiel)', '🔒 Vous envoyez le son à votre ordinateur, qui le transcrit lui-même avec le modèle Whisper (d’OpenAI), téléchargé une seule fois en local.']]
-      : [['local', 'Via cet ordinateur (confidentiel)', '🔒 Votre ordinateur transcrit lui-même avec le modèle Whisper (d’OpenAI), téléchargé une seule fois en local. Rien n’est envoyé.']])],
+    // 8 déc. 2026 (demande) : descriptions raccourcies, choisies par l'utilisateur (maquettes/textes-avant-apres-2026-12-07.html, lignes 1, 2, 12, 13).
+    // Les titres ne changent pas. Lignes 2 et 12 : textes écrits par l'utilisateur lui-même (12 sans emoji, tel quel) ; 13 : « MacBook » = APPAREIL.
+    ['groq', 'Via Groq (service tiers)', '⚡ Gratuit et rapide : une heure en moins d’une minute. Distingue mal les voix. Son envoyé aux États-Unis.'],
+    ['scribe', 'Via ElevenLabs (service tiers)', '🎯 Plus précis, distingue les voix. Limité à 4 h 30 de transcription par mois. Son envoyé aux États-Unis ; confidentialité à activer dans votre compte.'],
+    ...(PHONE ? [['computer', 'Via mon ordinateur (confidentiel)', 'Le son part vers votre Mac par AirDrop ; c’est lui qui transcrit via un modèle local, rien ne va sur Internet. Temps de transcription = 3 fois la durée de l’audio.']] : [['local', 'Via mon ordinateur (confidentiel)', `🔒 Confidentiel : votre ${APPAREIL} transcrit lui-même, rien n’est envoyé. Un téléchargement la première fois (environ 250 Mo). Temps de transcription = 3 fois la durée de l’audio.`]])],
   text: [
     ['onnx-community/Qwen2.5-0.5B-Instruct', 'Léger', 'Qwen 2.5 0,5B · environ 510 Mo · réponses simples, erreurs fréquentes'],
     ['onnx-community/Qwen2.5-1.5B-Instruct', 'Plus capable', 'Qwen 2.5 1,5B · environ 1,6 Go · très lent, peut échouer']]
@@ -35,13 +50,16 @@ if (Reel.settings.dark) document.body.classList.add('dark');
 const ONLINE = {
   groq: { name: 'Groq', store: 'a-voix-haute.groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', max: 24 * 1024 * 1024,
     hint: 'gsk_…', faut: 'Il faut d’abord une clé, gratuite chez Groq.',
-    info: '<b>Ce que Groq reçoit.</b> Le son seulement. Le sujet, le lieu et les noms des personnes restent sur votre téléphone : les noms propres peuvent donc être un peu moins bien écrits, à corriger dans le texte.<br><br>Rapide et gratuit : une heure d’interview est transcrite en moins d’une minute, avec un très bon texte. Par rapport à ElevenLabs : Groq ne distingue pas correctement les voix des différents interlocuteurs (l’application les propose, à vérifier) et il est un peu moins précis ; en échange, son offre gratuite est large.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers. Le contrat de Groq lui interdit d’entraîner une IA avec. Le son n’est pas conservé, sauf en cas de panne ou d’abus suspecté (30 jours au plus). L’étape « Zero Data Retention » des instructions supprime aussi cette exception.<br><br><b>Qui parle.</b> Après chaque transcription, votre appareil écoute le son et propose qui parle ; rien n’est envoyé pour cela. La première fois, il télécharge 18 Mo. Gardez la page ouverte : comptez environ un quart d’heure pour une heure de son (mesuré sur un ordinateur). Le texte, lui, est déjà là, et « Arrêter » interrompt l’écoute.<br>Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).',
-    steps: ['Ouvrez <a class="textlink" href="https://console.groq.com" target="_blank" rel="noopener">console.groq.com</a> et créez un compte gratuit.', 'Dans le menu, touchez « API Keys », puis « Create API Key ».', 'Copiez la clé affichée : elle commence par « gsk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé » : l’appli la vérifie aussitôt (mode Avion désactivé).', 'Conseillé : sur console.groq.com, dans « Settings », ouvrez « Data Controls » et activez « Zero Data Retention » : Groq ne garde alors plus rien du son ni du texte.'],
+    // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
+    // 8 déc. 2026 (demande) : fiche raccourcie (choix de l'utilisateur, ligne 3) ; « l’appareil » = l’iPhone ou le MacBook.
+    info: `<b>Ce que Groq reçoit.</b> Le son seulement ; sujet, lieu et noms restent sur ${le_appareil}.<br><br><b>Vos données.</b> Service tiers aux États-Unis. Groq n’entraîne pas d’IA avec, et ne garde le son qu’en cas de panne ou d’abus (30 jours au plus) ; le réglage conseillé dans les instructions supprime cette exception.<br><br><b>Qui parle.</b> Après la transcription, l’appli écoute le son sur votre appareil pour proposer qui parle (18 Mo la première fois, environ 15 min par heure de son). Gardez la page ouverte.<br><br><span class="small">Outils : modèle WeSpeaker ResNet34-LM (licence CC BY 4.0) et ONNX Runtime Web (Microsoft, licence MIT).</span>`,
+    steps: ['Ouvrez <a class="textlink" href="https://console.groq.com" target="_blank" rel="noopener">console.groq.com</a> et créez un compte gratuit.', `Dans le menu, ${touchez} « API Keys », puis « Create API Key ».`, 'Copiez la clé affichée : elle commence par « gsk_ » et n’est montrée qu’une fois.', `Collez-la ci-dessous, puis ${touchez} « Enregistrer la clé » : l’appli la vérifie aussitôt${AVION_OFF}.`, 'Conseillé : sur console.groq.com, dans « Settings », ouvrez « Data Controls » et activez « Zero Data Retention » : Groq ne garde alors plus rien du son ni du texte.'],
     auth: key => ({ Authorization: `Bearer ${key}` }), check: 'https://api.groq.com/openai/v1/models' },
   scribe: { name: 'ElevenLabs', store: 'a-voix-haute.eleven', url: 'https://api.elevenlabs.io/v1/speech-to-text', max: 0,
     hint: 'sk_…', faut: 'Il faut d’abord une clé (compte gratuit possible).',
-    info: 'Le plus précis, et il distingue les voix des différents interlocuteurs en les écoutant. Par rapport à Groq : il est un peu plus lent (environ une minute par heure d’interview), 4 h 30 de transcription par mois sont gratuites, pour un usage non professionnel ; au-delà, il est payant.<br><br><b>Vos données.</b> Elles sont envoyées à un service tiers, qui les conserve. Possibilité d’activer la confidentialité dans les paramètres de votre compte ElevenLabs : sans ce réglage, vos données peuvent servir à entraîner ses modèles (dernière étape des instructions). La non-conservation est réservée à leur offre Entreprise.',
-    steps: ['Ouvrez <a class="textlink" href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a> et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', 'Collez-la ci-dessous, puis touchez « Enregistrer la clé » : l’appli la vérifie aussitôt (mode Avion désactivé).', 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
+    // 8 déc. 2026 (demande) : fiche raccourcie (choix de l'utilisateur, ligne 4).
+    info: 'Le plus précis ; il distingue les voix. Environ une minute par heure d’interview. 4 h 30 gratuites par mois (usage non professionnel), payant au-delà.<br><br><b>Vos données.</b> Envoyées à un service tiers, qui les conserve. Sans le réglage de la dernière étape des instructions, elles peuvent servir à entraîner ses modèles.',
+    steps: ['Ouvrez <a class="textlink" href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a> et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', `Collez-la ci-dessous, puis ${touchez} « Enregistrer la clé » : l’appli la vérifie aussitôt${AVION_OFF}.`, 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
     auth: key => ({ 'xi-api-key': key }), check: 'https://api.elevenlabs.io/v1/speech-to-text' }
 };
 const keyOf = svc => { try { return (localStorage.getItem(ONLINE[svc].store) || '').trim(); } catch (e) { return ''; } };
@@ -71,13 +89,14 @@ async function testeCle(svc) {
   try { r = await fetch(o.check, { headers: o.auth(key), ...(corps ? { method: 'POST', body: corps } : {}) }); } catch (e) { /* pas de réseau */ }
   const non = r && !r.ok && (r.status === 401 || r.status === 403) ? await refus(svc, r) : null;
   if (keyOf(svc) !== key) return;   // la clé a été changée ou supprimée entre-temps
-  if (!r) dit(null, `Votre clé est gardée, mais elle n’a pas pu être vérifiée : pas de connexion Internet (le mode Avion la coupe). Touchez « Tester la clé » une fois connecté.`);
+  // 8 déc. 2026 (relecture) : sur l'ordinateur, ni mode Avion ni « touchez ».
+  if (!r) dit(null, `Votre clé est gardée, mais elle n’a pas pu être vérifiée : pas de connexion Internet${selon(' (le mode Avion la coupe)', '')}. ${Touchez} « Tester la clé » une fois connecté.`);
   else if (r.ok || (corps && (r.status === 400 || r.status === 422))) { etat = 'ok'; dit(true, `✓ ${o.name} accepte cette clé.`); }
   else if (non && non[0] === 'droits') { etat = 'refus'; dit(false, non[1]); }
   else if (non && non[0] === 'refus') { etat = 'refus'; dit(false, `${o.name} refuse cette clé. Copiez-la de nouveau, en entier, puis collez-la dans le cadre.`); }
   else dit(null, non ? `Votre clé est gardée, mais pas encore vérifiée : ${non[1]}` : `Votre clé est gardée, mais ${o.name} n’a pas pu la vérifier (code ${r.status}). Réessayez dans un moment.`);
   if (etat) noteCle(svc, etat);
-  if (S.screen === 'settings') draw();
+  if (pageGauche() === 'settings') draw();   // 7 déc. 2026 : sur l'ordinateur, les Réglages peuvent être à gauche pendant qu'on agit à droite
 }
 // Où transcrire CETTE interview : le choix fait sur sa page, sinon celui des Réglages.
 const whereFor = rec => MODELS.voice.some(m => m[0] === rec.where) ? rec.where : Reel.settings.voice;
@@ -88,9 +107,15 @@ const remember = () => { try { localStorage.setItem('a-voix-haute', JSON.stringi
 const current = () => DATA[S.cur] && DATA[S.cur].rec;
 const short = ms => ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60000)} min`;
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// 8 déc. 2026 (demande) : une durée en clair : « 10 s », « 1 min 23 », « 1 h 05 ».
+const duree = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min${x ? ' ' + String(x).padStart(2, '0') : ''}` : `${x} s`; };
 const modelName = (kind, id) => (MODELS[kind].find(m => m[0] === id) || MODELS[kind][1]);
 const trashButton = `<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`;
-const message = () => (Reel.warn ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
+// 7 déc. 2026 (relecture) : sur l'ordinateur, l'avertissement ne s'affiche que dans sa colonne : ceux du micro (Reel.warnMicro) sur l'écran
+// d'enregistrement, à gauche ; les autres (écoute, transcription…) ailleurs, donc sur l'interview de droite. Sur l'iPhone, rien ne change.
+const message = () => (Reel.warn && (!BUREAU() || (Reel.warn === Reel.warnMicro) === (S.screen === 'record')) ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
+const warnMicro = t => { Reel.warn = Reel.warnMicro = t; };
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
 for (let i = DATA.length - 1; i >= 0; i--) if (![0, 1, 3, 4, 6, 9, 10, 13].includes(i)) { DATA.splice(i, 1); talks.splice(i, 1); }
@@ -156,7 +181,7 @@ function refreshRow(rec) {
 // « quiet » : sans redessiner, pour ne pas effacer ce qui est en cours de saisie dans la fiche.
 Reel.sync = async quiet => {
   const d = DATA[S.cur], rec = d && d.rec;
-  if (!rec || !['text', 'process'].includes(S.screen)) return;
+  if (!rec || !['text', 'process'].includes(pageDroite())) return;   // 7 déc. 2026 : sur l'ordinateur, l'interview de droite, même si l'on agit à gauche
   if (d.custom) rec.photo = d[9];
   rec.names = [...S.names];
   rec.meta = [whoIn(rec), d[1], d[2]];
@@ -199,7 +224,9 @@ function record(interview, agreed, quiet) {
 }
 const micError = e => {
   const micro = e && e.mic, place = !micro && e && e.name === 'QuotaExceededError';
-  return place ? ['Plus assez de place', 'Il n’y a plus assez de place sur l’iPhone pour enregistrer. Vérifiez vos fichiers de sauvegarde, supprimez les interviews les plus anciennes, puis réessayez. Rien de ce qui est déjà enregistré n’est perdu.']
+  // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
+  // 8 déc. 2026 (relecture) : « le MacBook » au lieu de « cet ordinateur ».
+  return place ? ['Plus assez de place', 'Il n’y a plus assez de place sur ' + le_appareil + ' pour enregistrer. Vérifiez vos fichiers de sauvegarde, supprimez les interviews les plus anciennes, puis réessayez. Rien de ce qui est déjà enregistré n’est perdu.']
     : micro ? ['Micro indisponible', e.name === 'NotAllowedError' ? (PHONE ? 'L’iPhone refuse le micro à cette page. Autorisez-le dans Réglages de l’iPhone > Apps > Safari > Micro, puis rouvrez l’appli.' : 'Le navigateur refuse le micro à cette page. Autorisez-le (icône à gauche de l’adresse), puis réessayez.') : 'Le micro ne répond pas. Il est peut-être pris par un appel ou une autre appli. Fermez-la, puis réessayez.']
     : ['Enregistrement impossible', 'La mémoire de l’appli ne répond pas : rien ne serait gardé. Fermez l’appli, rouvrez-la, puis réessayez. Ce qui est déjà enregistré est gardé.'];
 };
@@ -239,25 +266,26 @@ Reel.giveUp = () => { Micro.cancel(); starting = null; Reel.busy = false; S.read
 const RETRY = [100, 1500, 4000, 8000, 15000];
 let tries = 0, again = 0, wave = 0;   // « wave » : un arrêt voulu annule aussi l'essai déjà parti
 const stopRetry = () => { clearTimeout(again); again = 0; tries = 0; wave++; };
-Micro.onLock = () => { if (S.live && S.screen === 'record' && !S.sheet) draw(); };
+Micro.onLock = () => { if (S.live && pageGauche() === 'record' && !S.sheet) draw(); };
 Micro.onInterrupt = text => {
   const r = Micro.r, full = r.full, mine = ++wave, held = S.paused;
   if (Date.now() - r.begun >= 5000) tries = 0;
   Object.assign(S, { stopped: true, ready: false, screen: 'record', sheet: null });
-  const giveUp = () => { Reel.warn = text + (full ? ' Envoyez une copie d’une interview, supprimez-la, puis touchez « Reprendre ».' : ' L’enregistrement ne repart pas seul : touchez « Reprendre ».'); Alerte.ring(); if (full) { Sauve.full = true; Sauve.openPlace(); } draw(); };
+  // 8 déc. 2026 (relecture) : « touchez » sur l'iPhone, « cliquez sur » sur l'ordinateur (ici et dans finish).
+  const giveUp = () => { warnMicro(text + (full ? ` Envoyez une copie d’une interview, supprimez-la, puis ${touchez} « Reprendre ».` : ` L’enregistrement ne repart pas seul : ${touchez} « Reprendre ».`)); Alerte.ring(); if (full) { Sauve.full = true; Sauve.openPlace(); } draw(); };
   if (full) return giveUp();
   // En pause, l'appli ne rallume jamais le micro d'elle-même.
-  if (held) { S.paused = false; Reel.warn = text + ' Vous étiez en pause : touchez « Reprendre » pour continuer.'; return draw(); }
+  if (held) { S.paused = false; warnMicro(text + ` Vous étiez en pause : ${touchez} « Reprendre » pour continuer.`); return draw(); }
   const plan = () => {
     if (tries >= RETRY.length) return giveUp();
-    Reel.warn = text + ' Reprise automatique en cours…'; draw();
+    warnMicro(text + ' Reprise automatique en cours…'); draw();
     clearTimeout(again); again = setTimeout(attempt, RETRY[tries++]);
   };
   const attempt = async () => {
     if (mine !== wave || Micro.r !== r || !S.stopped) return;
     if (document.visibilityState === 'hidden') { Alerte.ring(); return void document.addEventListener('visibilitychange', attempt, { once: true }); }
     const ok = await record(r.interview, S.agreed, true);
-    if (ok) { if (Micro.r && !Micro.r.closed && Micro.r !== r) { Reel.warn = text + ' L’enregistrement est reparti tout seul : il peut manquer quelques secondes.'; draw(); } return; }
+    if (ok) { if (Micro.r && !Micro.r.closed && Micro.r !== r) { warnMicro(text + ' L’enregistrement est reparti tout seul : il peut manquer quelques secondes.'); draw(); } return; }
     if (mine !== wave || Micro.r !== r || !S.stopped) return;
     Alerte.ring(); plan();
   };
@@ -305,14 +333,15 @@ async function finish() {
     // La fin n'a pas pu être écrite : l'écran le dit, et « Sauvegarder » peut être touché de nouveau.
     rec.done = false;
     Object.assign(S, { stopped: true, screen: 'record', sheet: null });
-    Reel.warn = e && e.name === 'QuotaExceededError' ? 'Le micro est arrêté, mais il n’y a plus assez de place pour écrire la fin. Ce qui était déjà écrit est gardé. Libérez de la place, puis touchez « Sauvegarder ».' : 'Le micro est arrêté, mais la fin n’a pas pu être écrite. Ce qui était déjà écrit est gardé. Touchez « Sauvegarder » pour réessayer, sans fermer l’appli.';
+    Reel.warn = Reel.warnMicro = e && e.name === 'QuotaExceededError' ? `Le micro est arrêté, mais il n’y a plus assez de place pour écrire la fin. Ce qui était déjà écrit est gardé. Libérez de la place, puis ${touchez} « Sauvegarder ».` : `Le micro est arrêté, mais la fin n’a pas pu être écrite. Ce qui était déjà écrit est gardé. ${Touchez} « Sauvegarder » pour réessayer, sans fermer l’appli.`;
     if (e && e.name === 'QuotaExceededError') { Sauve.full = true; Sauve.openPlace(); }
     return draw();
   }
   Micro.r = null; Reel.suite = null;
   let i = DATA.findIndex(d => d.rec && d.rec.id === rec.id);
   if (i < 0) { DATA.unshift(row(rec)); talks.unshift(rec.segs); i = 0; } else refreshRow(rec);
-  Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: null });
+  if (gardeDroite(i)) Object.assign(S, { live: false, stopped: false, sheet: null, gauche: 'home' });   // 7 déc. 2026 (relecture) : ordinateur, interview de droite en modification : elle reste
+  else Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: null, gauche: 'home' });   // 7 déc. 2026 : sur l'ordinateur, la liste revient à gauche
   Reel.warn = '';
   Sauve.refresh();   // place restante, à jour après chaque enregistrement
   draw();
@@ -329,8 +358,9 @@ const Corbeille = {
   has: id => Corbeille.list.some(g => g.d.rec && g.d.rec.id === id),
   // L'appareil manque de place : attendre 3 minutes empêcherait d'enregistrer, on propose donc d'effacer tout de suite.
   tight: () => Sauve.short(),
-  time: g => { const m = Math.ceil(Corbeille.left(g) / 60000); return `dans ${Math.max(1, m)} min automatiquement`; },
-  html: () => Corbeille.list.map(g => `<div class="undo"><span><b>${esc(g.d[1])}</b>Supprimée <i style="font-style:normal" data-left="${g.at}">${Corbeille.time(g)}</i></span><span style="flex:none">${g.d.rec && Corbeille.tight() ? `<button data-act="goneNow" data-at="${g.at}" style="color:var(--rec);margin-right:12px">Effacer</button>` : ''}<button data-act="goneBack" data-at="${g.at}">↩ Récupérer</button></span></div>`).join(''),
+  // 8 déc. 2026 (demande, ligne 6) : « Effacée pour de bon dans 3 min ».
+  time: g => { const m = Math.ceil(Corbeille.left(g) / 60000); return `dans ${Math.max(1, m)} min`; },
+  html: () => Corbeille.list.map(g => `<div class="undo"><span><b>${esc(g.d[1])}</b>Effacée pour de bon <i style="font-style:normal" data-left="${g.at}">${Corbeille.time(g)}</i></span><span style="flex:none">${g.d.rec && Corbeille.tight() ? `<button data-act="goneNow" data-at="${g.at}" style="color:var(--rec);margin-right:12px">Effacer</button>` : ''}<button data-act="goneBack" data-at="${g.at}">↩ Récupérer</button></span></div>`).join(''),
   put(d, talk, next) {
     let at = Date.now();
     while (Corbeille.list.some(g => g.at === at)) at++;   // l'heure sert aussi de numéro
@@ -385,7 +415,13 @@ function remove(d, stay) {
   const i = rec ? DATA.findIndex(x => x.rec && x.rec.id === rec.id) : DATA.indexOf(d);
   Corbeille.put(d, i >= 0 ? talks[i] : rec ? rec.segs : [], DATA[i + 1]);
   if (i >= 0) { DATA.splice(i, 1); talks.splice(i, 1); }
-  Object.assign(S, { cur: 0, segs: talks[0] || [], del: null, qui: null, edit: null, sheet: null, screen: stay || 'home' });
+  // 7 déc. 2026 (relecture) : sur l'ordinateur, une interview supprimée depuis la droite laisse la gauche telle quelle (enregistrement, Réglages…) ;
+  // supprimée depuis la gauche (liste, enregistrement annulé), on revient à la liste comme sur l'iPhone. S.gauche n'est jamais une page d'interview.
+  const gauche = BUREAU() && INTERVIEW(S.screen) && !INTERVIEW(S.gauche) ? S.gauche : 'home';
+  Object.assign(S, { cur: 0, segs: talks[0] || [], del: null, qui: null, edit: null, sheet: null, screen: stay || gauche });
+  // 8 déc. 2026 (relecture) : comme le ✓ de droite, draw() voit « même page » à gauche et remet ce qui y était tapé (une clé…).
+  // La fenêtre « Supprimer cette interview ? » qui vient de se fermer ne compte pas comme un changement.
+  if (BUREAU()) { stage.dataset.v = S.screen; draw.sheet = null; }
   draw();
 }
 
@@ -424,7 +460,8 @@ function startJob(kind, rec, payload, receive, end) {
         const now = Date.now(), load = job.computing ? job.computing - job.start : 0;
         await end();
         job.keep = true; stopJob();
-        const timing = Reel.timing = { id: rec.id, kind, text: `Dernier calcul : ${mmss((now - job.start) / 1000)}, dont ${mmss(load / 1000)} de préparation du modèle.` };
+        // 8 déc. 2026 (demande, ligne 11) : « Dernière transcription : 1 min 23 (dont 10 s de préparation). » ; traduction et questions gardent « Dernier calcul ».
+        const timing = Reel.timing = { id: rec.id, kind, text: `${kind === 'transcribe' ? 'Dernière transcription' : 'Dernier calcul'} : ${duree((now - job.start) / 1000)} (dont ${duree(load / 1000)} de préparation).` };
         rec.timing = timing.text; await Base.save(rec).catch(() => {});
         return redraw();
       }
@@ -509,7 +546,7 @@ async function addSuite(rec, P, n, listened) {
   marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés pendant la suite
   refreshRow(rec);   // avant l'écriture : un appui à cet instant remettrait l'ancien texte
   const i = DATA.findIndex(d => d.rec === rec);
-  if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen });
+  if (current() === rec) Object.assign(S, { cur: i, segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, droite: S.droite === 'process' ? 'text' : S.droite });
   try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
   return true;
 }
@@ -526,14 +563,14 @@ async function remplace(rec, found, change) {
   marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés à l'enregistrement, pas encore devenus chapitres
   HISTO.set(rec.segs, l);
   refreshRow(rec);
-  if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, sel: null, find: '', sheet: S.sheet && ['fix', 'chap'].includes(S.sheet.t) ? null : S.sheet });   // ces fenêtres montraient l'ancien texte
+  if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, droite: S.droite === 'process' ? 'text' : S.droite, sel: null, find: '', sheet: S.sheet && ['fix', 'chap'].includes(S.sheet.t) ? null : S.sheet });   // ces fenêtres montraient l'ancien texte
   draw();
   try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
 }
 async function transcribeOnline(rec, svc, suite) {
   stopJob(); Reel.warn = '';
   const S0 = ONLINE[svc], key = keyOf(svc);
-  if (!key) { Reel.warn = `Pour transcrire via ${S0.name}, ajoutez votre clé ${S0.name} dans Réglages. Sinon, choisissez un autre choix.`; return draw(); }
+  if (!key) { Reel.warn = `Pour transcrire via ${S0.name}, ajoutez votre clé ${S0.name} dans Réglages. Sinon, choisissez un autre service.`; return draw(); }
   if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
   const from = suite ? suite.from : 0, same = rec.partial && rec.partial.v === 2 && (rec.partial.from || 0) === from && rec.partial.model === svc && rec.partial.lang === rec.lang;
   if (!same) rec.partial = { v: 2, model: svc, lang: rec.lang, part: from, from, done: 0, segs: [] };
@@ -549,7 +586,7 @@ async function transcribeOnline(rec, svc, suite) {
       const blob = await Base.audio(rec, k);
       if (Reel.job !== job) return;
       if (blob) {
-        if (S0.max && blob.size > S0.max) throw new Error(`la partie ${k + 1} pèse ${Math.round(blob.size / 1e6)} Mo et ${S0.name} n’accepte que 25 Mo par envoi. Les nouveaux enregistrements sont découpés tout seuls ; pour celui-ci, choisissez un autre choix.`);
+        if (S0.max && blob.size > S0.max) throw new Error(`la partie ${k + 1} pèse ${Math.round(blob.size / 1e6)} Mo et ${S0.name} n’accepte que 25 Mo par envoi. Les nouveaux enregistrements sont découpés tout seuls ; pour celui-ci, choisissez un autre service.`);
         job.step = `Envoi à ${S0.name}${n > 1 ? ` : partie ${k + 1} sur ${n}` : ''}`; showStep();
         const type = (rec.parts[k].type || blob.type || 'audio/mp4').split(';')[0];
         const ext = type.includes('webm') ? 'webm' : type.includes('wav') ? 'wav' : type.includes('mpeg') ? 'mp3' : type.includes('ogg') ? 'ogg' : 'm4a';
@@ -606,7 +643,7 @@ async function transcribeOnline(rec, svc, suite) {
     if (Reel.job !== job) return;
     const took = (Date.now() - job.start) / 1000;
     stopJob();
-    rec.timing = `Dernier calcul : ${mmss(took)}, en ligne (${S0.name}).`;
+    rec.timing = `Dernière transcription : ${duree(took)} (en ligne, ${S0.name}).`;   // 8 déc. 2026 (demande, ligne 11) : même forme que la transcription sur l'ordinateur
     if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && svc === 'groq' && window.Voix) Voix.apres(rec, suite); return draw(); }
     delete rec.partial;
     if (!found.length) { rec.heard = n; if (detected) rec.lang = detected; Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
@@ -627,7 +664,7 @@ async function transcribeOnline(rec, svc, suite) {
     if (e.name === 'AbortError') return;
     const offline = e instanceof TypeError;   // fetch : pas de réseau, ou appel bloqué
     if (Reel.job === job) stopJob();
-    Reel.warn = offline ? `${S0.name} est injoignable : vérifiez la connexion Internet (le mode Avion coupe l’envoi). Ce qui est déjà transcrit est gardé.` : `La transcription via ${S0.name} s’est arrêtée : ` + e.message;
+    Reel.warn = offline ? `${S0.name} est injoignable : vérifiez la connexion Internet${selon(' (le mode Avion coupe l’envoi)', '')}. Ce qui est déjà transcrit est gardé.` : `La transcription via ${S0.name} s’est arrêtée : ` + e.message;
   }
   draw();
 }
@@ -751,7 +788,7 @@ function reporteChapitres(anciens, nouveaux) {
 
 // ---------- Lecture vocale : l’état de l’enregistrement est annoncé à chaque changement ----------
 // Un seul onglet à la fois (`Onglet`, moteur.js) : l'écran de celui qui n'a pas la main.
-const AILLEURS = '<div class="phone"><div class="screen"><div class="scroll center" style="display:flex;flex-direction:column;justify-content:center;gap:14px" role="alert"><h2>L’appli est déjà ouverte ailleurs</h2><p>Elle ne marche que dans un onglet à la fois, pour que vos corrections ne s’effacent pas entre elles.</p><p class="mut">Fermez l’autre onglet ou l’autre fenêtre, puis touchez « Réessayer ». Vos interviews ne sont pas touchées.</p><button class="btn" onclick="location.reload()">Réessayer</button></div></div></div>';
+const AILLEURS = '<div class="phone"><div class="screen"><div class="scroll center" style="display:flex;flex-direction:column;justify-content:center;gap:14px" role="alert"><h2>L’appli est déjà ouverte ailleurs</h2><p>Elle ne marche que dans un onglet à la fois, pour que vos corrections ne s’effacent pas entre elles.</p><p class="mut">Fermez l’autre onglet ou l’autre fenêtre, puis ' + touchez + ' « Réessayer ». Vos interviews ne sont pas touchées.</p><button class="btn" onclick="location.reload()">Réessayer</button></div></div></div>';   // 8 déc. 2026 (relecture) : « cliquez sur » sur l'ordinateur
 Onglet.onPerdu = () => {   // cet onglet dormait : un autre a pris la suite
   Base.ferme = Reel.ailleurs = true;
   stopRetry(); Micro.cancel(); stopJob(); Lecteur.stop(); clearTimeout(ficheTimer); clearTimeout(editTimer); Corbeille.list = [];
@@ -779,7 +816,7 @@ draw = () => {
 
 // ---------- Écrans remplacés ----------
 const demo = { process: V.process, settings: V.settings, home: V.home };
-const SLEEPY = PHONE ? 'Cet iPhone peut éteindre l’écran, ce qui couperait le micro. Dans ses réglages : Luminosité et affichage > Verrouillage automatique > Jamais.' : 'L’écran peut s’éteindre, ce qui peut couper le micro : réglez la mise en veille de l’appareil.';
+const SLEEPY = PHONE ? 'Cet iPhone peut éteindre l’écran, ce qui couperait le micro. Dans ses réglages : Luminosité et affichage > Verrouillage automatique > Jamais.' : `Si l’écran s’éteint, le micro peut se couper : réglez la mise en veille ${DU_APPAREIL}.`;   // 8 déc. 2026 (relecture)
 // Le mode Avion ne bloque ni les alarmes, ni les appels par Internet si le Wi-Fi reste allumé : c'est dit.
 const AVANT = 'Un appel ou un message peut couper le micro et interrompre l’enregistrement. Le mode Avion les bloque, si le Wi-Fi est coupé aussi.';
 // 3 déc. 2026 (demandes) : plus de fenêtre « Avant d'enregistrer ». « Enregistrer une interview » mène ici, prêt ; rien ne démarre
@@ -788,9 +825,11 @@ const AVANT = 'Un appel ou un message peut couper le micro et interrompre l’en
 // les barres et le gros bouton ne bougent pas : au démarrage, « Repère » et « Sauvegarder » apparaissent à leur place, déjà réservée.
 V.record = () => {
   const live = S.live, wait = S.ready && !live, stop = live && S.stopped, off = !live ? 'style="visibility:hidden" disabled' : '';
-  const etat = stop ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : '● ENREGISTREMENT';
+  // 7 déc. 2026 (demande) : « Prêt pour l’enregistrement » avec le logo avant de démarrer, « Enregistrement en cours » ensuite (même place).
+  // 8 déc. 2026 (relecture) : sur l'ordinateur, c'est le navigateur qui demande le micro, et l'on clique.
+  const etat = stop ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : `<span class="titrerec">${mark(30)}Enregistrement en cours</span>`;
   return `${nav(live || wait ? 'home' : S.back && S.back !== 'record' ? S.back : 'welcome', live ? '<button class="delbig" data-act="discard">Supprimer</button>' : '')}${live && !S.agreed ? '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>' : ''}${message()}
- <div class="center recmid">${live ? '' : Sauve.placeBox()}<div class="avion ${live ? 'encours' : ''}"><div ${live ? 'aria-hidden="true"' : ''}><h2>Mode avion activé ?</h2><p class="mut">${AVANT}</p></div>${live ? `<div class="etatrec"><b style="color:${stop || S.paused ? '#ffc46b' : '#ff8173'}">${etat}</b><p class="mut small" id="saved">${stop ? 'Reprenez : la suite s’ajoute à la fin.' : ''}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !stop ? `<p class="small" style="color:#ffc46b">${SLEEPY}</p>` : ''}</div>` : ''}</div><div class="time" ${live ? 'data-time' : ''}>${clock(live ? S.sec : 0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div>${wait ? '<p class="mut small ouvremicro" role="status">Ouverture du micro… Rien n’est encore enregistré. Si l’iPhone demande le micro, touchez « Autoriser ».</p>' : ''}</div>
+ <div class="center recmid">${live ? '' : Sauve.placeBox()}<div class="avion ${live ? 'encours' : ''}"><div ${live ? 'aria-hidden="true"' : ''}><h2 class="titrerec">${mark(30)}Prêt pour l’enregistrement</h2>${PHONE ? `<p class="mut">${AVANT}</p>` : ''}</div>${live ? `<div class="etatrec"><b style="color:${stop || S.paused ? '#ffc46b' : '#ff8173'}">${etat}</b><p class="mut small" id="saved">${stop ? 'Reprenez : la suite s’ajoute à la fin.' : ''}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !stop ? `<p class="small" style="color:#ffc46b">${SLEEPY}</p>` : ''}</div>` : ''}</div><div class="time" ${live ? 'data-time' : ''}>${clock(live ? S.sec : 0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div>${wait ? `<p class="mut small ouvremicro" role="status">Ouverture du micro… Rien n’est encore enregistré. ${selon('Si l’iPhone demande le micro, touchez « Autoriser ».', 'Si le navigateur demande le micro, cliquez sur « Autoriser ».')}</p>` : ''}</div>
  ${stop ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn vert" data-act="finish">Sauvegarder</button></div>`
   : `<div class="ctl"><button class="rep" ${off || `data-act="mark" ${S.paused ? 'disabled style="opacity:.35"' : ''}`}><span>${ic.flag}</span>Repère</button>${live ? `<button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button>` : `<button class="main" ${wait ? 'disabled' : 'data-act="start"'} aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button>`}<button ${off || `data-act="finish" class="${S.paused ? 'vert' : ''}"`}><span>${ic.stop}</span>Sauvegarder</button></div>`}`;
 };
@@ -846,7 +885,8 @@ Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.i
   // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
   // 7 déc. 2026 (demande) : « Sauvegarder une copie » passe en haut, en bleu ; « Retranscrire » prend sa place et son dessin clair.
   // Version 16 (demande) : les trois choix s'ouvrent en superposition au-dessus de [Options] [✓] (`menuOpt`), qui restent en place.
-  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `${Sauve.bouton(rec, 'btn')}<button class="btn soft" data-act="transcribe">Retranscrire</button><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };
+  // 7 déc. 2026 (demande) : « Exporter en Word » sous « Sauvegarder une copie », sur l'ordinateur et s'il y a du texte (Sauve.boutonWord).
+  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `${Sauve.bouton(rec, 'btn')}${Sauve.boutonWord(rec)}<button class="btn soft" data-act="transcribe">Retranscrire</button><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -884,7 +924,7 @@ V.process = () => {
 function traits(rec, part, total, barre) {
   if (S.screen !== 'text' || current() !== rec || !(total > 0)) return barre;
   const L = []; let r = 0;
-  S.segs.forEach(g => { if (!g.ch) return; r++; if (typeof g.start === 'number' && (g.part || 0) === part) L.push([r, Math.min(1, Math.max(0, g.start / total))]); });
+  S.segs.forEach(g => { if (!g.ch) return; r++; if (typeof g.start !== 'number') return; if (part < 0) L.push([r, Math.min(1, Math.max(0, (Reel.debut(rec, g.part || 0) + g.start) / total))]); else if ((g.part || 0) === part) L.push([r, Math.min(1, Math.max(0, g.start / total))]); });
   if (!L.length) return barre;
   return `<span class="piste">${barre}<span class="traits" aria-hidden="true">${L.map(([n, x]) => `<i style="--x:${x.toFixed(4)}"><b>${n}</b></i>`).join('')}</span></span>`;
 }
@@ -895,14 +935,24 @@ const MICRO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="c
 // sont DANS la barre du haut, entre ← et les icônes rouges (voir V.process) : la page est au même endroit avec 1 ou 2 parties. Dès 3 parties,
 // « P1 » « P2 »… ; la rangée défile de côté si elle ne tient pas, jamais sur 2 lignes. Ailleurs, elle reste au-dessus du lecteur.
 const partsRow = (rec, haut = false) => { const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0; const court = haut && rec.parts.length > 2; return rec.parts.length > 1 ? `<div class="chips parts${haut ? ' enhaut' : ''}">${rec.parts.map((p, k) => `<button class="${k === part ? 'on' : ''}" data-act="part" data-i="${k}"${court ? ` aria-label="Partie ${k + 1}"` : ''}>${court ? 'P' : 'Partie '}${k + 1}</button>`).join('')}</div>` : ''; };
+// 7 déc. 2026 (demande) : une interview transcrite en plusieurs parties s'écoute d'un seul tenant : une barre sur toute la durée,
+// plus de boutons Partie 1 / Partie 2 (le texte dit seulement « Partie 2 » là où elle commence, Reel.partie). La lecture passe seule
+// à la partie suivante (Lecteur.onEnd). Une interview non transcrite garde ses boutons.
+Reel.fusion = rec => !!rec && rec.parts.length > 1 && rec.segs.length > 0;
+Reel.debut = (rec, k) => rec.parts.slice(0, k).reduce((s, p) => s + (p.ms || 0), 0) / 1000;   // en secondes
+Reel.partie = i => {
+  const rec = current(), g = S.segs[i], avant = S.segs[i - 1];
+  return Reel.fusion(rec) && g && avant && (g.part || 0) > (avant.part || 0) ? `<div class="partie">Partie ${(g.part || 0) + 1}</div>` : '';
+};
 function player(rec, plus = '', ecoute = false) {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
-  const total = (rec.parts[part] ? rec.parts[part].ms : 0) / 1000;
+  const fusion = !ecoute && Reel.fusion(rec), off = fusion ? Reel.debut(rec, part) : 0;
+  const total = (fusion ? rec.parts.reduce((s, p) => s + (p.ms || 0), 0) : rec.parts[part] ? rec.parts[part].ms : 0) / 1000;
   const a = Lecteur.key === rec.id + '/' + part ? Lecteur.audio : null;
-  const at = a ? a.currentTime : 0;
-  const cote = plus && rec.parts.length > 1;
-  return `${cote ? '<div class="cote">' : ''}${ecoute ? '' : partsRow(rec)}${cote ? plus + '</div>' : ''}
-  <div class="player real${ecoute ? ' ecoute' : ''}"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button>${traits(rec, part, total, `<input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position">`)}${ecoute ? '<span class="sousbarre"><span class="lib-ecoute">Réécouter l’interview</span>' : ''}<span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span>${ecoute ? '</span>' : ''}</div>${cote ? '' : plus}`;
+  const at = (a ? a.currentTime : 0) + off;
+  const cote = plus && rec.parts.length > 1 && !fusion;
+  return `${cote ? '<div class="cote">' : ''}${ecoute || fusion ? '' : partsRow(rec)}${cote ? plus + '</div>' : ''}
+  <div class="player real${ecoute ? ' ecoute' : ''}"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button>${traits(rec, fusion ? -1 : part, total, `<input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"${fusion ? ` data-off="${off}"` : ''}>`)}${ecoute ? '<span class="sousbarre"><span class="lib-ecoute">Réécouter l’interview</span>' : ''}<span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span>${ecoute ? '</span>' : ''}</div>${cote ? '' : plus}`;
 }
 Reel.player = player;
 // 5 déc. 2026 (demande) : les flèches de chapitre placent aussi la lecture au début du chapitre, si le passage a son temps (`start`).
@@ -927,15 +977,16 @@ Lecteur.onChange = () => {
   const a = Lecteur.audio, seek = document.getElementById('seek'), pos = document.getElementById('pos');
   const button = document.querySelector('[data-act="play"]');
   if (!a || !seek || !pos) return;
-  seek.value = a.currentTime;
-  pos.textContent = `${mmss(a.currentTime)} / ${mmss(+seek.max)}`;
+  const off = +(seek.dataset.off || 0);   // interview fusionnée : début de la partie qui joue
+  seek.value = off + a.currentTime;
+  pos.textContent = `${mmss(off + a.currentTime)} / ${mmss(+seek.max)}`;
   if (button) button.innerHTML = a.paused ? ic.play : ic.pause;
 };
 // À la fin d'une partie (10 minutes), la suivante part toute seule (revue, n° 19).
 Lecteur.onEnd = (rec, k) => {
   if (k + 1 >= rec.parts.length || (Micro.r && !Micro.r.closed)) return;
   Reel.part = { id: rec.id, k: k + 1 };
-  Lecteur.play(rec, k + 1, 0).then(() => { if (current() === rec && S.screen === 'text') draw(); }).catch(() => draw());
+  Lecteur.play(rec, k + 1, 0).then(() => { if (current() === rec && pageDroite() === 'text') draw(); }).catch(() => draw());
 };
 
 V.ia = () => {
@@ -961,6 +1012,9 @@ Reel.icone = () => { let ferme = !SAFARI; try { ferme = ferme || !!localStorage.
   if (ferme) return '';
   const n = DATA.filter(d => d.rec).length, cle = keyOf('groq') || keyOf('scribe');
   return `<div class="icone"><b>Gardez l’appli sur l’écran d’accueil</b>${n ? `<button class="textlink" data-go="settings">Sauvegardez d’abord ${n > 1 ? `vos ${n} interviews` : 'votre interview'}</button>\u00a0: l’icône ne ${n > 1 ? 'les ' : 'l’'}aura pas. Puis t` : 'T'}ouchez <span style="white-space:nowrap">Partager ${PARTAGER}</span> et « Sur l’écran d’accueil ». Sinon, l’iPhone peut ${n > 1 ? 'les effacer' : n ? 'l’effacer' : 'effacer vos interviews'} après 7 jours sans ouvrir l’appli.${cle ? ' Votre clé sera à recoller.' : ''}<button class="ferme" data-act="iconeNon" aria-label="Fermer ce conseil">✕</button></div>`; };
+// 7 déc. 2026 (demande) : l'adresse de l'appli sur GitHub, à partager, avec un bouton pour la copier.
+const LIEN_APPLI = 'https://alex123berlin.github.io/a-voix-haute/';
+const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><p class="small mut" style="margin:0 0 8px">À partager : elle s’ouvre dans Safari sur iPhone, ou dans Chrome sur ordinateur.</p><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="Adresse de l’appli" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
 const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
   return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="etatcle ${etat}">${{ ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' }[etat] || 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
@@ -981,6 +1035,7 @@ V.settings = () => {
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
   ${keyRows()}
   ${reglages}
+  ${lienAppli()}
   ${place ? `<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
   <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p>
   ${HorsLigne.row()}</div>${tabs('settings')}</div>`;
@@ -993,20 +1048,23 @@ sheet = () => {
   if (k && k.t === 'error') return wrap(`<h2>${esc(k.title || 'Enregistrement impossible')}</h2><p class="mut" style="margin:8px 0 16px">${esc(k.text)}</p><button class="btn" data-act="close2">Compris</button>`);
   if (k && k.t === 'place') return wrap(Sauve.placeSheet());
   if (k && k.t === 'copied') return wrap(Sauve.copiedSheet(k.id));
-  if (k && k.t === 'nokey') return wrap(`<h2>Il faut une clé ${ONLINE[k.svc].name}</h2><p class="mut" style="margin:8px 0 16px">C’est un code personnel que ${ONLINE[k.svc].name} donne quand on crée un compte${k.svc === 'groq' ? ' (gratuit)' : ' (gratuit possible)'}. L’appli vous guide, et c’est à faire une seule fois. Votre enregistrement est gardé.</p><button class="btn" data-act="keyGo" data-svc="${k.svc}">Ajouter ma clé</button>`);
+  // 8 déc. 2026 (demande, ligne 7) : « (compte gratuit possible) ». Fenêtre « Via mon ordinateur » (iPhone) : étape 4 juste, étape 5 ajoutée (relecture).
+  if (k && k.t === 'nokey') return wrap(`<h2>Il faut une clé ${ONLINE[k.svc].name}</h2><p class="mut" style="margin:8px 0 16px">C’est un code personnel que ${ONLINE[k.svc].name} donne quand on crée un compte${k.svc === 'groq' ? ' (gratuit)' : ' (compte gratuit possible)'}. L’appli vous guide, et c’est à faire une seule fois. Votre enregistrement est gardé.</p><button class="btn" data-act="keyGo" data-svc="${k.svc}">Ajouter ma clé</button>`);
   if (k && k.t === 'bk' && rec) return wrap(Sauve.sheet(rec));
-  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Interviews, tout en bas → Importer un enregistrement → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">« Via cet ordinateur », puis Transcrire. Modèle Whisper « small », téléchargé une fois. Le texte reste sur l’ordinateur.</span></span></div>${rec && S.screen !== 'settings' ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
+  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Interviews, tout en bas → Importer un enregistrement → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">Options → Transcrire → « Via mon ordinateur (confidentiel) » → Lancer la transcription. Rien ne part sur Internet.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📲</span><span><b>5. Renvoyez l’interview à l’iPhone</b><br><span class="small mut">Sur l’ordinateur : « Sauvegarder une copie » (fichier d’interview). Sur l’iPhone : « Importer un enregistrement ».</span></span></div>${rec && S.screen !== 'settings' ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
   return demoSheet();
 };
 
 const entete = rec => [rec.meta[0], rec.meta[2]].filter(v => v && !v.startsWith('À préciser')).concat(new Date(rec.id).toLocaleString('fr-FR'), short(rec.ms)).join(' · ');
 // « Via mon ordinateur » : le son, à envoyer à l'ordinateur.
 async function exportFile(rec) {
-  const stem = (rec.meta[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'interview').slice(0, 60);
+  // 7 déc. 2026 (demande) : même nom que le son d'une copie, <sujet>_<date>_2-son.m4a (ou _2-son-partie-N), pour que
+  // outils-mac/ranger-copies.sh le range aussi et que l'import (importAudio) retrouve le sujet comme titre.
+  const base = Sauve.base(rec);
   const kept = Reel.audioReady && Reel.audioReady.id === rec.id ? Reel.audioReady.files : null, files = kept || [];
   for (let k = 0; !kept && k < rec.parts.length; k++) {
     const blob = await Base.audio(rec, k);
-    if (blob) files.push(new File([blob], `${stem}-partie-${k + 1}.${blob.type.includes('webm') ? 'webm' : blob.type.includes('wav') ? 'wav' : blob.type.includes('mpeg') ? 'mp3' : 'm4a'}`, { type: blob.type }));
+    if (blob) files.push(new File([blob], Sauve.nomSon(base, k, rec.parts.length, blob.type), { type: blob.type }));
   }
   if (navigator.canShare && navigator.canShare({ files })) {
     try { await navigator.share({ files }); Reel.audioReady = null; return draw(); }
@@ -1023,8 +1081,9 @@ async function exportFile(rec) {
 // Importe un fichier audio (par exemple enregistré sur le téléphone) comme une nouvelle interview.
 async function importAudio(files) {
   files = [].concat(files).sort((x, y) => x.name.localeCompare(y.name, 'fr', { numeric: true }));
-  const id = Date.now(), first = files[0];
-  const rec = { id, meta: ['À préciser : interlocuteur', first.name.replace(/\.[^.]+$/, '').replace(/-partie-\d+$/, '').slice(0, 80) || 'Enregistrement importé', 'À préciser : lieu'],
+  let id = Date.now(); while (DATA.some(d => d.rec && d.rec.id === id)) id++;   // plusieurs copies importées d'un coup : un identifiant chacune
+  const first = files[0];
+  const rec = { id, meta: ['À préciser : interlocuteur', first.name.replace(/\.[^.]+$/, '').replace(/-partie-\d+$/, '').replace(/^(.+)_\d{4}-\d\d-\d\d(?:_\d\dh\d\d)?_2-son$/, (m, t) => t.replace(/-/g, ' ')).slice(0, 80) || 'Enregistrement importé', 'À préciser : lieu'],
     names: ['Interlocuteur 1', 'Interlocuteur 2', 'Interlocuteur 3'], parts: [], ms: 0, segs: [], marks: [], lang: 'french', ai: {}, done: true };
   try { for (const [k, file] of files.entries()) {
     const part = { type: file.type || 'audio/mp4', ms: 0 };
@@ -1042,32 +1101,54 @@ async function importAudio(files) {
     // revue, n° 17 : rien ne reste caché dans la mémoire, et le message est sous le bouton d'import
     await Base.erase(id).catch(() => {});
     const full = e && e.name === 'QuotaExceededError'; if (full) Sauve.full = true;
-    Sauve.restoreNote = { text: full ? 'Il n’y a pas assez de place sur le téléphone pour importer ce son. Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.', ok: false };
+    // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
+    Sauve.restoreNote = { text: full ? 'Il n’y a pas assez de place ' + selon('sur le téléphone', 'sur ' + le_appareil) + ' pour importer ce son. Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.', ok: false };
     return draw();
   }
   DATA.unshift(row(rec)); talks.unshift(rec.segs);
-  Object.assign(S, { cur: 0, segs: talks[0], names: [...rec.names], screen: 'process', sheet: null });
+  if (gardeDroite(0)) S.sheet = null;   // 7 déc. 2026 (relecture) : ordinateur, interview de droite en modification : elle reste
+  else Object.assign(S, { cur: 0, segs: talks[0], names: [...rec.names], screen: 'process', sheet: null });
   Reel.warn = ''; draw();
 }
 // 3 déc. 2026 (demande) : un seul bouton, en bas de « Mes interviews ». Il accepte un son, ou une copie .zip faite par l'appli (son, texte, noms).
+// 7 déc. 2026 (demande) : cette copie est le « fichier d'interview » (.zip, plus tard .avh), qui va et vient entre l'iPhone et l'ordinateur ;
+// une interview déjà là est mise à jour selon les règles de Sauve.compare (question sous le bouton si on ne peut pas trancher).
 // Le contenu décide, pas le nom : un fichier ZIP commence toujours par « PK ».
 const SOUND = /\.(m4a|mp4|mp3|wav|webm|aac|ogg|opus|flac|aiff?|caf|mov|amr|3gp)$/i;
 async function importAny(files) {
-  Sauve.restoreNote = null;
-  const zips = [], sounds = [], other = [];
+  Sauve.restoreNote = null; Sauve.question = null; Sauve.annule = null;
+  const zips = [], sounds = [], other = [], words = [];
   for (const f of files) {
     const b = new Uint8Array(await f.slice(0, 2).arrayBuffer());
-    (b[0] === 0x50 && b[1] === 0x4b ? zips : /^(audio|video)\//.test(f.type) || SOUND.test(f.name) ? sounds : other).push(f);
+    (/\.docx$/i.test(f.name) ? words : b[0] === 0x50 && b[1] === 0x4b ? zips : /^(audio|video)\//.test(f.type) || SOUND.test(f.name) ? sounds : other).push(f);
   }
   const notes = [];
   for (const f of zips) { await Sauve.restore(f); if (Sauve.restoreNote) notes.push(Sauve.restoreNote); }
+  // 7 déc. 2026 : le Word d'une copie porte, caché, la fiche de l'interview (Sauve.fromWord) : il rend le texte à l'interview
+  // déjà présente, ou la recrée avec le son choisi en même temps (ce son n'est alors pas importé une deuxième fois).
+  for (const f of words) {
+    if (Sauve.working) break;
+    Sauve.working = 'restore';
+    try { const res = await Sauve.fromWord(f, sounds); notes.push(res.note); res.used.forEach(u => sounds.splice(sounds.indexOf(u), 1)); }
+    catch (e) { notes.push({ text: `« ${f.name} » : la reprise a échoué (${e && e.message}).`, ok: false }); }
+    finally { Sauve.working = null; }
+  }
   other.forEach(f => notes.push({ text: `« ${f.name} » n’est ni un son, ni une copie faite par À Voix Haute.`, ok: false }));
-  Sauve.restoreNote = notes.length ? { text: notes.map(n => n.text).join(' '), ok: notes.every(n => n.ok === true) } : null;
-  if (sounds.length) return importAudio(sounds);
-  draw();
+  Sauve.restoreNote = notes.length ? { text: notes.map(n => n.text).join(' '), ok: notes.some(n => n.ok === false) ? false : notes.every(n => n.ok === true) ? true : null } : null;
+  // 7 déc. 2026 (relecture) : les sons de copies faites par l'appli (<sujet>_<date>_2-son…) redeviennent chacun leur interview ;
+  // les autres sons choisis ensemble forment une seule interview, comme avant.
+  const groups = new Map();
+  for (const f of sounds) { const m = f.name.match(/^(.+_\d{4}-\d\d-\d\d(?:_\d\dh\d\d)?)_2-son(?:-partie-\d+)?\.\w+$/), k = m ? m[1] : ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
+  for (const g of groups.values()) await importAudio(g);
+  if (!sounds.length) draw();
 }
 Reel.importBox = () => { const n = Sauve.restoreNote;
-  return `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<p class="small mut" style="margin:0 2px 8px"><b>Un son</b> enregistré ailleurs (Dictaphone, ordinateur). Plusieurs sons choisis ensemble forment une seule interview.<br><b>Une copie .zip</b> envoyée par cette appli (AirDrop, Google Drive, Mail) : l’interview revient avec le son, le texte et les noms, même sur un nouveau téléphone.</p>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}`; };
+  // 7 déc. 2026 (demande) : sur l'ordinateur, dire que ses interviews ne sont pas celles de l'iPhone, et comment en renvoyer une.
+  const sync = PHONE ? '' : '<p class="small mut" style="margin:14px 4px 4px"><b>Ces interviews sont sur ' + (APPAREIL === 'ordinateur' ? 'cet ordinateur' : 'ce ' + APPAREIL) + ' seulement</b> : elles ne sont pas synchronisées avec l’iPhone.</p>';   // 7 déc. 2026 (demande) : plus de phrase « Pour en renvoyer une… » sur la page principale
+  // 7 déc. 2026 (demande) : aide courte, deux lignes à tirets, la même sur l'iPhone et l'ordinateur. Les anciens .zip et les Word
+  // du 7 déc. se lisent toujours (Sauve.restore, Sauve.fromWord) mais ne sont plus mentionnés.
+  // Sous le bouton : la question « Garder celle d'ici / Prendre celle du fichier », ou « Annuler ce changement » (Sauve.importQuestion).
+  return sync + `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<ul class="small mut" id="import-aide" style="list-style:none;margin:0 2px 8px;padding:0"><li>– <b>Un son</b> enregistré ailleurs (Dictaphone, ordinateur…). Plusieurs sons choisis ensemble forment une seule interview.</li><li style="margin-top:4px">– <b>Un fichier d’interview</b> (copie faite par cette appli, sur l’iPhone ou l’ordinateur) : l’interview revient avec son texte, ses voix et ses repères. Ne l’ouvrez pas, choisissez-le ici.</li></ul>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}${Sauve.importQuestion()}`; };
 document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAny([...e.target.files]).catch(x => { Sauve.restoreNote = { text: 'L’import a échoué : ' + (x && x.message), ok: false }; draw(); }); });
 
 // ---------- Gestes : renvoie « vrai » quand le geste est entièrement traité ici ----------
@@ -1085,7 +1166,10 @@ async function mesure(rec) {
   rec.ms = rec.parts.reduce((sum, p) => sum + (p.ms || 0), 0);
   rec.marks = rec.marks.map(m => Math.min(m, rec.ms));
 }
-const fail = e => { Reel.warn = 'Une erreur est survenue : ' + (e && e.message); draw(); };
+// 8 déc. 2026 (relecture) : sur l'ordinateur, une erreur survenue sur l'écran d'enregistrement (à gauche) s'y affiche : message() n'y montre
+// que l'avertissement du micro (warnMicro). Sinon, rien ne la montrait.
+const fail = e => { const t = 'Une erreur est survenue : ' + (e && e.message);
+  if (BUREAU() && (S.screen === 'record' || (pageGauche() === 'record' && !S.droite))) warnMicro(t); else Reel.warn = t; draw(); };
 // 3 déc. 2026 : dans une démonstration, « Retranscrire l'audio » et « Sauvegarder une copie » montrent les mêmes choix que pour une vraie
 // interview ; rien ne part, et c'est dit au moment de valider.
 Reel.demoRec = () => ({ id: 'demo' + S.cur, names: S.names, parts: [{ type: 'audio/mp4', ms: 1000 }], segs: S.segs, combien: 0 });
@@ -1106,6 +1190,7 @@ Reel.action = (a, el, i) => {
   if (Reel.busy && a !== 'jobStop') return true;   // « Arrêter » doit marcher pendant un envoi
   const rec = current(), done = p => { Reel.busy = true; Promise.resolve(p).catch(fail).finally(() => { Reel.busy = false; }); return true; };
   if (!rec && S.screen === 'text' && DATA[S.cur] && demoGeste(a, el)) return true;
+  if (a === 'wordOne') { if (rec && !PHONE) Sauve.exportWord(rec); return true; }   // 7 déc. 2026 (demande) : Exporter en Word (moteur/sauvegarde.js)
   if (Sauve.action(a, el, rec)) return true;
   // Le bouton rouge « Démarrer » démarre vraiment : une fois touché, on peut poser le téléphone.
   if (a === 'start' || a === 'go') return done(record(null, true));
@@ -1144,7 +1229,8 @@ Reel.action = (a, el, i) => {
   if (a === 'keySave') { const svc = el.dataset.svc, f = document.getElementById('key-' + svc), v = f ? f.value.replace(/\s+/g, '') : '', non = t => { (Reel.keyTest = Reel.keyTest || {})[svc] = { ok: false, text: t }; draw(); const x = document.getElementById('key-' + svc); if (x) x.focus(); return true; };
     if (!v) return non('Collez d’abord votre clé dans le cadre ci-dessus.');
     if (/[^\x21-\x7e]/.test(v)) return non(`Ce texte n’est pas une clé : elle commence par « ${ONLINE[svc].hint.slice(0, -1)} », sans accent.`);
-    try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { return non('La clé n’a pas pu être gardée sur ce téléphone : la mémoire de l’appli est pleine ou fermée.'); }
+    // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
+    try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { return non('La clé n’a pas pu être gardée ' + selon('sur ce téléphone', 'sur ' + le_appareil) + ' : la mémoire de l’appli est pleine ou fermée.'); }
     Reel.keyDraft = ''; Reel.keyTab = null; if (f) f.value = f.defaultValue; noteCle(svc, 'attente'); testeCle(svc); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
   // De retour sur l'interview, le service choisi est toujours coché : il ne reste qu'à lancer.
@@ -1156,6 +1242,15 @@ Reel.action = (a, el, i) => {
   if (a === 'keyTab') { const f = document.querySelector('[id^="key-"]'); Reel.keyDraft = f ? f.value : ''; Reel.keyTab = Reel.keyTab === el.dataset.v ? null : el.dataset.v; draw(); return true; }
   if (a === 'keyInfo') { Reel.keyInfo = Reel.keyInfo === el.dataset.svc ? null : el.dataset.svc; draw(); return true; }
   if (a === 'iconeNon') { try { localStorage.setItem('avh.icone', '1'); } catch (e) { /* sans mémoire */ } draw(); return true; }
+  if (a === 'copyLink') {   // 7 déc. 2026 (demande)
+    // 8 déc. 2026 (relecture) : setSelectionRange (Safari sur iPhone ne sélectionne pas avec select() seul) ; échec total : une phrase sous
+    // le champ (pas de fenêtre), et l'adresse reste sélectionnée pour la copier à la main.
+    const fini = () => { Reel.lienCopie = true; Reel.lienEchec = false; draw(); setTimeout(() => { Reel.lienCopie = false; if (pageGauche() === 'settings' && !S.sheet) draw(); }, 2500); };
+    const choisit = () => { const i = document.getElementById('lienappli'); if (i) { i.focus(); i.select(); try { i.setSelectionRange(0, 999); } catch (e) {} } return i; };
+    const parMain = () => { if (choisit()) { try { if (document.execCommand('copy')) return fini(); } catch (e) {} } Reel.lienEchec = true; draw(); choisit(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LIEN_APPLI).then(fini, parMain); else parMain();
+    return true;
+  }
   if (a === 'importInfo') { Reel.importInfo = !Reel.importInfo; draw(); return true; }
   if (a === 'keyKeep') { Reel.keyAsk = null; draw(); return true; }
   if (a === 'keyTest') { testeCle(el.dataset.svc); return true; }
@@ -1193,7 +1288,7 @@ Reel.action = (a, el, i) => {
 };
 // La fiche, dans la page « Transcrire » comme dans la fenêtre ouverte depuis le texte : gardée à chaque lettre, sans bouton. Le lieu n'est cherché qu'une fois le champ quitté (`change`).
 let ficheTimer = 0;
-const surFiche = e => (e.target.id === 'm1' || e.target.id === 'm2') && (S.sheet ? S.sheet.t === 'meta' : S.screen === 'process') && DATA[S.cur];
+const surFiche = e => (e.target.id === 'm1' || e.target.id === 'm2') && (S.sheet ? S.sheet.t === 'meta' : pageDroite() === 'process') && DATA[S.cur];
 document.addEventListener('input', e => { const d = surFiche(e); if (!d) return;
   const rec = d.rec, v = e.target.value.trim();
   if (e.target.id === 'm1') { d[1] = v || (rec ? titreAuto(rec.id) : d[1]); const t = rec && document.querySelector('.headcard .subject'); if (t) t.textContent = d[1]; } else d[2] = v || 'À préciser : lieu';
@@ -1229,7 +1324,14 @@ document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposi
 document.addEventListener('input', e => {
   if (e.target.id === 'question') Reel.question = e.target.value;
   if (e.target.id === 'seek') {
-    const rec = current(), k = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0, value = +e.target.value;
+    const rec = current(), value = +e.target.value;
+    let k = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
+    if (e.target.dataset.off !== undefined) {   // interview fusionnée : la position choisie peut être dans une autre partie
+      let n = 0; while (n + 1 < rec.parts.length && value >= Reel.debut(rec, n + 1)) n++;
+      const t = value - Reel.debut(rec, n);
+      if (n !== k) { const joue = !!Lecteur.audio && !Lecteur.audio.paused; Reel.part = { id: rec.id, k: n }; Lecteur.stop(); (joue ? Lecteur.play(rec, n, t) : Lecteur.load(rec, n).then(a => { if (a) a.currentTime = t; })).then(() => draw()).catch(fail); return; }
+      return Lecteur.load(rec, k).then(a => { if (a) { a.currentTime = t; Lecteur.onChange(); } }).catch(fail);
+    }
     Lecteur.load(rec, k).then(a => { if (a) { a.currentTime = value; Lecteur.onChange(); } }).catch(fail);
   }
 });
@@ -1261,13 +1363,15 @@ addEventListener('beforeunload', e => { if ((Micro.r && !Micro.r.closed) || Micr
 
 // ---------- Appli gardée sur le téléphone (sw.js) : elle s'ouvre sans réseau ----------
 // La page n'est JAMAIS rechargée d'elle-même : une nouvelle version attend la fermeture de l'appli ou un appui sur « Mettre à jour ».
+// 7 déc. 2026 (demande) : met à jour le « 1 » rouge de l'onglet Réglages sans redessiner la page (une saisie en cours n'est pas dérangée).
+const pastilleAJour = () => document.querySelectorAll('.tabs [data-go="settings"]').forEach(b => { const p = b.querySelector('.pastille'), h = pastilleMaj(); if (p && !h) p.remove(); else if (!p && h) b.insertAdjacentHTML('beforeend', h); });
 const HorsLigne = {
   state: 'none', reg: null,
   async start() {
     try {
       const reg = HorsLigne.reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
-      const look = () => { HorsLigne.state = reg.waiting && reg.active ? 'update' : reg.active ? 'ready' : 'loading'; if (S.screen === 'settings' && !S.sheet) draw(); };
-      const follow = w => w && w.addEventListener('statechange', () => { if (w.state === 'redundant' && !reg.active) { HorsLigne.state = 'none'; if (S.screen === 'settings' && !S.sheet) draw(); } else look(); });
+      const look = () => { HorsLigne.state = reg.waiting && reg.active ? 'update' : reg.active ? 'ready' : 'loading'; if (pageGauche() === 'settings' && !S.sheet) draw(); else pastilleAJour(); };
+      const follow = w => w && w.addEventListener('statechange', () => { if (w.state === 'redundant' && !reg.active) { HorsLigne.state = 'none'; if (pageGauche() === 'settings' && !S.sheet) draw(); } else look(); });
       follow(reg.installing); reg.addEventListener('updatefound', () => follow(reg.installing)); look();
     } catch (e) { HorsLigne.state = 'none'; }   // ordinateur, page ouverte comme un fichier : sans importance
   },
@@ -1307,6 +1411,7 @@ Reel.ready = (async () => {
     showExamples(!!Reel.settings.demo);
     await Corbeille.tick();
     Sauve.init();   // demande le stockage persistant, mesure la place
+    ouvrePremiere();   // 7 déc. 2026 : sur l'ordinateur, selon OUVERTURE_BUREAU (prototype.html)
   } catch (e) {
     S.sheet = { t: 'error', title: 'N’enregistrez rien ici', text: 'La mémoire de l’appli ne s’ouvre pas : rien ne serait gardé. Fermez l’appli et rouvrez-la. Si le message revient, n’utilisez pas ce navigateur (la navigation privée empêche aussi de garder les interviews).' };
   }
