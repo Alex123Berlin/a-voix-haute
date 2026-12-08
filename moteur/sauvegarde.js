@@ -1,4 +1,10 @@
 'use strict';
+// 8 déc. 2026 (essai de l'utilisateur sur le Mac) : NotReadableError (« The requested file could not be read… ») = le système ne donne pas le
+// fichier choisi : déplacé ou renommé après le choix (par exemple rangé sur le Bureau par l'action de dossier), ou pas encore entièrement là.
+// Relecture Fable : un fichier déplacé donne plutôt NotFoundError ; les deux sont traités. Sur l'ordinateur, la piste du rangement automatique
+// (outils-mac/ranger-copies.sh : Bureau › À Voix Haute) et celle de l'autorisation de Chrome (macOS), si l'erreur revient.
+const PAS_LU = e => !!e && (e.name === 'NotReadableError' || e.name === 'NotFoundError');
+const illisibleTexte = () => 'L’appli n’a pas pu lire ce fichier : il a peut-être été déplacé après l’avoir choisi' + (typeof PHONE !== 'undefined' && !PHONE ? ' (par exemple de Téléchargements vers le Bureau)' : '') + ', ou il n’est pas encore entièrement arrivé. Choisissez-le à nouveau, là où il se trouve maintenant.' + (typeof PHONE !== 'undefined' && !PHONE ? ' Si l’erreur revient, autorisez Chrome dans Préférences Système › Sécurité et confidentialité › Fichiers et dossiers.' : '');
 // SAUVEGARDE — 7 déc. 2026 (demande) : « Sauvegarder une copie » (iPhone ET ordinateur) fabrique UN « fichier d'interview »,
 // <sujet>_<date>.zip (extension : Sauve.EXT), qui voyage dans les deux sens iPhone ↔ ordinateur. Jamais de Word dedans.
 // (Du 7 déc. au matin jusqu'à ce changement, la copie était un Word puis le son : ces Word restent lus, voir Sauve.fromWord.)
@@ -439,11 +445,11 @@ Il n'y a pas de document Word dans ce fichier.
     try {
       let zip;
       try { zip = await Sauve.unzip(file); }
-      catch (e) { return stop(e.code === 'packed' ? 'Ce fichier .zip a été recompressé (souvent en l’ouvrant sur un ordinateur). Utilisez le fichier d’origine, tel que l’appli l’a envoyé.' : e.code === 'incomplete' ? 'Ce fichier est incomplet (il a peut-être été coupé pendant un transfert) ou ce n’est pas une sauvegarde de À Voix Haute.' : 'Ce fichier est abîmé : il ne se lit pas comme une sauvegarde de À Voix Haute.'); }
+      catch (e) { return stop(PAS_LU(e) ? illisibleTexte() : e.code === 'packed' ? 'Ce fichier .zip a été recompressé (souvent en l’ouvrant sur un ordinateur). Utilisez le fichier d’origine, tel que l’appli l’a envoyé.' : e.code === 'incomplete' ? 'Ce fichier est incomplet (il a peut-être été coupé pendant un transfert) ou ce n’est pas une sauvegarde de À Voix Haute.' : 'Ce fichier est abîmé : il ne se lit pas comme une sauvegarde de À Voix Haute.'); }
       const entry = zip['interview.json'];
       if (!entry || entry.size > 40e6) return stop('Ce fichier n’est pas une sauvegarde de À Voix Haute.');
       let doc;
-      try { doc = JSON.parse(await entry.blob.text()); } catch (e) { return stop('Ce fichier est abîmé : la fiche de l’interview est illisible.'); }
+      try { doc = JSON.parse(await entry.blob.text()); } catch (e) { return stop(PAS_LU(e) ? illisibleTexte() : 'Ce fichier est abîmé : la fiche de l’interview est illisible.'); }
       if (!doc || doc.format !== Sauve.FORMAT) return stop('Ce fichier n’est pas une sauvegarde de À Voix Haute.');
       if (!(doc.version <= Sauve.VERSION)) return stop('Cette sauvegarde vient d’une version plus récente de l’appli. Mettez l’appli à jour, puis réessayez.');
       const r = doc.interview, audio = doc.audio;
@@ -486,7 +492,7 @@ Il n'y a pas de document Word dans ce fichier.
       Sauve.measuredAt = 0; Sauve.refresh();
     } catch (e) {
       if (id !== null) await Base.erase(id).catch(() => {});
-      Sauve.restoreNote = { text: (e && e.name === 'QuotaExceededError' ? 'Il n’y a pas assez de place sur le téléphone pour reprendre cette interview.' : 'La reprise a échoué : ' + (e && e.message)) + ' Rien n’a été ajouté.', ok: false };
+      Sauve.restoreNote = { text: (e && e.name === 'QuotaExceededError' ? 'Il n’y a pas assez de place sur le téléphone pour reprendre cette interview.' : PAS_LU(e) ? illisibleTexte() : 'La reprise a échoué : ' + (e && e.message)) + ' Rien n’a été ajouté.', ok: false };
     } finally { Sauve.working = null; draw(); }
   },
 
@@ -629,7 +635,7 @@ Il n'y a pas de document Word dans ce fichier.
         const ajout = await Sauve.sonAccord(rec, q.f);
         Sauve.restoreNote = ajout ? await Sauve.applique(rec, q.f, ajout, `« ${q.nom} » a été remplacée par celle du fichier.`) : non(`Le son de « ${q.nom} » n’est plus le même que celui du fichier.`);
       }
-    } catch (e) { Sauve.restoreNote = { text: 'Le remplacement a échoué : ' + (e && e.message) + '. Rien n’a été changé.', ok: false }; }
+    } catch (e) { Sauve.restoreNote = { text: (PAS_LU(e) ? illisibleTexte() : 'Le remplacement a échoué : ' + (e && e.message) + '.') + ' Rien n’a été changé.', ok: false }; }
     finally { Sauve.working = null; draw(); }
   },
   garder() {
@@ -653,7 +659,7 @@ Il n'y a pas de document Word dans ce fichier.
         Sauve.montre(rec);
         Sauve.restoreNote = { text: `Changement annulé : « ${rec.meta[1]} » est revenue comme avant l’import.`, ok: true };
       }
-    } catch (e) { Sauve.restoreNote = { text: 'L’annulation a échoué : ' + (e && e.message), ok: false }; }
+    } catch (e) { Sauve.restoreNote = { text: PAS_LU(e) ? illisibleTexte() : 'L’annulation a échoué : ' + (e && e.message), ok: false }; }
     finally { Sauve.working = null; draw(); }
   },
   // Sous le bouton « Importer un enregistrement » : la question (même style que « Supprimer cette interview ? »), ou le bouton d'annulation.
@@ -764,7 +770,7 @@ Il n'y a pas de document Word dans ce fichier.
       await Base.save(c);
     } catch (e) {
       await Base.erase(c.id).catch(() => {});
-      return non((e && e.name === 'QuotaExceededError' ? 'Il n’y a pas assez de place pour reprendre cette interview.' : 'La reprise a échoué : ' + (e && e.message)) + ' Rien n’a été ajouté.');
+      return non((e && e.name === 'QuotaExceededError' ? 'Il n’y a pas assez de place pour reprendre cette interview.' : PAS_LU(e) ? illisibleTexte() : 'La reprise a échoué : ' + (e && e.message)) + ' Rien n’a été ajouté.');
     }
     let at = DATA.findIndex(d => !d.rec || d.rec.id < c.id); if (at < 0) at = DATA.length;
     const open = DATA[S.cur];

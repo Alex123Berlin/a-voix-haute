@@ -910,7 +910,7 @@ V.process = () => {
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
   ${'' /* Versions 17-18 (demande) : menu Options ouvert, tout le panneau sous les cases (photos, nom, lieu) est caché sans rien déplacer (visibility), puis revient tel quel. */}
   ${fichePage ? `<div class="fiche${o && menu ? ' sousmenu' : ''}">${fiche(d)}</div>` : ''}
-  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? `${Sauve.inline(rec)}${menu ? menuOpt(o, choix) : ''}` : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
+  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) /* 8 déc. 2026 (demande) : plus de [Options] [✓] sous les choix de la copie : seuls « Valider la sauvegarde » et « Revenir en arrière » */ : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : menu ? `${reprise ? `<button class="btn" data-act="transcribe">${reprise}</button>` : ''}${motCopie(rec)}${menuOpt(o, choix)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
@@ -1023,7 +1023,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '7 décembre 2026, version 19';
+const APP_DATE = '8 décembre 2026, version 20';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1102,7 +1102,7 @@ async function importAudio(files) {
     await Base.erase(id).catch(() => {});
     const full = e && e.name === 'QuotaExceededError'; if (full) Sauve.full = true;
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
-    Sauve.restoreNote = { text: full ? 'Il n’y a pas assez de place ' + selon('sur le téléphone', 'sur ' + le_appareil) + ' pour importer ce son. Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.', ok: false };
+    Sauve.restoreNote = { text: full ? 'Il n’y a pas assez de place ' + selon('sur le téléphone', 'sur ' + le_appareil) + ' pour importer ce son. Rien n’a été ajouté.' : (PAS_LU(e) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.'), ok: false };
     return draw();
   }
   DATA.unshift(row(rec)); talks.unshift(rec.segs);
@@ -1130,7 +1130,7 @@ async function importAny(files) {
     if (Sauve.working) break;
     Sauve.working = 'restore';
     try { const res = await Sauve.fromWord(f, sounds); notes.push(res.note); res.used.forEach(u => sounds.splice(sounds.indexOf(u), 1)); }
-    catch (e) { notes.push({ text: `« ${f.name} » : la reprise a échoué (${e && e.message}).`, ok: false }); }
+    catch (e) { notes.push({ text: PAS_LU(e) ? `« ${f.name} » : ${illisibleTexte()}` : `« ${f.name} » : la reprise a échoué (${e && e.message}).`, ok: false }); }
     finally { Sauve.working = null; }
   }
   other.forEach(f => notes.push({ text: `« ${f.name} » n’est ni un son, ni une copie faite par À Voix Haute.`, ok: false }));
@@ -1149,7 +1149,10 @@ Reel.importBox = () => { const n = Sauve.restoreNote;
   // du 7 déc. se lisent toujours (Sauve.restore, Sauve.fromWord) mais ne sont plus mentionnés.
   // Sous le bouton : la question « Garder celle d'ici / Prendre celle du fichier », ou « Annuler ce changement » (Sauve.importQuestion).
   return sync + `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<ul class="small mut" id="import-aide" style="list-style:none;margin:0 2px 8px;padding:0"><li>– <b>Un son</b> enregistré ailleurs (Dictaphone, ordinateur…). Plusieurs sons choisis ensemble forment une seule interview.</li><li style="margin-top:4px">– <b>Un fichier d’interview</b> (copie faite par cette appli, sur l’iPhone ou l’ordinateur) : l’interview revient avec son texte, ses voix et ses repères. Ne l’ouvrez pas, choisissez-le ici.</li></ul>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}${Sauve.importQuestion()}`; };
-document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAny([...e.target.files]).catch(x => { Sauve.restoreNote = { text: 'L’import a échoué : ' + (x && x.message), ok: false }; draw(); }); });
+// 8 déc. 2026 (essai de l'utilisateur sur le Mac) : « The requested file could not be read… » (NotReadableError) = le Mac refuse de donner le
+// fichier choisi (déplacé après le choix, par exemple rangé sur le Bureau, ou pas vraiment sur le Mac, resté dans iCloud). Message en français.
+const messageImport = x => PAS_LU(x) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (x && x.message);   // PAS_LU, illisibleTexte : moteur/sauvegarde.js
+document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAny([...e.target.files]).catch(x => { Sauve.restoreNote = { text: messageImport(x), ok: false }; draw(); }); });
 
 // ---------- Gestes : renvoie « vrai » quand le geste est entièrement traité ici ----------
 const hidden = [];

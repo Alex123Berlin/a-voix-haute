@@ -889,8 +889,11 @@ function ouvrePremiere(){ if(OUVERTURE_BUREAU!='premiere'||!BUREAU()||S.droite||
   const d=DATA[0]; Object.assign(S,{cur:0,segs:talks[0]||[],names:d.rec?[...d.rec.names]:['Vous',d[0],'Voix 3'],sel:null,find:'',hit:0,droiteK:cleD(d),
     droite:d.rec?(d.rec.segs.length?'text':'process'):(['en cours','à compléter'].includes(d[6])?'process':'text')}) }
 // 7 déc. 2026 (relecture) : aucune interview du tout (DATA vide) : la liste est vide, on ne dit pas d'y choisir. Texte proposé, à valider.
-const VIDE_DROITE = () => DATA.length?`<div class="videdroite">${mark(44)}<b>Choisissez une interview dans la liste</b><span>Elle s’ouvrira ici, en grand.</span></div>`
-  :`<div class="videdroite">${mark(44)}<b>Pas encore d’interviews</b><span>Vos interviews s’ouvriront ici, en grand.</span></div>`
+// 8 déc. 2026 (demande : « adapter le message au menu ») : Accueil et Réglages (et ses pages) ont leur propre message ; textes proposés, à valider.
+const VIDE_DROITE = () => { const v=(t,u)=>`<div class="videdroite">${mark(44)}<b>${t}</b><span>${u}</span></div>`
+  if(S.gauche=='welcome') return v('Bienvenue','Ouvrez « Interviews » pour choisir une interview : elle s’affichera ici, en grand.')
+  if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Pour ouvrir une interview, allez dans « Interviews ».')
+  return DATA.length?v('Choisissez une interview dans la liste','Elle s’ouvrira ici, en grand.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
 // Les deux colonnes. Chaque page est dessinée avec S.screen = sa page (le temps du dessin), pour qu'elle s'affiche comme sur l'iPhone.
 // La fenêtre ouverte (S.sheet) va dans la colonne où l'on agit : à droite pour tout ce qui touche l'interview ouverte.
 function deuxColonnes(){
@@ -999,6 +1002,12 @@ document.addEventListener('click',e=>{
   // Version 16 (demande) : menu Options ouvert (superposition), un toucher en dehors du menu le referme ; ce qui est touché (visible, hors du menu) agit normalement.
   if(S.options&&INTERVIEW(pageDroite())&&!e.target.closest('.menuopt,[data-act="options"]')){ S.options=false; if(!e.target.closest('[data-go],[data-act]')) return draw() }
   const el=e.target.closest('[data-go],[data-act]'); if(!el||el.disabled) return
+  // 8 déc. 2026 (demande) : sur l'ordinateur, recliquer dans la liste sur l'interview ouverte à droite la referme (comme ✓ à droite).
+  // Relecture Fable : pas sur le 2e clic d'un double-clic (il refermerait l'interview que le 1er vient d'ouvrir). Le son de l'interview s'arrête.
+  if(el.dataset.act=='open'&&window.APP_OK&&BUREAU()&&el.closest('.gauche')&&S.droite&&+el.dataset.i===S.cur&&e.detail<2){if(typeof Lecteur!=='undefined')Lecteur.stop();S.vient='';S.choix=S.tetePhoto=null;S.modif=S.options=false;S.copie=0;S.droite=S.droiteK=null;S.screen=S.gauche;S.sheet=null;stage.dataset.v=S.screen;return draw()}
+  // 8 déc. 2026 (demande) : sur l'ordinateur, aller à gauche dans Accueil ou Réglages referme l'interview de droite (un message la remplace).
+  // Sauf pendant « Modifier » : une correction en cours n'est jamais interrompue (même règle que gardeDroite, décision du 7 déc. 2026).
+  if(el.dataset.go&&BUREAU()&&el.closest('.gauche')&&!INTERVIEW(el.dataset.go)&&el.dataset.go!='home'&&S.droite&&!S.modif){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.modif=S.options=false;S.copie=0;S.droite=S.droiteK=null}
   if(el.dataset.act=='open') S.vient=el.dataset.vient||''   // ouverte depuis Réglages : la flèche y ramène (4 déc. 2026)
   // 7 déc. 2026 (relecture) : sur l'ordinateur, la liste reste à côté de l'interview ouverte : en ouvrir une autre ne garde ni la modification,
   // ni le choix de transcription, ni la copie de la précédente (avant même moteur/ecrans.js, qui ouvre les interviews enregistrées). iPhone : déjà le cas.
