@@ -300,6 +300,13 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 .paper .frame{justify-content:flex-start;padding-bottom:10px;box-sizing:border-box}.paper figure{flex:1 0 clamp(80px,calc(46vh - 205px),180px);height:auto;max-height:max(120px,calc(46vh - 165px))}.paper .enter.rec{margin:auto 0}
 .paper .enter.rec{width:auto;padding:10px 20px;gap:8px;font-size:13px}.paper .enter.rec i{width:10px;height:10px}
 /* 4 déc. 2026 (demandes) : crayon et retour en arrière, liste des interlocuteurs, passage ajouté, crayons de la fiche. */
+/* 8 déc. 2026 (demande, maquette taille-texte option A) : sur le Mac seulement, texte de l'interview à 14 px par défaut, et « A− » « A+ »
+   à gauche de « Modifier » (14, 15, 17, 19 px) ; toujours 14 px à l'ouverture d'une interview (rien n'est gardé). L'iPhone ne change pas. */
+.droite #read .seg p,.droite #read .seg p.ici{font-size:var(--txt,14px);line-height:1.5}
+.outils .aa{display:inline-flex;align-items:center;gap:2px;background:#fff;border-radius:999px;box-shadow:0 1px 3px #0002;padding:3px}
+.outils .aa button{width:auto;min-width:34px;height:30px;border-radius:999px;font:600 13px system-ui,sans-serif;color:var(--acc)}
+.outils .aa button+i+button{font-size:16px}.outils .aa button:disabled{opacity:.35;cursor:default}.outils .aa i{width:1px;height:18px;background:#0002}
+.dark .outils .aa{background:var(--carte,#2a2833)}
 .outils{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:6px 20px 0}.outils button{position:relative;width:34px;height:30px;display:grid;place-items:center;border-radius:9px;color:var(--mut)}.outils button::before{content:"";position:absolute;inset:-7px -5px}.outils svg,.cases .crayon,.liste svg{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.outils svg{width:19px;height:19px}.outils button.on{background:var(--acc);color:#fff}.outils button:disabled{opacity:.35;cursor:default}
 span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;line-height:1;vertical-align:-1px;color:var(--acc)}button.who-name{position:relative;text-decoration:none}button.who-name::before{content:"";position:absolute;inset:-16px -8px 0}.seg .body{position:relative}.seg p{cursor:auto}.modif .seg p{cursor:text}
 .liste{position:absolute;left:0;top:26px;z-index:6;width:min(100%,290px);padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #0004}.liste small{display:block;padding:8px 10px 2px;font-size:12.5px;color:var(--mut)}.liste>button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 10px;text-align:left;font-size:14.5px;border-radius:8px}.liste>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.liste i{flex:none;width:14px;height:14px;border-radius:5px}.liste b{margin-left:auto;color:var(--acc)}.liste .act{color:var(--acc);font-weight:600;font-size:13.5px;border-top:1px solid var(--line);border-radius:0}.liste svg{flex:none;width:15px;height:15px}.champ{display:flex;gap:6px;padding:8px 6px;border-top:1px solid var(--line)}.champ input{flex:1;min-width:0;font-size:16px;padding:7px 9px;border:1px solid var(--acc);border-radius:8px;background:var(--bg);color:var(--ink)}.champ button{padding:0 11px;border-radius:8px;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
@@ -324,6 +331,17 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .trouve{display:flex;align-items:center;margin-right:auto;font-size:12px;color:var(--mut)}.trouve[hidden]{display:none}.outils .trouve button{width:44px;font-size:22px;color:var(--acc)}.trouve b{min-width:30px;text-align:center;white-space:nowrap}
 .modif .seg .av::before{height:44px}.modif button.who-name{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0}.modif button.who-name::before{inset:-4px 0 0}.modif .seg p{margin-top:5px}.modif .seg .av{margin-top:4px}.liste{top:38px}.liste>button{min-height:44px}.champ button{min-height:44px}
 .deplacer button{min-height:44px}.modif .deplacer{min-height:44px;margin-top:4px}.tete .chips button{min-height:44px}.player.real input{height:44px}.sheet .textlink{min-height:44px;padding:0 12px}
+/* 8 déc. 2026 (demande, maquette E) : toutes les 10 min, le « 1 » rebondit 3 fois ; au 3e rebond, « Nouvelle version » sort du rond, au-dessus de
+   Réglages, reste 30 s, puis y rentre. Le rond reste. Jamais pendant un enregistrement, une transcription ou une copie (moteur/ecrans.js, Rappel). */
+.tabs{position:relative}.tabs .saute .pastille{animation:majRebond 1.8s ease 1,majGonfle 5s ease 1.15s 1}
+@keyframes majRebond{0%,100%{transform:translateY(0)}12%{transform:translateY(-24px)}24%{transform:translateY(0)}38%{transform:translateY(-18px)}50%{transform:translateY(0)}64%{transform:translateY(-12px)}76%{transform:translateY(0)}}
+@keyframes majGonfle{0%{scale:1}5%{scale:1.35}12%,100%{scale:1}}
+.bullemaj{position:absolute;right:8px;bottom:calc(100% + 10px);z-index:40;display:flex;align-items:center;gap:8px;padding:7px 13px 7px 7px;border:0;border-radius:999px;background:#e5322d;color:#fff;font:600 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 6px 18px #0003;cursor:pointer;
+  transform-origin:calc(100% - 16.6%) calc(100% + 34px);animation:majSortie 30.8s cubic-bezier(.2,.9,.3,1.2) 1.15s 1 both}
+.bullemaj b{width:20px;height:20px;border-radius:10px;background:#fff;color:#e5322d;font:700 12px/20px system-ui,sans-serif;text-align:center}
+.bullemaj::after{content:"";position:absolute;right:calc(16.6% - 6px);bottom:-5px;width:12px;height:12px;background:inherit;transform:rotate(45deg);border-radius:2px}
+@keyframes majSortie{0%{opacity:0;transform:scale(.04)}.7%{opacity:1}1.6%{transform:scale(1.06)}2.3%,97.7%{opacity:1;transform:scale(1)}99.4%{opacity:1;transform:scale(.06)}100%{opacity:0;transform:scale(.04)}}
+@media (prefers-reduced-motion:reduce){.tabs .saute .pastille{animation:none}.bullemaj{animation:majFondu 30.8s ease 1 both}@keyframes majFondu{0%,100%{opacity:0}2%,98%{opacity:1}}}
 .tabs button{position:relative}.tabs .pastille{position:absolute;top:-6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5322d;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}.tabs button::before{content:"";position:absolute;inset:-4px 0 -2px}button.brand::before{content:"";position:absolute;inset:-10px -5px}
 /* Fiche : ✕ et ✓ dans le champ pendant la saisie ; ils ne changent pas sa hauteur. */
 .casebox .field{position:relative;min-height:48px;display:flex;align-items:center}.field button{display:none;position:absolute;top:50%;right:3px;width:44px;height:44px;transform:translateY(-50%);place-items:center;color:var(--acc)}.field button[data-act=saisieNon]{right:47px;color:var(--mut)}.field.saisie button{display:grid}.casebox .field.saisie{padding-right:94px}
@@ -347,9 +365,10 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 /* Consigne + micro bleu rond pour poursuivre l'interview ; « Réécouter l’interview » sous la barre du lecteur. */
 .consigne{margin:14px 0 0}.consigne p{margin:0;padding-left:1.1em;text-indent:-1.1em;font-size:15.5px;line-height:1.35;font-weight:500;color:var(--ink)}.consigne .ligne{display:flex;align-items:center;gap:12px}.consigne .ligne p{flex:1}.consigne .ligne+p{margin-top:6px}/* version 15 : le micro bleu (sans texte) à droite de la phrase 1 */
 .micsuite{flex:none;position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--acc)}.micsuite::before{content:"";position:absolute;inset:2px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--acc)}body.dark .micsuite::before{background:var(--card)}.micsuite svg{position:relative;width:22px;height:22px}/* rond visible de 40 px, zone de toucher de 44 px */
+.player.real.relire{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;align-items:center}.player.real.relire>button{grid-row:1/3;width:52px;height:52px;border-radius:50%}.player.real.relire>button .ic{width:24px;height:24px}.player.real.relire #seek,.player.real.relire .piste{width:100%;margin:0}
 .player.real.ecoute{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;align-items:center}.player.real.ecoute>button{grid-row:1/3;width:52px;height:52px}.player.real.ecoute>button .ic{width:24px;height:24px}.player.real.ecoute #seek{width:100%;margin:0}.sousbarre{display:flex;justify-content:space-between;align-items:center;gap:8px}.lib-ecoute{font-size:12.5px;color:var(--mut);font-weight:500}.sousbarre{pointer-events:none}.sousbarre>*{white-space:nowrap}.dejacopie{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scroll.bas>.pied{padding-top:6px}
 @media (min-height:741px) and (max-height:790px){.bas .player.real.ecoute{padding-top:6px;padding-bottom:6px;margin-bottom:8px}.scroll.bas>.consigne{margin-top:8px}.scroll.bas>.fiche{margin-top:8px}}
-@media (max-width:359px){.bas .player.real.ecoute{padding-left:6px;padding-right:6px;column-gap:8px}.bas .player.real.ecoute .sousbarre{gap:4px}.bas .player.real.ecoute #pos{font-size:11.5px}}
+@media (max-width:359px){.player.real.relire{padding-left:6px;padding-right:6px;column-gap:8px}.player.real.relire .sousbarre{gap:4px}.player.real.relire #pos,.player.real.relire .lib-ecoute{font-size:11.5px}}   /* 8 déc. 2026 (relecture) : tout lecteur, pas seulement celui d'après l'enregistrement */
 /* 5 déc. 2026 (demandes) : « Modifier » seul en haut (surligné pendant la modification) ; les outils de modification dans une rangée en bas. */
 .modif .chap{padding-right:132px}.outils button.on,.outils button.on:last-child{background:none;padding:0 10px;margin-right:-10px;isolation:isolate}.outils button.on::after{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:10px;background:var(--soft)}.outils button.on svg{background:none;color:currentColor}
 .barremodif{flex:none;padding:4px 10px 6px;border-top:1px solid var(--line);background:var(--bg)}.barremodif .rang{display:flex;align-items:center;justify-content:space-between;gap:2px}
@@ -358,7 +377,7 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .barremodif button[aria-pressed=true]{background:var(--soft)}.barremodif .fini{background:var(--accf);color:#fff;padding:0 10px}.barremodif p{margin:4px 6px 2px;font-size:13.5px;line-height:1.35}
 .chap.neuf{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-weight:400}.chap.neuf input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink);font-size:15px}.chap.neuf button{flex:none;min-width:44px;height:44px;font-weight:700;color:var(--acc);font-size:14px}
 /* 5 déc. 2026 (demande) : nom du chapitre en cours et flèches ▲ ▼, tout à gauche de la ligne de « Modifier », par-dessus le titre collé en haut. Hors des flèches, un appui traverse jusqu’à ce titre (en modification : renommer le chapitre en cours). */
-.chnav{position:absolute;top:2px;left:20px;right:118px;z-index:4;height:43px;display:flex;align-items:center;background:var(--bg);pointer-events:none}.modif .chnav{right:140px}
+.chnav{position:absolute;top:2px;left:20px;right:118px;z-index:4;height:43px;display:flex;align-items:center;background:var(--bg);pointer-events:none}.modif .chnav{right:140px}.droite .chnav{right:212px}.droite .modif .chnav{right:234px}   /* 8 déc. 2026 (relecture) : la ligne des chapitres ne cache plus « A− A+ » */
 .chnom{flex:0 1 auto;min-width:0;margin-right:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;font-weight:600;color:var(--ink)}.chnom.mut{font-weight:400;color:var(--mut)}
 .chnav button{flex:none;pointer-events:auto;width:38px;height:44px;display:grid;place-items:center;font-size:12px;line-height:1;color:var(--acc)}.chnav button:disabled{opacity:.3;cursor:default}
 /* 5 déc. 2026 (demandes) : le ✓ vert à droite de « Supprimer », d'« Options » et de « Revenir en arrière » ; il ne change jamais de place. */
@@ -384,7 +403,7 @@ body.bureau{padding:0;background:var(--bg)}body.bureau #stage{display:block;min-
 .bureau .phone{width:auto;height:100%;border:0;border-radius:0;box-shadow:none}.bureau .notch,.bureau .status{display:none}
 .bureau .screen{height:100%}.bureau .sheet{inset:0}
 .gauche .screen{padding-top:12px}.gauche .screen>.brand{top:26px}.gauche .screen>.recdot{top:16px}
-.droite .screen{zoom:1.12;padding-top:10px}   /* le script mesure ce facteur (zoomDroite), 7 déc. 2026 (relecture) */
+.droite .screen{zoom:1;padding-top:10px}   /* 8 déc. 2026 (demande) : plus d'agrandissement (était 1.12), même taille que le message et la colonne de gauche */   /* le script mesure ce facteur (zoomDroite), 7 déc. 2026 (relecture) */
 .droite .screen>:not(.sheet):not(.undo){width:100%;max-width:760px;margin-left:auto;margin-right:auto}
 .droite .undo.bas{left:max(20px,calc(50% - 360px));right:max(20px,calc(50% - 360px))}
 .droite .sheet>div{max-width:720px;margin:0 auto;border-radius:28px 28px 0 0}
@@ -394,6 +413,7 @@ body.bureau{padding:0;background:var(--bg)}body.bureau #stage{display:block;min-
 .gauche .story.choisie{box-shadow:0 0 0 3px var(--acc);border-radius:4px}
 /* Rien d'ouvert : la colonne de droite le dit. */
 .videdroite{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;color:var(--mut);text-align:center}
+.menuopt .duo{display:flex;gap:8px}.menuopt .duo .btn{flex:1;min-width:0;margin:0!important}   /* 8 déc. 2026 : [Exporter en Word] [Envoyer vers votre iPhone] */
 .videdroite .mark{color:var(--ink);opacity:.9}.videdroite b{font:700 21px/1.2 Georgia,serif;color:var(--ink)}
 .scroll>.fiche .casebox:has(>section.on .field){overflow:visible}.scroll>.fiche .casebox:has(>section.on .field)>section:not(.on){display:none}.scroll>.fiche .casebox .field{min-height:38px;padding:0 14px}.scroll>.fiche .casebox .field.saisie{padding-right:94px}
 /* 7 déc. 2026 (demande) : iPhone tourné en paysage. Une page web ne peut pas bloquer l'orientation sur iPhone ; on affiche donc ce message
@@ -612,7 +632,12 @@ const premierVu=ok=>{ const r=document.getElementById('read'); if(!r) return nul
 // 4 déc. 2026 (demande) : « Modifier » est sur la ligne du titre de chapitre, tout à droite, et n'a plus de rangée à lui. La ligne reste en haut
 // quand le texte défile. 5 déc. 2026 (demande) : pendant la modification, il reste là, surligné (le toucher termine aussi) ; les outils sont en bas (`barreModif`).
 const CRAYON='<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>'
-const outils=()=>`<div class="outils"><button data-act="modif" class="${S.modif?'on':''}" aria-pressed="${!!S.modif}" aria-label="${S.modif?'Modification en cours. Toucher pour terminer':'Modifier le texte et les interlocuteurs'}"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg>Modifier</button></div>`
+const TAILLES_TEXTE=[14,15,17,19]
+// 8 déc. 2026 (demande : « non ! je veux toujours 14 ») : rien n'est gardé ; chaque interview ouverte, et chaque ouverture de l'appli, repart à 14 px.
+const TT={i:0,cur:null}
+const tailleTexte=()=>{ if(TT.cur!==S.cur){ TT.cur=S.cur; TT.i=0 } const i=TT.i; document.documentElement.style.setProperty('--txt',TAILLES_TEXTE[i]+'px'); return i }
+const boutonsTaille=()=>{ if(PHONE||!BUREAU()) return ''; const i=tailleTexte(); return `<span class="aa" role="group" aria-label="Taille du texte"><button data-act="txtMoins" aria-label="Texte plus petit" ${i?'':'disabled'}>A−</button><i></i><button data-act="txtPlus" aria-label="Texte plus grand" ${i<TAILLES_TEXTE.length-1?'':'disabled'}>A+</button></span>` }
+const outils=()=>`<div class="outils">${boutonsTaille()}<button data-act="modif" class="${S.modif?'on':''}" aria-pressed="${!!S.modif}" aria-label="${S.modif?'Modification en cours. Toucher pour terminer':'Modifier le texte et les interlocuteurs'}"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg>Modifier</button></div>`
 // 5 déc. 2026 (demande) : quand l'interview a des chapitres, sur la ligne de « Modifier », tout à gauche : le nom du chapitre en cours et deux
 // flèches ▲ ▼ pour passer au chapitre d'avant ou d'après. Sans chapitre, rien. Le chapitre en cours est le dernier titre passé en haut du texte.
 // Pendant qu'un nouveau chapitre se nomme (`S.chapNeuf`), la ligne s'efface pour laisser voir le champ.
@@ -852,7 +877,7 @@ document.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closes
 const OUVERTURE_BUREAU = 'rien'
 // Ordinateur = fenêtre d'au moins 1000 px de large. En dessous (iPhone, petite fenêtre), rien ne change.
 const BUREAU = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1000px)').matches
-// La page de l'interview, à droite, est agrandie de 12 % par le CSS (.droite .screen{zoom:1.12}), mêmes équilibres que sur l'iPhone.
+// La page de l'interview, à droite : facteur d'agrandissement donné par le CSS (.droite .screen{zoom}, 1 depuis le 8 déc. 2026), mesuré ici.
 // 7 déc. 2026 (relecture) : le facteur n'est plus une constante du script ; il est mesuré sur la page (comme hautChap), car un Safari ancien
 // (macOS 12) peut donner des positions (getBoundingClientRect) déjà corrigées du zoom : il faut alors diviser par 1, pas par 1,12.
 // Mesuré sur le plus haut élément de la page de droite (l'arrondi de offsetHeight y pèse le moins) ; 1 s'il n'y a pas de colonne de droite.
@@ -891,7 +916,7 @@ function ouvrePremiere(){ if(OUVERTURE_BUREAU!='premiere'||!BUREAU()||S.droite||
 // 7 déc. 2026 (relecture) : aucune interview du tout (DATA vide) : la liste est vide, on ne dit pas d'y choisir. Texte proposé, à valider.
 // 8 déc. 2026 (demande : « adapter le message au menu ») : Accueil et Réglages (et ses pages) ont leur propre message ; textes proposés, à valider.
 const VIDE_DROITE = () => { const v=(t,u)=>`<div class="videdroite">${mark(44)}<b>${t}</b><span>${u}</span></div>`
-  if(S.gauche=='welcome') return v('Bienvenue','Ouvrez « Interviews » pour choisir une interview : elle s’affichera ici, en grand.')
+  if(S.gauche=='welcome') return v('Bienvenue','Ouvrez « Interviews » pour choisir une interview :<br>elle s’affichera ici, en grand.')
   if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Pour ouvrir une interview, allez dans « Interviews ».')
   return DATA.length?v('Choisissez une interview dans la liste','Elle s’ouvrira ici, en grand.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
 // Les deux colonnes. Chaque page est dessinée avec S.screen = sa page (le temps du dessin), pour qu'elle s'affiche comme sur l'iPhone.
@@ -916,6 +941,7 @@ function draw(){
   rangeBureau()
   if(S.edit&&(pageDroite()!='text'||!S.segs.includes(S.edit.g))) S.edit=null
   if(pageDroite()!='text') S.modif=false
+  if(pageDroite()!='text') TT.cur=null; else tailleTexte()   // 8 déc. 2026 : interview refermée → la prochaine ouverture repart à 14 px
   if(!INTERVIEW(pageDroite())) S.options=false   // version 13 : la page d'avant la transcription a aussi son menu « Options »
   if(!S.modif) S.pose=S.chapNeuf=null
   if(S.qui&&(!S.modif||!S.segs.includes(S.qui.g))) S.qui=null
@@ -947,6 +973,7 @@ function draw(){
   if(r0){ const e=document.querySelector(`#read .seg[data-i="${S.segs.indexOf(r0[0])}"]`); if(e) document.getElementById('read').scrollTop+=(e.getBoundingClientRect().top-r0[1])/(stage.querySelector('.droite #read')?zoomDroite():1) }   // 7 déc. 2026 (relecture) : facteur mesuré
   if(same&&libAt){const l=document.querySelector('.lib'); if(l) l.scrollLeft=libAt}   // choisir une photo ne ramène pas la bande au début
   if(was!==null&&S.edit&&!S.sheet) setCaret(document.querySelector('.ici'),was)
+  if(typeof Rappel!=='undefined') Rappel.apresDessin()   // 8 déc. 2026 : la bulle « Nouvelle version » tient ses 30 s malgré un redessin
 }
 // Après 2 secondes de défilement continu : « Fin » si l’on descend, « Début » si l’on monte.
 const roll={top:0,dir:0,since:0,last:0,timer:0}
@@ -1079,6 +1106,7 @@ document.addEventListener('click',e=>{
   if(a=='saveMeta'){const d=DATA[S.cur];[1,2].forEach(n=>{const v=document.getElementById('m'+n).value.trim();if(v!==caseDit(d,n)&&(v||n==2))d[n]=v||'À préciser : lieu'})
     if(d[6]=='à compléter'&&!d.slice(1,3).some(v=>v.startsWith('À préciser')))d[6]='en cours';S.sheet=null }
   if(a=='mark') S.marks++
+  if(a=='txtMoins'||a=='txtPlus'){ const n=tailleTexte()+(a=='txtPlus'?1:-1); if(n<0||n>=TAILLES_TEXTE.length) return; TT.i=n; tailleTexte(); return draw() }
   if(a=='modif'||a=='modifFin'){ S.options=false; const haut=document.getElementById('read').scrollTop<4; touche=premierVu(()=>true)||touche; S.modif=a=='modif'&&!S.modif; S.qui=null; draw()
     if(haut) document.getElementById('read').scrollTop=0   // en haut du texte, on y reste : le premier nom ne passe pas sous les boutons
     return }

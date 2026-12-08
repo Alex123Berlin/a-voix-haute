@@ -886,7 +886,7 @@ Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.i
   // 7 déc. 2026 (demande) : « Sauvegarder une copie » passe en haut, en bleu ; « Retranscrire » prend sa place et son dessin clair.
   // Version 16 (demande) : les trois choix s'ouvrent en superposition au-dessus de [Options] [✓] (`menuOpt`), qui restent en place.
   // 7 déc. 2026 (demande) : « Exporter en Word » sous « Sauvegarder une copie », sur l'ordinateur et s'il y a du texte (Sauve.boutonWord).
-  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `${Sauve.bouton(rec, 'btn')}${Sauve.boutonWord(rec)}<button class="btn soft" data-act="transcribe">Retranscrire</button><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };
+  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `${PHONE ? Sauve.bouton(rec, 'btn') : Sauve.boutonsMac(rec)}<button class="btn soft" data-act="transcribe">Retranscrire</button><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -904,18 +904,18 @@ V.process = () => {
   // Version 14 : une transcription interrompue avant le premier texte garde « Reprendre la transcription… » visible, au-dessus d'Options.
   // Version 16 : Transcrire, Sauvegarder une copie et Supprimer s'ouvrent en superposition (`menuOpt`) ; rien d'autre ne bouge.
   const o = !!S.options, menu = !redo, reprise = started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : '';
-  const choix = `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
+  const choix = `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier', PHONE ? undefined : 'Envoyer vers votre iPhone')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
   const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
   return `${nav(redo ? 'text' : 'home', redo ? '' : partsRow(rec, true))}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
   ${'' /* Versions 17-18 (demande) : menu Options ouvert, tout le panneau sous les cases (photos, nom, lieu) est caché sans rien déplacer (visibility), puis revient tel quel. */}
-  ${fichePage ? `<div class="fiche${o && menu ? ' sousmenu' : ''}">${fiche(d)}</div>` : ''}
+  ${fichePage ? `<div class="fiche${o && menu && PHONE ? ' sousmenu' : ''}">${fiche(d)}</div>` : ''}
   ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) /* 8 déc. 2026 (demande) : plus de [Options] [✓] sous les choix de la copie : seuls « Valider la sauvegarde » et « Revenir en arrière » */ : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
     : menu ? `${reprise ? `<button class="btn" data-act="transcribe">${reprise}</button>` : ''}${motCopie(rec)}${menuOpt(o, choix)}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? REMPLACE : ''}`}
-  ${!rec.parts.length || ouvre(rec) || menu ? '' : `${Sauve.bouton(rec, 'btn soft copier')}${motCopie(rec) || dejaCopie(rec)}`}
+  ${!rec.parts.length || ouvre(rec) || menu ? '' : `${Sauve.bouton(rec, 'btn soft copier', PHONE ? undefined : 'Envoyer vers votre iPhone')}${motCopie(rec) || dejaCopie(rec)}`}
   ${redo || ouvre(rec) || menu ? '' : `<div class="valrang"><button class="btn suppr" data-act="delHere">Supprimer</button>${coche(o)}</div>`}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
 };
 
@@ -944,6 +944,8 @@ Reel.partie = i => {
   const rec = current(), g = S.segs[i], avant = S.segs[i - 1];
   return Reel.fusion(rec) && g && avant && (g.part || 0) > (avant.part || 0) ? `<div class="partie">Partie ${(g.part || 0) + 1}</div>` : '';
 };
+// 8 déc. 2026 (demande : « dès que la barre de lecture s’affiche, je veux ce texte ») : « Réécouter l’interview » sous la barre partout,
+// sur Mac et iPhone (classe .relire ; .lib est la bande de photos) ; « ecoute » garde seulement son sens d’avant (pas de boutons Partie, pas d’écoute d’un seul tenant).
 function player(rec, plus = '', ecoute = false) {
   const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0;
   const fusion = !ecoute && Reel.fusion(rec), off = fusion ? Reel.debut(rec, part) : 0;
@@ -952,7 +954,7 @@ function player(rec, plus = '', ecoute = false) {
   const at = (a ? a.currentTime : 0) + off;
   const cote = plus && rec.parts.length > 1 && !fusion;
   return `${cote ? '<div class="cote">' : ''}${ecoute || fusion ? '' : partsRow(rec)}${cote ? plus + '</div>' : ''}
-  <div class="player real${ecoute ? ' ecoute' : ''}"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button>${traits(rec, fusion ? -1 : part, total, `<input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"${fusion ? ` data-off="${off}"` : ''}>`)}${ecoute ? '<span class="sousbarre"><span class="lib-ecoute">Réécouter l’interview</span>' : ''}<span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span>${ecoute ? '</span>' : ''}</div>${cote ? '' : plus}`;
+  <div class="player real relire${ecoute ? ' ecoute' : ''}"><button data-act="play" aria-label="${a && !a.paused ? 'Pause' : 'Écouter'}">${a && !a.paused ? ic.pause : ic.play}</button>${traits(rec, fusion ? -1 : part, total, `<input id="seek" type="range" min="0" max="${total.toFixed(1)}" step="0.1" value="${at}" aria-label="Position"${fusion ? ` data-off="${off}"` : ''}>`)}<span class="sousbarre"><span class="lib-ecoute">Réécouter l’interview</span><span class="small mut" id="pos">${mmss(at)} / ${mmss(total)}</span></span></div>${cote ? '' : plus}`;
 }
 Reel.player = player;
 // 5 déc. 2026 (demande) : les flèches de chapitre placent aussi la lecture au début du chapitre, si le passage a son temps (`start`).
@@ -1014,7 +1016,7 @@ Reel.icone = () => { let ferme = !SAFARI; try { ferme = ferme || !!localStorage.
   return `<div class="icone"><b>Gardez l’appli sur l’écran d’accueil</b>${n ? `<button class="textlink" data-go="settings">Sauvegardez d’abord ${n > 1 ? `vos ${n} interviews` : 'votre interview'}</button>\u00a0: l’icône ne ${n > 1 ? 'les ' : 'l’'}aura pas. Puis t` : 'T'}ouchez <span style="white-space:nowrap">Partager ${PARTAGER}</span> et « Sur l’écran d’accueil ». Sinon, l’iPhone peut ${n > 1 ? 'les effacer' : n ? 'l’effacer' : 'effacer vos interviews'} après 7 jours sans ouvrir l’appli.${cle ? ' Votre clé sera à recoller.' : ''}<button class="ferme" data-act="iconeNon" aria-label="Fermer ce conseil">✕</button></div>`; };
 // 7 déc. 2026 (demande) : l'adresse de l'appli sur GitHub, à partager, avec un bouton pour la copier.
 const LIEN_APPLI = 'https://alex123berlin.github.io/a-voix-haute/';
-const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><p class="small mut" style="margin:0 0 8px">À partager : elle s’ouvre dans Safari sur iPhone, ou dans Chrome sur ordinateur.</p><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="Adresse de l’appli" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
+const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="Adresse de l’appli" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn soft" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
 const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
   return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="etatcle ${etat}">${{ ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' }[etat] || 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
@@ -1023,7 +1025,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '8 décembre 2026, version 21';
+const APP_DATE = '8 décembre 2026, version 22';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1035,8 +1037,8 @@ V.settings = () => {
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
   ${keyRows()}
   ${reglages}
-  ${lienAppli()}
   ${place ? `<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
+  ${lienAppli() /* 8 déc. 2026 (demande) : tout en bas, sous « Espace disque » ; sans la phrase « À partager… » ; bouton bleu clair comme « Retranscrire » */}
   <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p>
   ${HorsLigne.row()}</div>${tabs('settings')}</div>`;
 };
@@ -1373,7 +1375,7 @@ const HorsLigne = {
   async start() {
     try {
       const reg = HorsLigne.reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
-      const look = () => { HorsLigne.state = reg.waiting && reg.active ? 'update' : reg.active ? 'ready' : 'loading'; if (pageGauche() === 'settings' && !S.sheet) draw(); else pastilleAJour(); };
+      const look = () => { HorsLigne.state = reg.waiting && reg.active ? 'update' : reg.active ? 'ready' : 'loading'; if (pageGauche() === 'settings' && !S.sheet) draw(); else pastilleAJour(); if (HorsLigne.state === 'update') Rappel.start(); };
       const follow = w => w && w.addEventListener('statechange', () => { if (w.state === 'redundant' && !reg.active) { HorsLigne.state = 'none'; if (pageGauche() === 'settings' && !S.sheet) draw(); } else look(); });
       follow(reg.installing); reg.addEventListener('updatefound', () => follow(reg.installing)); look();
     } catch (e) { HorsLigne.state = 'none'; }   // ordinateur, page ouverte comme un fichier : sans importance
@@ -1391,6 +1393,39 @@ const HorsLigne = {
     return `<h3 class="section">Nouvelle version</h3><div class="card pad"><p style="margin:0 0 8px">Une nouvelle version de l’appli est prête. ${HorsLigne.busy() ? 'Terminez d’abord l’enregistrement ou le calcul en cours.' : 'Vos interviews ne changent pas.'}</p><button class="btn soft" data-act="appUpdate" ${HorsLigne.busy() ? 'disabled' : ''}>Mettre à jour</button></div>`;
   }
 };
+
+// 8 déc. 2026 (demande, maquette E « maquettes/maj-pastille-2026-12-08.html ») : pour qu'une nouvelle version ne passe pas inaperçue, le « 1 »
+// de Réglages rebondit 3 fois et, au 3e rebond, « Nouvelle version » sort du rond (CSS .saute, .bullemaj), reste 30 s, puis y rentre.
+// La 1re fois quelques secondes après la détection, puis toutes les 10 minutes (demande : 30 s ouverte, toutes les 10 min), sans limite. Jamais pendant un enregistrement, une transcription, une copie
+// (HorsLigne.busy), sur la page d'enregistrement, ni appli cachée. Seulement la barre visible (sur l'ordinateur : celle de la colonne de gauche).
+// Un appui sur la bulle mène aux Réglages (bouton « Mettre à jour »). Rien n'est redessiné : une saisie en cours n'est pas dérangée.
+const Rappel = {
+  ECART: 10 * 60e3, OUVERTE: 33e3, PREMIER: 4e3, dernier: 0, minuterie: null, fin: null,
+  // relecture Fable (8 déc.) : pas devant une fenêtre ouverte ni pendant « Modifier » ; sur iPhone, pas sur une interview (la bulle cacherait le ✓)
+  peut: () => HorsLigne.state === 'update' && !HorsLigne.busy() && document.visibilityState === 'visible' && S.screen !== 'record' && pageGauche() !== 'record' && !S.live
+    && !S.sheet && !S.modif && !(PHONE && INTERVIEW(S.screen)),
+  // pose la bulle ; « deja » = ms déjà écoulées (après un redessin, l'animation reprend où elle en était au lieu de disparaître)
+  pose(deja) {
+    const b = [...document.querySelectorAll('.tabs [data-go="settings"]')].find(x => x.offsetParent && x.querySelector('.pastille'));
+    if (!b) return false;
+    const nav = b.closest('.tabs'); nav.querySelectorAll('.bullemaj').forEach(x => x.remove()); b.classList.remove('saute'); void b.offsetWidth;
+    b.classList.add('saute');
+    nav.insertAdjacentHTML('beforeend', '<span class="bullemaj" role="button" data-go="settings" aria-label="Nouvelle version : ouvrir les Réglages"><b>1</b>Nouvelle version</span>');
+    if (deja) { const t = deja / 1000; b.querySelector('.pastille').style.animationDelay = `${-t}s, ${1.15 - t}s`; nav.querySelector('.bullemaj').style.animationDelay = `${1.15 - t}s`; }
+    return true;
+  },
+  enleve() { document.querySelectorAll('.tabs .saute').forEach(x => { x.classList.remove('saute'); const p = x.querySelector('.pastille'); if (p) p.style.animationDelay = ''; }); document.querySelectorAll('.bullemaj').forEach(x => x.remove()); },
+  joue() {
+    if (!Rappel.peut() || !Rappel.pose(0)) return false;
+    Rappel.dernier = Date.now(); clearTimeout(Rappel.fin); Rappel.fin = setTimeout(Rappel.enleve, Rappel.OUVERTE);
+    return true;
+  },
+  // appelé à la fin de draw() : la bulle survit à un redessin pendant ses 30 s, si elle a toujours le droit d'être là
+  apresDessin() { const d = Date.now() - Rappel.dernier; if (Rappel.dernier && d < Rappel.OUVERTE && Rappel.peut()) Rappel.pose(d); },
+  tic() { if (HorsLigne.state !== 'update') return; if (Date.now() - Rappel.dernier >= (Rappel.dernier ? Rappel.ECART : 0)) Rappel.joue(); },
+  start() { if (Rappel.minuterie) return; setTimeout(() => Rappel.tic(), Rappel.PREMIER); Rappel.minuterie = setInterval(() => Rappel.tic(), 15e3); }
+};
+Reel.rappel = Rappel;
 
 // Au démarrage : retrouver les interviews enregistrées, y compris après une fermeture brutale.
 Reel.ready = (async () => {

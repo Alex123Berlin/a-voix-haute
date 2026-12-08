@@ -52,7 +52,7 @@ const Sauve = {
     // L'appli remet un fichier ; elle ne peut pas savoir s'il a vraiment été rangé. Seule une reprise le prouve.
     return s === 'none' ? 'Dans l’application' : s === 'changed' ? `Modifiée depuis la sauvegarde du ${Sauve.when(rec.backup.at)}`
       // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
-      : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}` : `Copie ${rec.backup.how === 'downloaded' ? 'téléchargée' : selon('remise à l’iPhone', 'partagée')} le ${Sauve.when(rec.backup.at)} · à vérifier`;
+      : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}` : `Copie ${rec.backup.how === 'saved' ? 'enregistrée' : rec.backup.how === 'downloaded' ? 'téléchargée' : selon('remise à l’iPhone', 'partagée')} le ${Sauve.when(rec.backup.at)} · à vérifier`;
   },
   // Rappel affiché avant de supprimer une interview
   // (l'appli sait qu'un fichier a été remis à l'iPhone, jamais par quel chemin ni s'il est arrivé)
@@ -287,13 +287,17 @@ Il n'y a pas de document Word dans ce fichier.
   progress(text) { Sauve.say = text; const el = document.getElementById('bk-say'); if (el) el.textContent = text; },
   // 7 déc. 2026 (demande) : un fichier remis devient le « dernier échange » de l'interview (rec.echange, hors empreinte).
   // 8 déc. 2026 (relecture) : le dernier échange n'est noté que si le fichier a bien été remis (partagé ou téléchargé).
-  mark(item, how) { item.rec.backup = { at: Date.now(), stamp: item.stamp, how, size: item.size }; if (item.hash && (how === 'shared' || how === 'downloaded')) item.rec.echange = item.hash; return Base.save(item.rec); },
+  mark(item, how) { item.rec.backup = { at: Date.now(), stamp: item.stamp, how, size: item.size }; if (item.hash && (how === 'shared' || how === 'downloaded' || how === 'saved')) item.rec.echange = item.hash; return Base.save(item.rec); },
 
   // Donne le fichier à l'iPhone (menu de partage) ; sinon téléchargement. Un partage annulé NE compte PAS.
-  // Rend 'shared' | 'downloaded' | 'cancelled' | 'needs-tap' | 'failed'
+  // Rend 'shared' | 'downloaded' | 'saved' (Mac, lieu choisi) | 'picker-cancelled' | 'cancelled' | 'needs-tap' | 'failed'
+  choixOk: () => typeof window.showSaveFilePicker === 'function' && typeof window.showDirectoryPicker === 'function' && !window.AVH_TELECHARGER,
+  ou: null,
   async deliver(items) {
     const files = items.flatMap(i => i.files);
-    if (navigator.canShare && navigator.share) {
+    // 8 déc. 2026 (essai de l'utilisateur sur le Mac : « Ouvrir le menu du MacBook », puis rien ; Word : « le menu de partage ne s'est pas
+    // ouvert ») : sur l'ordinateur, plus de menu de partage, le fichier va directement dans Téléchargements.
+    if (PHONE && navigator.canShare && navigator.share) {
       let can = false; try { can = navigator.canShare({ files }); } catch (e) { can = false; }
       if (can) {
         try { await navigator.share({ files }); return 'shared'; }
@@ -304,21 +308,55 @@ Il n'y a pas de document Word dans ce fichier.
         }
       }
     }
+    // 8 déc. 2026 (demande : « proposer à l'utilisateur de choisir où il veut sauvegarder sa copie sur le Mac ») : Chrome sur ordinateur ouvre
+    // la fenêtre « Enregistrer sous » (un fichier) ou « choisir un dossier » (plusieurs), Téléchargements proposé d'abord.
+    // Fermée sans choisir : 'picker-cancelled', rien ne se passe. Trop tard après le clic (copie longue à préparer) : 'needs-tap', un bouton
+    // « Choisir où l'enregistrer » finit le geste. Navigateur sans cette fenêtre : téléchargement comme avant.
+    if (!PHONE && Sauve.choixOk()) {
+      try {
+        if (files.length === 1) {
+          const f = files[0], ext = (f.name.match(/\.[^.]+$/) || [''])[0];
+          const h = await window.showSaveFilePicker({ suggestedName: f.name, startIn: 'downloads', types: ext ? [{ description: ext === '.docx' ? 'Document Word' : 'Fichier d’interview', accept: { [f.type || 'application/octet-stream']: [ext] } }] : undefined });
+          const w = await h.createWritable(); await w.write(f); await w.close();
+          Sauve.ou = { noms: [h.name] }; return 'saved';
+        }
+        const d = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'downloads' });
+        // relecture (8 déc.) : un fichier du même nom déjà dans le dossier n'est jamais remplacé : « nom (2).zip »
+        const libre = async n => { const m = n.match(/^(.*?)(\.[^.]*)?$/); for (let k = 1; ; k++) { const x = k === 1 ? n : `${m[1]} (${k})${m[2] || ''}`; try { await d.getFileHandle(x); } catch (e) { if (e && e.name === 'NotFoundError') return x; throw e; } } };
+        const noms = [];
+        for (const f of files) { const n = await libre(f.name), h = await d.getFileHandle(n, { create: true }), w = await h.createWritable(); await w.write(f); await w.close(); noms.push(n); }
+        Sauve.ou = { noms, dossier: d.name }; return 'saved';
+      } catch (e) {
+        if (e && e.name === 'AbortError') return 'picker-cancelled';
+        if (e && (e.name === 'SecurityError' || e.name === 'NotAllowedError')) return 'needs-tap';
+        throw e;
+      }
+    }
     for (const [k, f] of files.entries()) { if (k) await new Promise(ok => setTimeout(ok, 400)); Fichiers.download(f, f.name); }   // espacés : un navigateur bloque souvent plusieurs téléchargements d'un coup
     return 'downloaded';
   },
   // 7 déc. 2026 (demande) : dit comment reprendre le fichier d'interview sur l'autre appareil.
   SUITE: ' Sur l’autre appareil, ne l’ouvrez pas : choisissez-le dans « Importer un enregistrement ».',
   async finishDeliver(items, how) {
+    if (how === 'picker-cancelled') { Sauve.ready = null; Sauve.note = ''; return; }   // fenêtre fermée sans choisir : rien ne se passe
     if (how === 'cancelled') return Sauve.report(items, items.length > 1 ? 'Partage annulé : ces interviews ne sont pas sauvegardées.' : 'Partage annulé : l’interview n’est pas sauvegardée.');
     if (how === 'failed') return Sauve.report(items, `Le menu ${DU_APPAREIL} ne s’est pas ouvert : rien n’est sauvegardé. Réessayez.`);
-    if (how === 'needs-tap') { Sauve.ready = { items, pending: true }; return Sauve.report(items, `La copie est prête : ${touchez} le bouton pour finir.`); }
+    if (how === 'needs-tap') { Sauve.ready = { items, pending: true }; if (!PHONE && items.length === 1) S.options = true; /* relecture (8 déc.) : le bouton est dans Options */ return Sauve.report(items, PHONE ? `La copie est prête : ${touchez} le bouton pour finir.` : 'La copie est prête : cliquez sur « Choisir où l’enregistrer ».'); }
     for (const it of items) await Sauve.mark(it, how);
     Sauve.ready = null;
     for (const it of items) refreshRow(it.rec);
     const trous = items.filter(i => i.missing && i.missing.length).map(i => `il manque le son de la partie ${i.missing.join(', ')} de « ${i.rec.meta[1]} »`);
-    Sauve.report(items, (trous.length ? `Attention : ${trous.join(' ; ')}. ` : '') + (how === 'shared' ? `Copie remise ${selon('à l’iPhone', 'au menu de partage ' + DU_APPAREIL)}. Vérifiez qu’elle est bien arrivée : l’appli ne peut pas le voir.` : `Copie téléchargée : vérifiez qu’elle est bien dans ${selon('Téléchargements (appli Fichiers)', 'le dossier Téléchargements')}.`) + Sauve.SUITE);
+    Sauve.report(items, (trous.length ? `Attention : ${trous.join(' ; ')}. ` : '') + (how === 'saved' ? Sauve.ditOu(items) : how === 'shared' ? `Copie remise ${selon('à l’iPhone', 'au menu de partage ' + DU_APPAREIL)}. Vérifiez qu’elle est bien arrivée : l’appli ne peut pas le voir.` : (PHONE ? `Copie téléchargée : vérifiez qu’elle est bien dans Téléchargements (appli Fichiers).` + Sauve.SUITE
+      // 8 déc. 2026 (demande : « Envoyer vers votre iPhone ») : le nom du fichier, et le geste AirDrop depuis le Finder
+      : (items.length === 1 ? `Fichier d’interview enregistré dans le dossier Téléchargements : « ${items[0].files[0].name} ». Pour le renvoyer vers votre iPhone : dans le Finder, clic droit sur le fichier › Partager › AirDrop. Sur l’iPhone, ne l’ouvrez pas : choisissez-le dans « Importer un enregistrement ».`
+        : `${items.length} fichiers d’interview enregistrés dans le dossier Téléchargements. Pour les renvoyer vers votre iPhone : dans le Finder, sélectionnez-les, clic droit › Partager › AirDrop. Sur l’iPhone, ne les ouvrez pas : choisissez-les dans « Importer un enregistrement ».`))));
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
+  },
+  // 8 déc. 2026 : message après « Enregistrer sous » sur le Mac (le dossier exact n'est pas connu de la page, seulement le nom du fichier)
+  ditOu(items) {
+    const o = Sauve.ou || { noms: [] };
+    return o.noms.length === 1 ? `Copie enregistrée : « ${o.noms[0]} ». Pour l’envoyer vers votre iPhone : dans le Finder, clic droit sur le fichier › Partager › AirDrop. Sur l’iPhone, ne l’ouvrez pas : choisissez-le dans « Importer un enregistrement ».`
+      : `${o.noms.length} copies enregistrées dans le dossier « ${o.dossier} ». Pour les envoyer vers votre iPhone : dans le Finder, sélectionnez-les, clic droit › Partager › AirDrop. Sur l’iPhone, ne les ouvrez pas : choisissez-les dans « Importer un enregistrement ».`;
   },
   report(items, text) { Sauve.note = text; Sauve.noteId = items.length === 1 ? items[0].rec.id : 'all'; },
   fail(rec, e) {
@@ -332,7 +370,7 @@ Il n'y a pas de document Word dans ce fichier.
   attend: rec => !Sauve.working && !!(Sauve.ready && Sauve.ready.pending && Sauve.ready.items.length === 1 && Sauve.ready.items[0].rec.id === rec.id),
   bouton(rec, classe = 'btn soft', mot = 'Sauvegarder une copie') {
     if (Sauve.working === rec.id) return `<button class="${classe}" disabled><span id="bk-say" role="status">${esc(Sauve.say)}</span></button>`;
-    return Sauve.attend(rec) ? `<button class="${classe}" data-act="bkReady">Ouvrir le menu ${DU_APPAREIL}</button>` : `<button class="${classe}" data-act="bkOne" ${rec.parts.length ? '' : 'disabled'}>${mot}</button>`;
+    return Sauve.attend(rec) ? `<button class="${classe}" data-act="bkReady">${PHONE ? `Ouvrir le menu ${DU_APPAREIL}` : 'Choisir où l’enregistrer'}</button>` : `<button class="${classe}" data-act="bkOne" ${rec.parts.length ? '' : 'disabled'}>${mot}</button>`;
   },
   // 4 déc. 2026, le soir (demande : « remets l'affichage d'avant ») : dans une interview, toucher « Sauvegarder une copie » montre de nouveau les
   // trois chemins, puis « Valider la sauvegarde ». L'iPhone ouvre ensuite son menu : la page ne peut pas y toucher AirDrop, Drive ou Mail.
@@ -344,7 +382,7 @@ Il n'y a pas de document Word dans ce fichier.
   pick: null,
   lourd: rec => Sauve.pick === 'mail' && Sauve.attend(rec) && Sauve.ready.items[0].size > Sauve.MAIL_MAX,
   valider(rec) {
-    if (Sauve.attend(rec)) return `<button class="btn" data-act="bkReady">${Sauve.lourd(rec) ? 'Essayer quand même' : `Ouvrir le menu ${DU_APPAREIL}`}</button>`;
+    if (Sauve.attend(rec)) return `<button class="btn" data-act="bkReady">${Sauve.lourd(rec) ? 'Essayer quand même' : PHONE ? `Ouvrir le menu ${DU_APPAREIL}` : 'Choisir où l’enregistrer'}</button>`;
     return `<button class="btn" data-act="bkOne" data-way="${Sauve.pick || ''}" ${Sauve.pick && !Sauve.working ? '' : 'disabled'}>Valider la sauvegarde</button>`;
   },
   inline(rec) {
@@ -357,12 +395,13 @@ Il n'y a pas de document Word dans ce fichier.
     if (Sauve.working) return;
     if (Sauve.live(rec)) { Sauve.note = 'Terminez d’abord l’enregistrement en cours.'; Sauve.noteId = rec.id; return draw(); }
     Sauve.working = rec.id; Sauve.note = ''; Sauve.ready = null; Sauve.say = 'Préparation de la copie…'; draw();
+    let how = '';
     try {
       const item = await Sauve.build(rec);
       if (S.copie === rec.id && Sauve.pick === 'mail' && item.size > Sauve.MAIL_MAX) { Sauve.ready = { items: [item], pending: true }; Sauve.working = null; return draw(); }
-      await Sauve.finishDeliver([item], await Sauve.deliver([item]));
+      how = await Sauve.deliver([item]); await Sauve.finishDeliver([item], how);
     } catch (e) { Sauve.fail(rec, e); }
-    Sauve.working = null; Sauve.done(rec); draw();
+    Sauve.working = null; if (how !== 'picker-cancelled') Sauve.done(rec); draw();   // relecture (8 déc.) : fenêtre fermée, pas de « Copie envoyée »
   },
   // Sauvegarde partie de la fiche : la petite fenêtre se ferme dès que le fichier est remis ; sinon elle dit quoi faire.
   done(rec) {
@@ -381,8 +420,12 @@ Il n'y a pas de document Word dans ce fichier.
   async saveReady() {
     const r = Sauve.ready;
     if (!r || Sauve.working) return;
-    try { Sauve.ready = null; await Sauve.finishDeliver(r.items, await Sauve.deliver(r.items)); } catch (e) { Sauve.fail(r.items[0].rec, e); }
-    Sauve.done(r.items[0].rec);
+    let how = '';
+    Sauve.working = r.items.length === 1 ? r.items[0].rec.id : 'all'; draw();   // relecture (8 déc.) : pas de seconde copie pendant l'écriture
+    try { Sauve.ready = null; how = await Sauve.deliver(r.items); await Sauve.finishDeliver(r.items, how); } catch (e) { Sauve.fail(r.items[0].rec, e); }
+    Sauve.working = null;
+    if (how === 'picker-cancelled') { Sauve.ready = r; if (!PHONE && r.items.length === 1) S.options = true; }   // fenêtre fermée : la copie préparée reste prête
+    else Sauve.done(r.items[0].rec);
     draw();
   },
   async saveAll() {
@@ -813,7 +856,7 @@ Il n'y a pas de document Word dans ce fichier.
     return `<div class="card" id="bk-liste"><div class="row"><span style="text-align:left;flex:1;min-width:0"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} interview${s(list.length)} non sauvegardée${s(list.length)}` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span></span></div>
     ${list.length || wait || busy || note ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
       : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} copies` : 'Choisir où la ranger'}</button>`
-      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} ${selon('L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.', 'Ensuite, l’ordinateur ouvre son menu de partage s’il le peut ; sinon, les fichiers sont téléchargés dans le dossier Téléchargements.')}</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
+      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} ${selon('L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.', (Sauve.choixOk() ? 'Le Mac demande ensuite dans quel dossier les ranger (choisissez ou créez un dossier).' : 'Les fichiers sont ensuite enregistrés dans le dossier Téléchargements.'))}</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
   },
   // Bloc des Réglages
   settings() {
@@ -868,7 +911,10 @@ Il n'y a pas de document Word dans ce fichier.
 // dans une copie : Sauve.fiche et Sauve.clean ne reprennent que leurs champs connus, et Sauve.stamp ne la compte pas.
 Object.assign(Sauve, {
   wordBusy: null,
-  boutonWord: rec => PHONE || !rec || String(rec.id).startsWith('demo') || !rec.segs.length ? '' : `<button class="btn soft" data-act="wordOne" ${Sauve.wordBusy ? 'disabled' : ''}>Exporter en Word</button>`,
+  boutonWord: rec => PHONE || !rec || String(rec.id).startsWith('demo') || !rec.segs.length ? '' : `<button class="btn" data-act="wordOne" ${Sauve.wordBusy ? 'disabled' : ''}>Exporter en Word</button>`,
+  // 8 déc. 2026 (demande) : sur le Mac, « Sauvegarder une copie » devient « Envoyer vers votre iPhone » (le fichier d'interview, téléchargé),
+  // à droite d'« Exporter en Word », même couleur. Sans texte (pas de Word), il est seul.
+  boutonsMac: rec => { const w = Sauve.boutonWord(rec), r = Sauve.bouton(rec, 'btn', 'Envoyer vers votre iPhone'); return w ? `<div class="duo">${w}${r}</div>` : r; },
   word(rec) {
     const jour = r => new Date(r.id).toISOString().slice(0, 10);
     const double = Sauve.mine().some(o => o.id !== rec.id && o.meta[1] === rec.meta[1] && jour(o) === jour(rec));
@@ -886,12 +932,13 @@ Object.assign(Sauve, {
     const dit = t => { Sauve.note = t; Sauve.noteId = rec.id; };
     try {
       const f = Sauve.word(rec), how = await Sauve.deliver([{ files: [f] }]);   // le Word est fait tout de suite : le geste vaut pour le partage
-      if (how === 'shared' || how === 'downloaded') {
+      if (how === 'picker-cancelled') { Sauve.wordBusy = null; return draw(); }   // 8 déc. 2026 : fenêtre fermée sans choisir, rien ne se passe
+      if (how === 'shared' || how === 'downloaded' || how === 'saved') {
         // 8 déc. 2026 (demande, ligne 8) : « Word enregistré dans le dossier Téléchargements ».
-        dit(how === 'shared' ? `Word remis au menu de partage ${DU_APPAREIL} : « ${f.name} ».` : `Word enregistré dans le dossier Téléchargements : « ${f.name} ».`);
+        dit(how === 'saved' ? `Word enregistré : « ${Sauve.ou.noms[0]} ».` : how === 'shared' ? `Word remis au menu de partage ${DU_APPAREIL} : « ${f.name} ».` : `Word enregistré dans le dossier Téléchargements : « ${f.name} ».`);
         rec.wordBases = { at: Date.now(), nom: f.name, segs: rec.segs.map(g => ({ s: g.s, x: g.x })) };
         await Base.save(rec).catch(() => {});   // la photo manque ? Le Word est déjà remis : rien d'autre ne change
-      } else dit(how === 'cancelled' ? 'Partage annulé : le Word n’a pas été remis.' : `Le menu de partage ne s’est pas ouvert : ${PHONE ? 'touchez de nouveau' : 'cliquez de nouveau sur'} « Exporter en Word ».`);   // 8 déc. 2026 (relecture)
+      } else dit(how === 'cancelled' ? 'Partage annulé : le Word n’a pas été remis.' : how === 'needs-tap' && !PHONE ? 'Cliquez de nouveau sur « Exporter en Word » pour choisir où l’enregistrer.' : `Le menu de partage ne s’est pas ouvert : ${PHONE ? 'touchez de nouveau' : 'cliquez de nouveau sur'} « Exporter en Word ».`);   // 8 déc. 2026 (relecture)
     } catch (e) { dit('L’export en Word a échoué : ' + (e && e.message)); }
     Sauve.wordBusy = null; draw();
   }
