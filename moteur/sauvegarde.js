@@ -4,7 +4,11 @@
 // Relecture Fable : un fichier déplacé donne plutôt NotFoundError ; les deux sont traités. Sur l'ordinateur, la piste du rangement automatique
 // (outils-mac/ranger-copies.sh : Bureau › À Voix Haute) et celle de l'autorisation de Chrome (macOS), si l'erreur revient.
 const PAS_LU = e => !!e && (e.name === 'NotReadableError' || e.name === 'NotFoundError');
-const illisibleTexte = () => 'L’appli n’a pas pu lire ce fichier : il a peut-être été déplacé après l’avoir choisi' + (typeof PHONE !== 'undefined' && !PHONE ? ' (par exemple de Téléchargements vers le Bureau)' : '') + ', ou il n’est pas encore entièrement arrivé. Choisissez-le à nouveau, là où il se trouve maintenant.' + (typeof PHONE !== 'undefined' && !PHONE ? ' Si l’erreur revient, autorisez Chrome dans Préférences Système › Sécurité et confidentialité › Fichiers et dossiers.' : '');
+// 8 déc. 2026 (essai de l'utilisateur, demande) : sur le Mac, la cause trouvée était l'autorisation de Chrome sur le Bureau (import réussi depuis le
+// dossier personnel, puis depuis le Bureau une fois « Fichiers et dossiers » coché) : le message donne d'abord cette marche à suivre.
+const illisibleTexte = () => typeof PHONE !== 'undefined' && !PHONE
+  ? 'L’appli n’a pas pu lire ce fichier. Sur le Mac, c’est souvent une autorisation qui manque à Chrome : ouvrez Préférences Système › Sécurité et confidentialité › onglet Confidentialité › Fichiers et dossiers (sur les Mac récents : Réglages Système › Confidentialité et sécurité › Fichiers et dossiers), puis sous Google Chrome, cochez le dossier où se trouve le fichier (Bureau, Téléchargements…). Quittez l’appli (Cmd + Q), rouvrez-la et importez de nouveau. Autre solution : copiez le fichier dans votre dossier personnel, puis choisissez-le là (touches Cmd + Maj + H dans la fenêtre de choix). Si le fichier a été déplacé après l’avoir choisi, choisissez-le à nouveau, là où il se trouve maintenant.'
+  : 'L’appli n’a pas pu lire ce fichier : il a peut-être été déplacé après l’avoir choisi, ou il n’est pas encore entièrement arrivé. Choisissez-le à nouveau, là où il se trouve maintenant.';
 // SAUVEGARDE — 7 déc. 2026 (demande) : « Sauvegarder une copie » (iPhone ET ordinateur) fabrique UN « fichier d'interview »,
 // <sujet>_<date>.zip (extension : Sauve.EXT), qui voyage dans les deux sens iPhone ↔ ordinateur. Jamais de Word dedans.
 // (Du 7 déc. au matin jusqu'à ce changement, la copie était un Word puis le son : ces Word restent lus, voir Sauve.fromWord.)
