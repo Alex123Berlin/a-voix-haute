@@ -1043,22 +1043,22 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '9 décembre 2026, version 23';
+const APP_DATE = '9 décembre 2026, version 24';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
   const sw = (on, act, label) => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" aria-label="${label}"></button>`;
-  // 7 déc. 2026 (demande) : le cadre « Nouvelle version » est tout en bas, sous la ligne de version.
+  // 9 déc. 2026 (demande) : le cadre « Nouvelle version » est tout en haut, au-dessus d'« Affichage » (avant : tout en bas, 7 déc.).
   // 5 déc. 2026 (demande) : « Espace disque » est la dernière section, seulement quand la place est mesurée (Sauve.room()).
   const reglages = Sauve.settings(), place = Sauve.room();
   return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages</h1></div><div class="scroll">
+  ${HorsLigne.row()}
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
   ${reglages}
   ${place ? `<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
-  ${lienAppli() /* 8 déc. 2026 (demande) : tout en bas, sous « Espace disque » ; sans la phrase « À partager… » ; bouton bleu clair comme « Retranscrire » */}
-  ${keyRows() /* 8 déc. 2026, soir (demande) : « Clés des services en ligne » sous « Adresse de l’appli / du logiciel », sur iPhone et Mac */}
-  <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p>
-  ${HorsLigne.row()}</div>${tabs('settings')}</div>`;
+  ${keyRows()}
+  ${lienAppli() /* 9 déc. 2026 (demande) : « Adresse de l’appli / du logiciel » sous « Clés des services en ligne », sur Mac puis aussi sur iPhone */}
+  <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p></div>${tabs('settings')}</div>`;
 };
 
 const demoSheet = sheet;
@@ -1409,8 +1409,9 @@ const HorsLigne = {
   },
   // 3 déc. 2026 (demande) : plus de cadre « Enregistrer sans Internet » (il n'y avait rien à y régler). Seule une nouvelle version s'affiche.
   row() {
+    // 9 déc. 2026 (demande) : encadré rouge, du même rouge que la pastille « 1 » (#e5322d), pour qu'on voie qu'il faut toucher ici.
     if (HorsLigne.state !== 'update') return '';
-    return `<h3 class="section">Nouvelle version</h3><div class="card pad"><p style="margin:0 0 8px">Une nouvelle version de l’appli est prête. ${HorsLigne.busy() ? 'Terminez d’abord l’enregistrement ou le calcul en cours.' : 'Vos interviews ne changent pas.'}</p><button class="btn soft" data-act="appUpdate" ${HorsLigne.busy() ? 'disabled' : ''}>Mettre à jour</button></div>`;
+    return `<h3 class="section">Nouvelle version</h3><div class="card pad" style="border:2px solid #e5322d"><p style="margin:0 0 8px">Une nouvelle version de l’appli est prête. ${HorsLigne.busy() ? 'Terminez d’abord l’enregistrement ou le calcul en cours.' : 'Vos interviews ne changent pas.'}</p><button class="btn soft" data-act="appUpdate" ${HorsLigne.busy() ? 'disabled' : ''}>Mettre à jour</button></div>`;
   }
 };
 

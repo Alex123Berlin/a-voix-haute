@@ -845,6 +845,13 @@ Il n'y a pas de document Word dans ce fichier.
       : `<div class="espace"><b>Utilisé par vos interviews</b><span>${Sauve.mo(t)}</span></div>`;
   },
   // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
+  // 9 déc. 2026 (demande) : texte de la sauvegarde sur le Mac, avec un « i » qui donne les exemples.
+  introMac: () => `<div style="padding:14px 16px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire du logiciel. Elles disparaissent seulement si quelqu’un vide cette mémoire de Chrome.<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.chromeInfo ? '<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px"><li>Chrome &gt; Effacer les données de navigation, avec la case « Cookies et autres données des sites » cochée et la période « Toutes les périodes » ;</li><li>ou Réglages de Chrome &gt; Confidentialité &gt; Données des sites, puis suppression des données de alex123berlin.github.io.</li></ul></div>' : ''}<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes sur votre ordinateur.</p></div>`,
+  // 9 déc. 2026 (demande : « les mêmes changements sur l'iPhone ») : même cadre que sur le Mac, phrases pour l'iPhone.
+  introTel: () => {
+    const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
+    return `<div style="padding:14px 16px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’appli. ${standalone ? 'Elles disparaissent seulement si quelqu’un supprime l’appli de l’écran d’accueil ou efface ses données.' : 'Elles disparaissent si quelqu’un efface les données de Safari.'}<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.chromeInfo ? `<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px">${standalone ? '<li>appui long sur l’icône d’À Voix Haute, puis « Supprimer l’app ».</li>' : '<li>Réglages &gt; Safari &gt; Effacer historique et données de sites.</li>'}</ul></div>` : ''}${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes en dehors de l’iPhone.</p></div>`;
+  },
   listCard() {
     const list = Sauve.todo(), busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
     Sauve.sel = new Set(list.map(r => r.id).filter(id => Sauve.sel.has(id)));
@@ -853,22 +860,22 @@ Il n'y a pas de document Word dans ce fichier.
       ? `<div class="bkrow ask"><p>Supprimer cette interview ?</p><button class="yes" data-act="bkDelYes" data-id="${r.id}">Supprimer</button><button class="no" data-act="bkDelNo">Garder</button></div>`
       : `<div class="bkrow"><button class="pick" data-act="bkPick" data-id="${r.id}" role="checkbox" aria-label="Cocher ${esc(r.meta[1])}" aria-checked="${Sauve.sel.has(r.id)}" ${busy ? 'disabled' : ''}><i>${Sauve.sel.has(r.id) ? '✓' : ''}</i></button><button class="voir" data-act="open" data-i="${DATA.findIndex(d => d.rec === r)}" data-vient="settings" aria-label="Ouvrir ${esc(r.meta[1])}"><span><b>${esc(r.meta[1])}</b><span class="small" style="color:${Sauve.stateColor(Sauve.status(r))}">${Sauve.status(r) === 'none' ? 'Non sauvegardée' : esc(Sauve.label(r))} · ${Sauve.mo(Sauve.sizes.get(r.id) || 0)}</span></span></button><button class="jeter" data-act="bkDel" data-id="${r.id}" aria-label="Supprimer ${esc(r.meta[1])}" ${busy ? 'disabled' : ''}>${ic.trash}</button></div>`;
     const note = (Sauve.noteId === 'all' || Sauve.fromSettings) && Sauve.note ? `<p class="small mut" style="margin:10px 0 0" role="status">${esc(Sauve.note)}</p>` : '';
-    return `<div class="card" id="bk-liste"><div class="row"><span style="text-align:left;flex:1;min-width:0"><b>Sauvegarder mes interviews</b><br><span class="small mut">${list.length ? `${list.length} interview${s(list.length)} non sauvegardée${s(list.length)}` : Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span></span></div>
-    ${list.length || wait || busy || note ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
+    // 9 déc. 2026 (demande) : sur le Mac, le texte de la sauvegarde et la liste sont dans un seul cadre ; la liste « Interviews non encore
+    // sauvegardées » ne s'ouvre qu'au clic (flèche à droite). Elle reste ouverte pendant une sauvegarde ou quand un message est à lire.
+    const ouvert = Sauve.ouvert || busy || wait || !!note;
+    const entete = `${PHONE ? Sauve.introTel() : Sauve.introMac()}<button class="row bkouvrir" data-act="bkOuvrir" aria-expanded="${ouvert}" style="width:100%;border-top:1px solid var(--line)"><span style="text-align:left;flex:1;min-width:0"><b>Interviews non encore sauvegardées</b>${list.length ? '' : `<br><span class="small mut">${Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span>`}</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:var(--acc);transform:rotate(${ouvert ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`;
+    return `<div class="card" id="bk-liste">${entete}
+    ${ouvert && (list.length || wait || busy || note) ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
       : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} copies` : 'Choisir où la ranger'}</button>`
-      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button><p class="small mut" style="margin:8px 0 0">${n ? `${n} interview${s(n)} cochée${s(n)}.` : 'Cochez des interviews pour n’en sauvegarder que certaines.'} ${selon('L’iPhone demande ensuite où les ranger : AirDrop, Google Drive ou Mail.', (Sauve.choixOk() ? 'Le Mac demande ensuite dans quel dossier les ranger (choisissez ou créez un dossier).' : 'Les fichiers sont ensuite enregistrés dans le dossier Téléchargements.'))}</p>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
+      : list.length ? `<button class="btn" data-act="bkAll">${n ? `Sauvegarder la sélection (${n})` : `Tout sauvegarder (${list.length})`}</button>` : '<p class="small mut" style="margin:0">Rien à sauvegarder.</p>'}${note}</div>` : ''}</div>`;
   },
   // Bloc des Réglages
   settings() {
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
     // Sur l’ordinateur, l’avertissement « ouverte dans Safari » n’est pas montré : il ne parle que de l’iPhone.
     // 8 déc. 2026 (demande, ligne 5) : avertissement Safari raccourci ; « l’app » devient « l’appli » dans les phrases (relecture).
-    const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
-    return `<h3 class="section">Sauvegarde</h3><div class="card pad">
-    <p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’appli. ${selon('Elles disparaissent si l’on efface les données de l’appli ou si l’on supprime l’appli de l’écran d’accueil.', 'Elles disparaissent si l’on efface les données de ce site dans le navigateur.')}</p>
-    ${standalone || !PHONE ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}
-    </div>${Sauve.placeBox()}
+    return `<h3 class="section">Sauvegarde</h3>${Sauve.placeBox()}
     ${Sauve.listCard()}
     <div id="gone">${Reel.gone()}</div>`;
   },
@@ -893,6 +900,8 @@ Il n'y a pas de document Word dans ce fichier.
     if (a === 'bkFree') { const d = DATA.find(x => x.rec && x.rec.id === +el.dataset.id), at = S.screen === 'record' ? 'record' : 'home'; if (d && !Sauve.live(d.rec)) { remove(d, at); const g = Corbeille.list.find(x => x.d === d); if (g) Corbeille.purge(g).then(() => draw()).catch(fail); } return true; }
     if (a === 'place') { Sauve.openPlace(); draw(); return true; }
     if (a === 'bkReady') { Sauve.saveReady(); return true; }
+    if (a === 'bkOuvrir') { Sauve.ouvert = !Sauve.ouvert; draw(); return true; }
+    if (a === 'chromeInfo') { Sauve.chromeInfo = !Sauve.chromeInfo; draw(); return true; }
     if (a === 'bkAll') { Sauve.fromSettings = true; Sauve.saveAll(); return true; }
     // 7 déc. 2026 (demande) : question sous « Importer un enregistrement », et annulation d'une mise à jour par fichier d'interview.
     if (a === 'importGarder') { Sauve.garder(); return true; }
