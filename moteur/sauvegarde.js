@@ -470,7 +470,7 @@ Il n'y a pas de document Word dans ce fichier.
     while (names.length < 3 || names.length <= segs.reduce((m, g) => Math.max(m, g.s), 0)) names.push(`Interlocuteur ${names.length + 1}`);
     const rec = { id: r.id, meta: [0, 1, 2].map(k => str(r.meta[k], 500) || ['À préciser : interlocuteur', 'Interview reprise', 'À préciser : lieu'][k]), names,
       parts: r.parts.map((p, k) => ({ type: /^audio\/[\w.+-]+(;\s*codecs=[\w.,"-]+)?$/.test(p && p.type) ? p.type : 'audio/mp4', ms: num(p && p.ms) || 0, bytes: audio[k].file ? audio[k].size : 0 })),
-      ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: r.lang === 'english' ? 'english' : 'french', ai: {}, done: true };
+      ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: /^[a-z]{2,20}$/.test(r.lang || '') ? r.lang : 'french',   /* 8 déc. 2026, soir : allemand, italien… gardés */ ai: {}, done: true };
     for (const k of Object.keys(TASKS)) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };
     if (int(r.combien) >= 1 && r.combien <= 6) rec.combien = r.combien;
     if (int(r.marksFaits)) rec.marksFaits = Math.min(r.marksFaits, rec.marks.length);   // 5 déc. 2026 : moments déjà devenus chapitres (pas recréés)
@@ -642,7 +642,7 @@ Il n'y a pas de document Word dans ce fichier.
     const c = JSON.parse(JSON.stringify(f.cleaned)), ici = JSON.parse(JSON.stringify(target));
     const r = { ...ici };
     delete r.partial;   // une transcription laissée en route ici n'a plus lieu d'être : le texte arrive
-    for (const k of ['segs', 'lang', 'guessed', 'heard', 'joints', 'check', 'marksFaits', 'timing']) { if (c[k] !== undefined) r[k] = c[k]; else delete r[k]; }
+    for (const k of ['segs', 'lang', 'langSure', 'guessed', 'heard', 'joints', 'check', 'marksFaits', 'timing']) { if (c[k] !== undefined) r[k] = c[k]; else delete r[k]; }
     r.ai = { ...(ici.ai || {}), ...(c.ai || {}) };
     r.meta = [0, 1, 2].map(k => /^À préciser/.test(ici.meta[k] || '') && c.meta[k] && !/^À préciser/.test(c.meta[k]) ? c.meta[k] : ici.meta[k]);
     // Noms : même numéro = même voix (les passages du fichier gardent leur numéro de voix).
@@ -867,7 +867,7 @@ Il n'y a pas de document Word dans ce fichier.
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
     return `<h3 class="section">Sauvegarde</h3><div class="card pad">
     <p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’appli. ${selon('Elles disparaissent si l’on efface les données de l’appli ou si l’on supprime l’appli de l’écran d’accueil.', 'Elles disparaissent si l’on efface les données de ce site dans le navigateur.')}</p>
-    ${standalone || !PHONE ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}
+    ${standalone || !PHONE ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}
     </div>${Sauve.placeBox()}
     ${Sauve.listCard()}
     <div id="gone">${Reel.gone()}</div>`;

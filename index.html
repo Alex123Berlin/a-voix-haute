@@ -298,6 +298,8 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 .paper h1{font-size:clamp(34px,6.2vh,50px)}.paper .bonjour{font-size:27px;padding:6px 0}
 /* 4 déc. 2026 (demande) : le haut de page remonte (il garde 36 points sous l'heure de l'iPhone), la photo prend une part du vide, le bouton est à égale distance de la photo et des trois textes, qui descendent. */
 .paper .frame{justify-content:flex-start;padding-bottom:10px;box-sizing:border-box}.paper figure{flex:1 0 clamp(80px,calc(46vh - 205px),180px);height:auto;max-height:max(120px,calc(46vh - 165px))}.paper .enter.rec{margin:auto 0}
+/* 8 déc. 2026 (demande) : sur le Mac (colonne de gauche), sous la photo, trois espaces égaux : photo → bouton → « Enregistrer / Transcrire / Transférer » → bas */
+.gauche .paper{padding-bottom:0}.gauche .paper .frame{padding-bottom:clamp(7px,2.5vh,26px)}.gauche .paper .enter.rec+div{margin-bottom:auto}
 .paper .enter.rec{width:auto;padding:10px 20px;gap:8px;font-size:13px}.paper .enter.rec i{width:10px;height:10px}
 /* 4 déc. 2026 (demandes) : crayon et retour en arrière, liste des interlocuteurs, passage ajouté, crayons de la fiche. */
 /* 8 déc. 2026 (demande, maquette taille-texte option A) : sur le Mac seulement, texte de l'interview à 14 px par défaut, et « A− » « A+ »
@@ -561,7 +563,7 @@ const pill = d => { const J=window.Reel&&Reel.job, [t,c]=J&&J.kind=='transcribe'
 // Nuage barré : pas de copie à jour hors de l'appli ; le trait disparaît dès qu'une copie est envoyée (Sauve.status).
 // 3 déc. 2026 (demande) : les démonstrations ont aussi leur nuage, barré ou non, tiré d'après leur titre : toujours le même d'une fois à l'autre.
 const cloud = d => { const s=d.rec?(typeof Sauve=='object'?Sauve.mark4(d.rec):''):[...d[1]].reduce((n,c)=>(n*31+c.charCodeAt(0))%9973,7)%2?'ok':'none'; if(!s) return ''
-  const say=s=='ok'?'Copie envoyée hors de l’appli':s=='changed'?'Modifiée depuis la dernière copie':'Pas encore de copie hors de l’appli'
+  const say=(x=>typeof PHONE=='boolean'&&!PHONE&&typeof enLogiciel=='function'?enLogiciel(x):x)(s=='ok'?'Copie envoyée hors de l’appli':s=='changed'?'Modifiée depuis la dernière copie':'Pas encore de copie hors de l’appli')   // info-bulle : « logiciel » sur le Mac (relecture 8 déc.)
   return `<span class="nuage ${s=='ok'?'ok':''}" role="img" aria-label="${say}" title="${say}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4.2 4.2 0 0 0 .7-8.3A6 6 0 0 0 6.2 11.6 3.5 3.5 0 0 0 7 18.5z"/>${s=='ok'?'':'<path class="halo" d="M4 3.5l16 17.5"/><path d="M4 3.5l16 17.5"/>'}</svg></span>` }
 function excerpt(d,lines){
   const q=norm(S.q.trim()); if(!q||norm(d.slice(0,6).join(' ')).includes(q)) return ''
@@ -599,7 +601,9 @@ prepareNext()
 // Les anciennes adresses de portraits (Wikipédia) gardées sur l'appareil ne servent plus.
 try{ Object.keys(localStorage).filter(k=>k.startsWith('face:')).forEach(k=>localStorage.removeItem(k)) }catch(e){}
 // En lignes par défaut (3 déc. 2026) ; nouveau nom de réglage, pour que ce défaut vaille aussi pour qui avait l'ancien.
-S.view='rows'   // 3 déc. 2026 (demande) : en lignes à chaque ouverture ; le bouton change l'affichage jusqu'à la fermeture
+// 8 déc. 2026, soir (demande) : le dernier choix (carrés ou lignes) est gardé pour toujours, même appli fermée. La toute première fois :
+// en carrés sur le Mac, en lignes sur l'iPhone (posé au premier dessin, quand PHONE est connu). Avant (3 déc.) : en lignes à chaque ouverture.
+S.view=(()=>{try{const v=localStorage.getItem('avh-vue');return v=='rows'||v=='grid'?v:null}catch(e){return null}})()
 try{localStorage.removeItem('avh.vue')}catch(e){}
 const tabs = on => `<nav class="tabs" aria-label="Pages">${[['welcome',ic.house,'Accueil'],['home',ic.file,'Interviews'],['settings',ic.gear,'Réglages']].map(([go,d,t])=>`<button ${on==go?'class="on" aria-current="page"':''} data-go="${go}">${d}${t}${go==='settings'?pastilleMaj():''}</button>`).join('')}</nav>`
 // 7 déc. 2026 (demande) : un petit « 1 » rouge sur l'onglet Réglages quand une nouvelle version attend (bouton « Mettre à jour »).
@@ -770,7 +774,7 @@ const V = {
 welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édition du ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}).replace(/^1 /,'1er ')}</span><span class="duo"><button class="recdot mini" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button><button data-act="${S.live?'back':'consent'}" aria-label="Enregistrer" style="background:none;border:0;padding:0">${mark(26)}</button></span></div>
  <h1>À Voix<br>Haute</h1><div class="double"></div>
  ${HELLO?`<h2 class="bonjour">${HELLO}</h2>
- <figure><img src="photos/15.jpg" alt="" style="object-position:center 22%"></figure>`:`<p class="kicker">${esc(QUOTE[1])} <span style="white-space:nowrap">(${esc(QUOTE[2]||'date inconnue')})</span></p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">« ${esc(QUOTE[0])} »</h2>
+ <figure><img src="photos/15.jpg" alt="" style="object-position:center 22%"></figure>`:`<p class="kicker">${esc(QUOTE[1])} <span style="white-space:nowrap">(${esc(QUOTE[2]||'date inconnue')})</span></p><h2 style="font-size:${QUOTE[0].length>110?15:QUOTE[0].length>70?17:QUOTE[0].length>40?20:23}px">«&nbsp;${esc(QUOTE[0])}&nbsp;»</h2>
  <figure><img id="face" src="${FACE}" onerror="this.onerror=null;this.src=FACE=STREET" decoding="sync" alt="" style="object-position:center ${frameOf(QUOTE)}%"></figure>`}
  <button class="enter rec" data-act="${S.live?'back':'consent'}"><i></i>${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}</button>
  <div><div class="cols"><p><b>Enregistrer</b>En 2 temps 3 mouvements.</p><p><b>Transcrire</b>Le son de vos interviews.</p><p><b>Transférer</b>Entre iPhone et Mac.</p></div></div>${window.Reel&&Reel.icone?Reel.icone():''}</div></div>${tabs('welcome')}`,
@@ -887,7 +891,7 @@ const INTERVIEW = p => p=='text'||p=='process'   // les deux pages d'une intervi
 // À gauche : l'appli de l'iPhone (liste, Accueil, Réglages, enregistrement…) ; S.gauche s'en souvient quand on agit à droite.
 // À droite : S.droite ('text', 'process' ou null = rien d'ouvert), pour l'interview S.droiteK (numéro de l'enregistrement, ou la ligne de démo).
 // S.screen reste « la page où l'on agit », comme sur l'iPhone : tout le reste du code la lit sans rien savoir des colonnes.
-Object.assign(S,{gauche:'home',droite:null,droiteK:null,neufK:null})
+Object.assign(S,{gauche:'welcome',droite:null,droiteK:null,neufK:null})
 const cleD = d => d&&d.rec?'r'+d.rec.id:d
 const pageDroite = () => !BUREAU()||INTERVIEW(S.screen)?S.screen:S.droite   // sur l'iPhone : la page affichée
 const pageGauche = () => BUREAU()&&INTERVIEW(S.screen)?S.gauche:S.screen
@@ -916,9 +920,9 @@ function ouvrePremiere(){ if(OUVERTURE_BUREAU!='premiere'||!BUREAU()||S.droite||
 // 7 déc. 2026 (relecture) : aucune interview du tout (DATA vide) : la liste est vide, on ne dit pas d'y choisir. Texte proposé, à valider.
 // 8 déc. 2026 (demande : « adapter le message au menu ») : Accueil et Réglages (et ses pages) ont leur propre message ; textes proposés, à valider.
 const VIDE_DROITE = () => { const v=(t,u)=>`<div class="videdroite">${mark(44)}<b>${t}</b><span>${u}</span></div>`
-  if(S.gauche=='welcome') return v('Bienvenue','Ouvrez « Interviews » pour choisir une interview :<br>elle s’affichera ici, en grand.')
-  if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Pour ouvrir une interview, allez dans « Interviews ».')
-  return DATA.length?v('Choisissez une interview dans la liste','Elle s’ouvrira ici, en grand.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
+  if(S.gauche=='welcome') return v('Bienvenue','Cliquez sur le bouton rouge à gauche pour enregistrer une interview.')   // 8 déc. 2026, soir (demande)
+  if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Vous pouvez notamment effectuer les mises à jour du logiciel.')   // 8 déc. 2026, soir (demande)
+  return DATA.length?v('Choisissez une interview dans la liste','Vous pourrez la lire, la retravailler et l’exporter.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
 // Les deux colonnes. Chaque page est dessinée avec S.screen = sa page (le temps du dessin), pour qu'elle s'affiche comme sur l'iPhone.
 // La fenêtre ouverte (S.sheet) va dans la colonne où l'on agit : à droite pour tout ce qui touche l'interview ouverte.
 function deuxColonnes(){
@@ -941,6 +945,7 @@ function draw(){
   rangeBureau()
   if(S.edit&&(pageDroite()!='text'||!S.segs.includes(S.edit.g))) S.edit=null
   if(pageDroite()!='text') S.modif=false
+  if(!S.view) S.view=(typeof PHONE=='boolean'?PHONE:matchMedia('(max-width: 500px)').matches||/iPhone|iPod/.test(navigator.userAgent))?'rows':'grid'   // toute première ouverture (voir plus haut)
   if(pageDroite()!='text') TT.cur=null; else tailleTexte()   // 8 déc. 2026 : interview refermée → la prochaine ouverture repart à 14 px
   if(!INTERVIEW(pageDroite())) S.options=false   // version 13 : la page d'avant la transcription a aussi son menu « Options »
   if(!S.modif) S.pose=S.chapNeuf=null
@@ -973,6 +978,9 @@ function draw(){
   if(r0){ const e=document.querySelector(`#read .seg[data-i="${S.segs.indexOf(r0[0])}"]`); if(e) document.getElementById('read').scrollTop+=(e.getBoundingClientRect().top-r0[1])/(stage.querySelector('.droite #read')?zoomDroite():1) }   // 7 déc. 2026 (relecture) : facteur mesuré
   if(same&&libAt){const l=document.querySelector('.lib'); if(l) l.scrollLeft=libAt}   // choisir une photo ne ramène pas la bande au début
   if(was!==null&&S.edit&&!S.sheet) setCaret(document.querySelector('.ici'),was)
+  if(S.remettre&&pageGauche()=='home'){ const m=S.remettre; S.remettre=null   // 8 déc. 2026 : retour sur « Interviews » (Mac) : liste et texte remis où ils étaient
+    const c=stage.querySelector('[data-col="gauche"]'); if(c&&m.liste) c.querySelectorAll('.scroll').forEach((e,k)=>e.scrollTop=m.liste[k]||0)
+    const rd=stage.querySelector('.droite #read'); if(rd&&m.read!=null) rd.scrollTop=m.read }
   if(typeof Rappel!=='undefined') Rappel.apresDessin()   // 8 déc. 2026 : la bulle « Nouvelle version » tient ses 30 s malgré un redessin
 }
 // Après 2 secondes de défilement continu : « Fin » si l’on descend, « Début » si l’on monte.
@@ -1034,6 +1042,14 @@ document.addEventListener('click',e=>{
   if(el.dataset.act=='open'&&window.APP_OK&&BUREAU()&&el.closest('.gauche')&&S.droite&&+el.dataset.i===S.cur&&e.detail<2){if(typeof Lecteur!=='undefined')Lecteur.stop();S.vient='';S.choix=S.tetePhoto=null;S.modif=S.options=false;S.copie=0;S.droite=S.droiteK=null;S.screen=S.gauche;S.sheet=null;stage.dataset.v=S.screen;return draw()}
   // 8 déc. 2026 (demande) : sur l'ordinateur, aller à gauche dans Accueil ou Réglages referme l'interview de droite (un message la remplace).
   // Sauf pendant « Modifier » : une correction en cours n'est jamais interrompue (même règle que gardeDroite, décision du 7 déc. 2026).
+  // 8 déc. 2026, soir (demande) : sur le Mac, en quittant « Interviews » on se souvient de la liste (défilement) et de l'interview ouverte
+  // (et de l'endroit du texte) ; en revenant sur « Interviews », tout est remis tel quel. Rien n'est gardé si l'appli est fermée.
+  if(el.dataset.go&&BUREAU()&&el.closest('.gauche')&&el.dataset.go!='home'&&pageGauche()=='home'){const c=stage.querySelector('[data-col="gauche"]');S.retourListe=c?[...c.querySelectorAll('.scroll')].map(e=>e.scrollTop):null
+    S.retour=S.droite&&!S.modif?{droite:S.droite,droiteK:S.droiteK,tt:TT.i,vide:!S.segs.length,read:(stage.querySelector('.droite #read')||{}).scrollTop||0}:null}
+  if(el.dataset.go=='home'&&BUREAU()&&el.closest('.tabs')&&el.closest('.gauche')&&pageGauche()!='home'){const r=S.retour,i=r?DATA.findIndex(d=>cleD(d)===r.droiteK):-1
+    const remis=!!(r&&i>=0&&!S.droite)   // relecture (8 déc.) : noms des voix, taille du texte, transcription finie entre-temps
+    if(remis){const d=DATA[i],fini=r.droite=='process'&&r.vide&&(talks[i]||[]).length;S.cur=i;S.segs=talks[i]||[];S.names=d.rec?[...d.rec.names]:['Vous',d[0],'Voix 3'];S.sel=null;S.droite=fini?'text':r.droite;S.droiteK=r.droiteK;TT.cur=i;TT.i=r.tt||0;if(fini)r.read=0}
+    S.remettre={liste:S.retourListe,read:remis?r.read:null};S.retour=S.retourListe=null}
   if(el.dataset.go&&BUREAU()&&el.closest('.gauche')&&!INTERVIEW(el.dataset.go)&&el.dataset.go!='home'&&S.droite&&!S.modif){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.modif=S.options=false;S.copie=0;S.droite=S.droiteK=null}
   if(el.dataset.act=='open') S.vient=el.dataset.vient||''   // ouverte depuis Réglages : la flèche y ramène (4 déc. 2026)
   // 7 déc. 2026 (relecture) : sur l'ordinateur, la liste reste à côté de l'interview ouverte : en ouvrir une autre ne garde ni la modification,
@@ -1060,7 +1076,7 @@ document.addEventListener('click',e=>{
     if(window.Reel) Reel.sync(true); return draw()}
   if(a=='dark'){ Reel.settings.dark=document.body.classList.toggle('dark'); remember() }
   if(a=='filter') S.f=el.dataset.v
-  if(a=='view'){S.view=S.view=='rows'?'grid':'rows'}
+  if(a=='view'){S.view=S.view=='rows'?'grid':'rows';try{localStorage.setItem('avh-vue',S.view)}catch(e){}}   // gardé pour toujours (8 déc. 2026)
   if(a=='favAt'){const d=DATA[i]; if(d.rec){const same=Sauve.status(d.rec)=='ok';d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;if(same)d.rec.backup.stamp=Sauve.stamp(d.rec);Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
   if(a=='sort') S.sort=S.sort=='date'?'nom':'date'
   if(a=='open'){S.modif=S.options=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
@@ -1129,7 +1145,8 @@ document.addEventListener('click',e=>{
   if(window.Reel) Reel.sync()
 })
 const h=location.hash.slice(1); if(Object.prototype.hasOwnProperty.call(V,h)) S.screen=h
-else if(BUREAU()) S.screen='home'   // 7 déc. 2026 (demande, comme le prototype) : sur l'ordinateur, l'appli s'ouvre sur la liste, à gauche
+// 8 déc. 2026 (demande : « quand j'ouvre le logiciel sur Mac, je veux qu'il tombe toujours sur la page d'accueil ») : plus de saut vers la liste
+// (avant, le 7 déc. : l'ordinateur s'ouvrait sur la liste). S.screen vaut déjà 'welcome' ; à droite, le message « Bienvenue ».
 // 5 déc. 2026 (demande) : la couleur que l'iPhone donne au haut de l'écran (theme-color) suit le mode sombre, au lieu de rester crème.
 const teinte=()=>{ const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=document.body.classList.contains('dark')?'#121118':'#f6f1e4' }
 new MutationObserver(teinte).observe(document.body,{attributes:true,attributeFilter:['class']}); teinte()
@@ -1143,7 +1160,7 @@ draw()
 // Dernier contrôle : tout est chargé ? Sinon l'appli se bloque et le dit, au lieu de laisser croire qu'elle enregistre.
 // 8 déc. 2026 (relecture) : le mode Avion n'est cité que sur l'iPhone (PHONE vient de moteur/ecrans.js, qui peut manquer ici).
 window.APP_OK = !!(window.Reel && Reel.action && Reel.ready && window.Voix && Voix.export && window.CITATIONS && typeof Micro === 'object' && typeof Base === 'object' && typeof Sauve === 'object')
-if(!APP_OK){ stage.innerHTML = `<div class="phone"><div class="screen"><div class="scroll center" style="display:flex;flex-direction:column;justify-content:center;gap:14px" role="alert"><h2>L’appli n’est pas chargée en entier</h2><p><b>N’enregistrez pas maintenant :</b> rien ne serait gardé.</p><p class="mut">La connexion a sans doute coupé pendant l’ouverture. Vérifiez le réseau${(typeof PHONE=='boolean'?PHONE:/iPhone/.test(navigator.userAgent))?' (mode Avion désactivé)':''}, puis rechargez. Les interviews déjà enregistrées ne sont pas touchées.</p><button class="btn" onclick="location.reload()">Recharger</button></div></div></div>`; draw = () => {} }
+if(!APP_OK){ stage.innerHTML = `<div class="phone"><div class="screen"><div class="scroll center" style="display:flex;flex-direction:column;justify-content:center;gap:14px" role="alert"><h2>${(typeof PHONE=='boolean'?PHONE:/iPhone/.test(navigator.userAgent))?'L’appli n’est pas chargée':'Le logiciel n’est pas chargé'} en entier</h2><p><b>N’enregistrez pas maintenant :</b> rien ne serait gardé.</p><p class="mut">La connexion a sans doute coupé pendant l’ouverture. Vérifiez le réseau${(typeof PHONE=='boolean'?PHONE:/iPhone/.test(navigator.userAgent))?' (mode Avion désactivé)':''}, puis rechargez. Les interviews déjà enregistrées ne sont pas touchées.</p><button class="btn" onclick="location.reload()">Recharger</button></div></div></div>`; draw = () => {} }
 else if('serviceWorker' in navigator) HorsLigne.start()
 </script>
 </body>

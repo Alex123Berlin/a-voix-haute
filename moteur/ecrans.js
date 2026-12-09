@@ -114,7 +114,10 @@ const modelName = (kind, id) => (MODELS[kind].find(m => m[0] === id) || MODELS[k
 const trashButton = `<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`;
 // 7 déc. 2026 (relecture) : sur l'ordinateur, l'avertissement ne s'affiche que dans sa colonne : ceux du micro (Reel.warnMicro) sur l'écran
 // d'enregistrement, à gauche ; les autres (écoute, transcription…) ailleurs, donc sur l'interview de droite. Sur l'iPhone, rien ne change.
-const message = () => (Reel.warn && (!BUREAU() || (Reel.warn === Reel.warnMicro) === (S.screen === 'record')) ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
+// 9 déc. 2026 (demande) : « dans quelle langue ? », quand le moteur confidentiel hésite (voir transcribe).
+const LANGUES_CHOIX = [['french', 'Français'], ['english', 'Anglais'], ['german', 'Allemand'], ['italian', 'Italien'], ['spanish', 'Espagnol']];
+const questionLangue = () => { const q = Reel.demandeLangue, d = DATA[S.cur]; return q && d && d.rec && d.rec.id === q.id ? `<div class="joint" role="alert" style="margin:10px 0 0"><b>Dans quelle langue cet enregistrement a-t-il été fait ?</b><div>${LANGUES_CHOIX.map(([v, t]) => `<button data-act="langue" data-l="${v}">${t}</button>`).join(' ')}</div></div>` : ''; };
+const message = () => questionLangue() + (Reel.warn && (!BUREAU() || (Reel.warn === Reel.warnMicro) === (S.screen === 'record')) ? `<div class="warn" role="alert">${esc(Reel.warn)}</div>` : '');
 const warnMicro = t => { Reel.warn = Reel.warnMicro = t; };
 
 // Démonstrations gardées : une longue avec chapitres, une en anglais à relire, deux courtes.
@@ -438,7 +441,7 @@ function stopJob(note) {
 }
 // Un seul calcul à la fois, toujours lancé par un bouton, toujours arrêtable.
 function startJob(kind, rec, payload, receive, end) {
-  stopJob(); Reel.warn = '';
+  stopJob(); Reel.warn = ''; Reel.demandeLangue = null;   // relecture Fable (9 déc. 2026) : la question de langue ne survit pas à un autre calcul
   // Ouverte comme un simple fichier, la page n’a pas le droit de lancer le moteur de calcul (« The operation is insecure »).
   if (location.protocol === 'file:') { Reel.warn = 'La transcription et l’analyse ne marchent pas quand la page est ouverte comme un simple fichier. Fermez-la, puis double-cliquez sur « Ouvrir le prototype.command ».'; return draw(); }
   let worker;
@@ -556,7 +559,7 @@ async function remplace(rec, found, change) {
   const ici = current() === rec;
   if (ici) { if (S.edit) { if (!S.edit.raw.trim()) interrompt(); else endEdit(); } S.qui = null; }   // ce qui est en train d'être tapé entre d'abord dans l'ancien texte
   const l = HISTO.get(rec.segs) || [], avant = rec.segs;
-  if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
+  if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'langSure', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
   change();
   rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
   reporteChapitres(avant, rec.segs);
@@ -568,6 +571,7 @@ async function remplace(rec, found, change) {
   try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
 }
 async function transcribeOnline(rec, svc, suite) {
+  Reel.demandeLangue = null;
   stopJob(); Reel.warn = '';
   const S0 = ONLINE[svc], key = keyOf(svc);
   if (!key) { Reel.warn = `Pour transcrire via ${S0.name}, ajoutez votre clé ${S0.name} dans Réglages. Sinon, choisissez un autre service.`; return draw(); }
@@ -621,7 +625,7 @@ async function transcribeOnline(rec, svc, suite) {
         const data = await r.json();
         // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
         const heard = String(data.language || data.language_code || '').toLowerCase();
-        if (heard) detected = /^en/.test(heard) ? 'english' : 'french';
+        if (heard) detected = langueDe(heard);   // 8 déc. 2026, soir : la vraie langue (avant : tout ce qui n'était pas l'anglais devenait « français »)
         if (svc === 'groq') {
           const segs = data.segments && data.segments.length ? data.segments : data.text ? [{ start: 0, text: data.text }] : [];
           const words = Array.isArray(data.words) ? data.words : [];
@@ -646,9 +650,9 @@ async function transcribeOnline(rec, svc, suite) {
     rec.timing = `Dernière transcription : ${duree(took)} (en ligne, ${S0.name}).`;   // 8 déc. 2026 (demande, ligne 11) : même forme que la transcription sur l'ordinateur
     if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && svc === 'groq' && window.Voix) Voix.apres(rec, suite); return draw(); }
     delete rec.partial;
-    if (!found.length) { rec.heard = n; if (detected) rec.lang = detected; Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
+    if (!found.length) { rec.heard = n; if (detected) { rec.lang = detected; rec.langSure = true; } Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
     await remplace(rec, found, () => {
-      rec.heard = n; if (detected) rec.lang = detected;
+      rec.heard = n; if (detected) { rec.lang = detected; rec.langSure = true; }
       // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
       if (rec.combien === 1) { guessVoices(found, 1); rec.guessed = false; }
       else if (svc === 'groq') { guessVoices(found); rec.guessed = true; }
@@ -680,7 +684,11 @@ async function transcribe(rec, suite) {
   if (suite) rec.partial.combien = suite.combien;
   const P = rec.partial, found = P.segs, n = rec.parts.length;
   const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
-  startJob('transcribe', rec, { count: rec.parts.length, first: P.part, model: voice, language: rec.lang, skip: P.done }, async (data, job) => {
+  // 9 déc. 2026 : la bibliothèque (transformers.js 3.7.2) ne reconnaît pas la langue (sans langue, elle impose l'anglais). La langue est
+  // donc : celle trouvée par Groq / ElevenLabs (rec.langSure), sinon celle déjà reconnue pour ce calcul (P.langue, reprise), sinon
+  // reconnue par le modèle lui-même sur les 30 premières secondes (detecterLangue, ia.worker.js). rec.lang n'est changé qu'à la fin
+  // (rec.partial.lang le compare pour reprendre au bon endroit).
+  startJob('transcribe', rec, { count: rec.parts.length, first: P.part, model: voice, language: rec.langSure ? rec.lang : P.langue || null, skip: P.done }, async (data, job) => {
     if (data.need !== undefined) {
       let samples = null;
       try {
@@ -692,23 +700,33 @@ async function transcribe(rec, suite) {
       } catch (e) { Reel.warn = `Le son de la partie ${data.need + 1} n’a pas pu être lu : elle manque dans la transcription.`; }
       return job.worker.postMessage({ type: 'part', samples }, samples ? [samples.buffer] : []);
     }
+    // 9 déc. 2026 (demande) : le modèle hésite sur la langue : on s'arrête et on la demande (le modèle reste chargé).
+    if (data.hesite) { Reel.demandeLangue = { id: rec.id, suite: suite || null }; job.keep = true; stopJob(); return draw(); }
+    if (data.langue) { P.langue = data.langue; return Base.save(rec); }     // langue reconnue par le modèle (gardée pour une reprise)
     if (data.partDone !== undefined) { P.part = data.partDone + 1; P.done = 0; return Base.save(rec); }
     if (!data.segments) return;
     found.push(...data.segments.map(g => ({ s: 1, t: mmss(offset(g.part) + g.start), x: g.text, part: g.part, start: g.start })));
     P.done++;
     await Base.save(rec);
   }, async () => {
-    if (suite) { if (await addSuite(rec, P, n, false) && window.Voix) Voix.apres(rec, suite); return; }
+    // 9 déc. 2026 : langue reconnue, notée à la fin (pour une nouvelle transcription : dans remplace, pour que « Reculer » garde l'ancienne)
+    const noterLangue = () => { if (P.langue && !rec.langSure) { rec.lang = P.langue; rec.langSure = true; } };
+    if (suite) { noterLangue(); if (await addSuite(rec, P, n, false) && window.Voix) Voix.apres(rec, suite); return; }
     delete rec.partial;
-    if (!found.length) { rec.heard = n; Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return; }
-    await remplace(rec, found, () => { rec.heard = n; guessVoices(found, rec.combien); rec.guessed = rec.combien !== 1; enoughNames(rec); });
+    if (!found.length) { rec.heard = n; noterLangue(); Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return; }
+    await remplace(rec, found, () => { rec.heard = n; noterLangue(); guessVoices(found, rec.combien); rec.guessed = rec.combien !== 1; enoughNames(rec); });
     if (window.Voix) Voix.apres(rec);
   });
 }
+// 8 déc. 2026, soir (demande) : langues reconnues, et traduction vers le français pour l'anglais et l'allemand (modèles sur l'appareil, rien n'est envoyé).
+// Groq donne « german », ElevenLabs « deu » / « de » : tout est ramené à un nom simple.
+const langueDe = h => { h = String(h || '').toLowerCase(); return /^(en|eng|english)\b/.test(h) ? 'english' : /^(de|deu|ger|german)\b/.test(h) ? 'german' : /^(fr|fra|fre|french)\b/.test(h) ? 'french' : /^(it|ita|italian)\b/.test(h) ? 'italian' : /^(es|spa|spanish)\b/.test(h) ? 'spanish' : h || 'french'; };
+// Tailles lues sur Hugging Face le 8 déc. 2026 (version allégée : encodeur + décodeur ≈ 107 et 109 Mo ; avant, « ≈ 80 Mo » était faux).
+const TRADUCTION = { english: ['Xenova/opus-mt-en-fr', '≈ 110 Mo'], german: ['Xenova/opus-mt-de-fr', '≈ 110 Mo'] };
 function translate(rec) {
-  const list = rec.segs.filter(g => !g.fr);
-  if (!list.length) return;
-  startJob('translate', rec, { texts: list.map(g => g.x) }, async data => {
+  const list = rec.segs.filter(g => !g.fr), m = Object.prototype.hasOwnProperty.call(TRADUCTION, rec.lang) ? TRADUCTION[rec.lang] : null;
+  if (!list.length || !m) return;
+  startJob('translate', rec, { texts: list.map(g => g.x), model: m[0] }, async data => {
     if (!data.translation) return;
     list[data.translation.k].fr = data.translation.text;
     await Base.save(rec);
@@ -973,7 +991,7 @@ Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : S.copie === rec.i
 Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
   const more = !busy && suiteFrom(rec) ? `<div class="joint" style="margin:10px 0 0"><b>La suite n’est pas encore transcrite (${suiteTime(rec)})</b><div><button data-act="suite">Transcrire la suite</button></div></div>` : '';
-  return `${message()}${more}${choixIci(rec, true)}${busy ? jobBox() : `${rec.lang === 'english' && rec.segs.some(g => !g.fr) ? '<div class="chips tools2"><button data-act="translate">Traduire en français (≈ 80 Mo)</button></div>' : ''}`}`;
+  return `${message()}${more}${choixIci(rec, true)}${busy ? jobBox() : `${Object.prototype.hasOwnProperty.call(TRADUCTION, rec.lang) && rec.segs.some(g => !g.fr) ? `<div class="chips tools2"><button data-act="translate">Traduire en français (${TRADUCTION[rec.lang][1]})</button></div>` : ''}`}`;
 };
 Lecteur.onChange = () => {
   const a = Lecteur.audio, seek = document.getElementById('seek'), pos = document.getElementById('pos');
@@ -1013,10 +1031,10 @@ const PARTAGER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d
 Reel.icone = () => { let ferme = !SAFARI; try { ferme = ferme || !!localStorage.getItem('avh.icone'); } catch (e) { /* sans mémoire */ }
   if (ferme) return '';
   const n = DATA.filter(d => d.rec).length, cle = keyOf('groq') || keyOf('scribe');
-  return `<div class="icone"><b>Gardez l’appli sur l’écran d’accueil</b>${n ? `<button class="textlink" data-go="settings">Sauvegardez d’abord ${n > 1 ? `vos ${n} interviews` : 'votre interview'}</button>\u00a0: l’icône ne ${n > 1 ? 'les ' : 'l’'}aura pas. Puis t` : 'T'}ouchez <span style="white-space:nowrap">Partager ${PARTAGER}</span> et « Sur l’écran d’accueil ». Sinon, l’iPhone peut ${n > 1 ? 'les effacer' : n ? 'l’effacer' : 'effacer vos interviews'} après 7 jours sans ouvrir l’appli.${cle ? ' Votre clé sera à recoller.' : ''}<button class="ferme" data-act="iconeNon" aria-label="Fermer ce conseil">✕</button></div>`; };
+  return `<div class="icone"><b>Gardez l’appli sur l’écran d’accueil</b>${n ? `<button class="textlink" data-go="settings">Sauvegardez d’abord ${n > 1 ? `vos ${n} interviews` : 'votre interview'}</button>\u00a0: l’icône ne ${n > 1 ? 'les ' : 'l’'}aura pas. Puis t` : 'T'}ouchez <span style="white-space:nowrap">Partager ${PARTAGER}</span> et « Sur l’écran d’accueil ». Sinon, l’iPhone peut ${n > 1 ? 'les effacer' : n ? 'l’effacer' : 'effacer vos interviews'} après 7 jours sans ouvrir l’appli.${cle ? ' Votre clé sera à recoller.' : ''}<button class="ferme" data-act="iconeNon" aria-label="Fermer ce conseil">✕</button></div>`; };
 // 7 déc. 2026 (demande) : l'adresse de l'appli sur GitHub, à partager, avec un bouton pour la copier.
 const LIEN_APPLI = 'https://alex123berlin.github.io/a-voix-haute/';
-const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="Adresse de l’appli" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn soft" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
+const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="${selon('Adresse de l’appli', 'Adresse du logiciel')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn soft" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
 const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
   return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="etatcle ${etat}">${{ ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' }[etat] || 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
@@ -1025,7 +1043,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '8 décembre 2026, version 22';
+const APP_DATE = '9 décembre 2026, version 23';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1035,10 +1053,10 @@ V.settings = () => {
   const reglages = Sauve.settings(), place = Sauve.room();
   return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages</h1></div><div class="scroll">
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
-  ${keyRows()}
   ${reglages}
   ${place ? `<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
   ${lienAppli() /* 8 déc. 2026 (demande) : tout en bas, sous « Espace disque » ; sans la phrase « À partager… » ; bouton bleu clair comme « Retranscrire » */}
+  ${keyRows() /* 8 déc. 2026, soir (demande) : « Clés des services en ligne » sous « Adresse de l’appli / du logiciel », sur iPhone et Mac */}
   <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p>
   ${HorsLigne.row()}</div>${tabs('settings')}</div>`;
 };
@@ -1276,6 +1294,8 @@ Reel.action = (a, el, i) => {
   if (a === 'swapVoices') { memo(); const x = +el.dataset.x, y = +el.dataset.y; S.segs.slice(i).forEach(g => { g.s = g.s === x ? y : g.s === y ? x : g.s; }); draw(); Reel.sync(true); return true; }
   if (a === 'jointOk') { rec.joints = [...(rec.joints || []), S.segs[i].part]; Base.save(rec).catch(fail); draw(); return true; }
   if (a === 'translate') { translate(rec); return true; }
+  if (a === 'langue' && Reel.demandeLangue && Reel.demandeLangue.id === rec.id) { const q = Reel.demandeLangue; Reel.demandeLangue = null;
+    rec.lang = el.dataset.l; rec.langSure = true; draw(); Base.save(rec).then(() => transcribe(rec, q.suite || undefined)).catch(fail); return true; }
   if (a === 'ai') { analyse(rec, el.dataset.v); return true; }
   if (a === 'where') { rec.where = el.dataset.v; if (S.choix) S.choix = { ...S.choix, where: rec.where }; return done(Base.save(rec).then(() => draw())); }
   // 5 déc. 2026 (demande) : plus de puces « ⚑ mm:ss » sous le lecteur ; les moments posés sont des chapitres (flèches ▲ ▼ à côté de « Modifier »).
@@ -1455,3 +1475,33 @@ Reel.ready = (async () => {
   }
   draw();
 })();
+
+// ---------- 8 déc. 2026, soir (demande : « je veux que ça s'appelle un logiciel partout sur Mac ») ----------
+// Sur l'ordinateur, chaque texte affiché qui dit « l’appli » dit « le logiciel », accordé (ouvert, chargé, rouvrez-le…). L'iPhone garde « appli ».
+// Jamais dans ce que la personne a écrit ou dit : texte des interviews, titres, résumés, champs de saisie.
+const LOGICIEL = [
+  ['L’appli est déjà ouverte ailleurs', 'Le logiciel est déjà ouvert ailleurs'],
+  ['Elle ne marche que dans un onglet à la fois', 'Il ne marche que dans un onglet à la fois'],
+  ['L’appli n’est pas chargée en entier', 'Le logiciel n’est pas chargé en entier'],
+  ['Fermez l’appli, rouvrez-la', 'Fermez le logiciel, rouvrez-le'],
+  ['Fermez l’appli et rouvrez-la', 'Fermez le logiciel et rouvrez-le'],
+  ['Quittez l’appli (Cmd + Q), rouvrez-la', 'Quittez le logiciel (Cmd + Q), rouvrez-le'],
+  ['l’appli a été fermée', 'le logiciel a été fermé'],
+  ['l’appli est ouverte', 'le logiciel est ouvert'], ['une autre appli. Fermez-la', 'un autre logiciel. Fermez-le'],
+  ['Dans l’application', 'Dans le logiciel'],
+  ['cette appli', 'ce logiciel'],
+  ['de l’appli', 'du logiciel'], ['à l’appli', 'au logiciel'],
+  ['L’appli', 'Le logiciel'], ['l’appli', 'le logiciel']
+];
+const enLogiciel = t => { for (const [a, b] of LOGICIEL) if (t.includes(a)) t = t.split(a).join(b); return t; };
+const PERSO = '#read,.seg,.story,.headcard,.resume,.bkrow b,textarea,input,[contenteditable],script,style';
+const logicielDans = root => {
+  if (PHONE || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => /appli/.test(n.nodeValue) && !(n.parentElement && n.parentElement.closest(PERSO)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+  const L = []; while (w.nextNode()) L.push(w.currentNode);
+  for (const n of L) { const v = enLogiciel(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+};
+if (!PHONE && typeof MutationObserver === 'function') {
+  const go = () => { logicielDans(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') logicielDans(m.target.parentElement); else m.addedNodes.forEach(x => logicielDans(x.nodeType === 3 ? x.parentElement : x)); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); };
+  if (document.body) go(); else addEventListener('DOMContentLoaded', go);
+}

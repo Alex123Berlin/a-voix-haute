@@ -5,18 +5,18 @@
 // Wikipédia ou aux modèles ne passent jamais par ici.
 // VERSION change dès qu'un seul fichier change. Chaque fichier est comparé à son empreinte : si l'envoi sur GitHub est
 // incomplet ou en retard, la nouvelle version n'est pas installée et l'ancienne continue de marcher.
-const VERSION = 'c7338890a1', FILES = {
- "index.html": "cd8ce0bc7e104393d3d81a12bc770c4fe0b79ef887e73f8c06629dc13cdc73e0",
+const VERSION = '75789b44da', FILES = {
+ "index.html": "292d84f35dee96242a9838218e59eced6449006146897d6d8e603544220aeab8",
  "manifest.webmanifest": "277f342fc663cf3c774392e5e9a105d0dd4effd05d60ce99aee44577aadcbd03",
  "icone-180.png": "5cbe14cd4bf4d8497de5ea730f87ada2a6278d0af31d8c321d17980007e73c77",
  "icone-512.png": "c68b3a39645bf15fe050fe969b9a640e67406d988e042d3887cd317654db85ab",
  "photos/CREDITS.txt": "2dc170f1f8a27ccac0fcbeb027ddcbd6219f0115e2c1d86f6b4a729633cc941e",
- "moteur/citations.js": "eb0bdd6c57e2ad18ed07de18828039a175516b9cb8cde40c2fff831bb85bb72c",
+ "moteur/citations.js": "bef97a87de47ca9b7938e7f1c11597265d3d7e5691cc6e1bf7f3cd0d917f562f",
  "moteur/moteur.js": "4d11b998761752a63f5679f78a12b322c327e9e938590295261fdd747a0f1f97",
- "moteur/sauvegarde.js": "d7c7ba95e2ed8993fd816c5d9468b649a79f1353175e8febf8f988648ffcaa34",
- "moteur/ecrans.js": "3034880768add52a5d36a890b38a00adbdbaa27bc4a7db2971c88ad56359aa4a",
+ "moteur/sauvegarde.js": "2e5ae47de075f13dbb8e7320479ad7049b79b504e9d9d2f6a81851f11916ab19",
+ "moteur/ecrans.js": "0ba907fc0a110afa07fd8cd7b6f921a8eeeddd846f82ebc7264cbbbad805c554",
  "moteur/voix.js": "d7c6fafba92b772428e84cd75a699ff966299436b452735ca7e439e987827246",
- "moteur/ia.worker.js": "4ea87fc37726e996f53cd68512cf96fa92f44e291b012c06688bfee7769917c4",
+ "moteur/ia.worker.js": "cd78e797b963ec7da3be1a830f14ea95c6844f3fcd8ff7b604c20caa4bf8b01f",
  "photos/0.jpg": "b5c6c6ef062fe1b6342599033039c6a40048715b5b0652d83130908fa4cfc7e7",
  "photos/1.jpg": "f6824205eab9a7621a8173c195a7144b3121a969cd3442a9354c6f346f953c23",
  "photos/2.jpg": "ade224a347b9e2af048f9661ca2910a7a985bd53d26a8d507005f99ef189fcb1",

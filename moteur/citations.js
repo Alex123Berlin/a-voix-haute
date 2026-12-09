@@ -4,9 +4,12 @@
 // sans preuve sérieuse ont été retirées (Voltaire « Je ne suis pas d'accord… », Twain, Orwell, Beuve-Méry, Guitry…).
 // Phrases étrangères : traductions de l'original. [ ] = mots ajoutés pour comprendre ; […] = coupe.
 // Date vide = non trouvée, l'écran dit « date inconnue ». Pour en ajouter une : une source lue, jamais de mémoire.
+// 9 déc. 2026 (demande : plus aucune citation sans date) : 2 dates trouvées (Chateaubriand, Mémoires d’outre-tombe, éd. 1849-1850 ;
+// Zénon, Diogène Laërce, 3e siècle) ; 8 phrases sans date sourcée remplacées par des phrases datées, lues sur Wikisource / Wikiquote
+// (Déclaration de 1789 art. XI, Coluche album 1989, Voltaire 1771, Renaudot 1631, Pulitzer 1904, Hugo 1876, Robespierre 1791, Camus 1947).
 window.CITATIONS = [
   ['Notre métier n’est pas de faire plaisir, non plus de faire du tort, il est de porter la plume dans la plaie.', 'Albert Londres', '1929'],
-  ['La liberté de la presse ne s’use que quand on ne s’en sert pas.', 'Le Canard enchaîné', ''],
+  ['La libre communication des pensées et des opinions est un des droits les plus précieux de l’homme […].', 'Déclaration des droits de l’homme et du citoyen', '1789'],
   ['Sans la liberté de blâmer, il n’est point d’éloge flatteur.', 'Beaumarchais', '1784'],
   ['Le commentaire est libre, mais les faits sont sacrés.', 'C. P. Scott', '1921'],
   ['Il faut toujours dire ce que l’on voit. Surtout il faut toujours, ce qui est plus difficile, voir ce que l’on voit.', 'Charles Péguy', '1910'],
@@ -14,7 +17,7 @@ window.CITATIONS = [
   ['Qu’est-ce qu’un journaliste ? […] En somme, un historien au jour le jour — et son premier souci doit être de vérité.', 'Albert Camus', '1944'],
   ['J’accuse… !', 'Émile Zola', '1898'],
   ['La vérité est en marche, et rien ne l’arrêtera.', 'Émile Zola', '1898'],
-  ['Les journalistes ne croient pas les mensonges des hommes politiques, mais ils les répètent ! C’est pire !', 'Coluche', ''],
+  ['Il paraît que la presse a tué un ministre. Par rapport à ceux qu’elle fait vivre, c’est pas très grave.', 'Coluche', '1989'],
   ['Écrire, c’est une façon de parler sans être interrompu.', 'Jules Renard', '1895'],
   ['La clarté est la politesse de l’homme de lettres.', 'Jules Renard', '1892'],
   ['La vérité vaut bien qu’on passe quelques années sans la trouver.', 'Jules Renard', '1901'],
@@ -27,7 +30,7 @@ window.CITATIONS = [
   ['Que sais-je ?', 'Montaigne', '1588'],
   ['Je n’ai fait celle-ci plus longue que parce que je n’ai pas eu le loisir de la faire plus courte.', 'Blaise Pascal', '1656'],
   ['L’éloquence continue ennuie.', 'Blaise Pascal', 'avant 1662'],
-  ['Les paroles s’envolent, les écrits restent.', 'proverbe latin', ''],
+  ['L’écriture est la peinture de la voix : plus elle est ressemblante, meilleure elle est.', 'Voltaire', '1771'],
   ['Informer n’est pas communiquer.', 'Dominique Wolton', '2009'],
   ['Le poids des mots, le choc des photos.', 'Paris Match', '1978'],
   ['Homère est nouveau ce matin, et rien n’est peut-être aussi vieux que le journal d’aujourd’hui.', 'Charles Péguy', '1914'],
@@ -35,8 +38,8 @@ window.CITATIONS = [
   ['Si la presse n’existait pas, il faudrait ne pas l’inventer.', 'Honoré de Balzac', '1843'],
   ['Pour le journaliste, tout ce qui est probable est vrai.', 'Honoré de Balzac', '1843'],
   ['[La presse,] je l’aime par la considération des maux qu’elle empêche bien plus que pour les biens qu’elle fait.', 'Alexis de Tocqueville', '1835'],
-  ['[La presse :] plus vous prétendrez la comprimer, plus l’explosion sera violente. Il faut donc vous résoudre à vivre avec elle.', 'Chateaubriand', ''],
-  ['Une information plus un démenti, cela constitue deux informations.', 'Pierre Lazareff, cité par Yvan Audouard', ''],
+  ['[La presse :] plus vous prétendrez la comprimer, plus l’explosion sera violente. Il faut donc vous résoudre à vivre avec elle.', 'Chateaubriand', 'entre 1849 et 1850'],
+  ['En une seule chose ne céderai-je à personne, en la recherche de la vérité […].', 'Théophraste Renaudot', '1631'],
   ['On peut rire de tout, on doit rire de tout. De la guerre, de la misère et de la mort.', 'Pierre Desproges', '1982'],
   ['Les journalistes écrivent parce qu’ils n’ont rien à dire, et ils ont quelque chose à dire parce qu’ils écrivent.', 'Karl Kraus', '1912'],
   ['Ne pas avoir de pensée et savoir l’exprimer : c’est ce qui fait le journaliste.', 'Karl Kraus', '1912'],
@@ -48,7 +51,7 @@ window.CITATIONS = [
   ['Si la liberté a un sens, c’est le droit de dire aux gens ce qu’ils n’ont pas envie d’entendre.', 'George Orwell', '1945'],
   ['S’il me fallait choisir entre un gouvernement sans journaux et des journaux sans gouvernement, je n’hésiterais pas un instant à préférer la seconde solution.', 'Thomas Jefferson', '1787'],
   ['Notre liberté dépend de la liberté de la presse, et elle ne saurait être limitée sans être perdue.', 'Thomas Jefferson', '1786'],
-  ['Rappelez-vous toujours : exactitude, concision, exactitude.', 'Joseph Pulitzer', ''],
+  ['Notre République et sa presse s’élèveront ou tomberont ensemble.', 'Joseph Pulitzer', '1904'],
   ['Il ne peut y avoir de liberté pour une communauté à qui manque l’information permettant de détecter les mensonges.', 'Walter Lippmann', '1920'],
   ['Bonne nuit, et bonne chance.', 'Edward R. Murrow', '1954'],
   ['Et c’est ainsi que vont les choses.', 'Walter Cronkite', '1963'],
@@ -58,7 +61,7 @@ window.CITATIONS = [
   ['Un bon journal, je suppose, c’est une nation qui se parle à elle-même.', 'Arthur Miller', '1961'],
   ['[Le journalisme :] le meilleur métier du monde… comme nous l’appelions nous-mêmes.', 'Gabriel García Márquez', '1996'],
   ['Le cynique n’est pas fait pour ce métier.', 'Ryszard Kapuściński', '2000'],
-  ['Si vos photos ne sont pas assez bonnes, c’est que vous n’êtes pas assez près.', 'Robert Capa', ''],
+  ['Tout ce qui augmente la liberté augmente la responsabilité.', 'Victor Hugo', '1876'],
   ['Le secret d’ennuyer est celui de tout dire.', 'Voltaire', '1738'],
   ['On doit exiger de moi que je cherche la vérité, mais non que je la trouve.', 'Denis Diderot', '1746'],
   ['La véritable éloquence consiste à dire tout ce qu’il faut, et à ne dire que ce qu’il faut.', 'La Rochefoucauld', '1665'],
@@ -71,8 +74,8 @@ window.CITATIONS = [
   ['Entre deux mots, il faut choisir le moindre.', 'Paul Valéry', '1941'],
   ['Ce qui est simple est toujours faux. Ce qui ne l’est pas est inutilisable.', 'Paul Valéry', '1942'],
   ['La brièveté est sœur du talent.', 'Anton Tchekhov', '1889'],
-  ['Qui n’entend qu’une cloche n’entend qu’un son.', 'proverbe français', ''],
-  ['Nous avons deux oreilles et une seule bouche, pour nous apprendre que nous devons beaucoup plus écouter que parler.', 'Zénon de Kition, d’après Diogène Laërce', ''],
+  ['[…] la liberté de la presse ne peut être distinguée de la liberté de la parole ; l’une et l’autre est sacrée comme la nature […].', 'Robespierre', '1791'],
+  ['Nous avons deux oreilles et une seule bouche, pour nous apprendre que nous devons beaucoup plus écouter que parler.', 'Zénon de Kition, d’après Diogène Laërce', '3e siècle'],
   ['Le médium, c’est le message.', 'Marshall McLuhan', '1964'],
   ['Les faits divers, ce sont aussi des faits qui font diversion.', 'Pierre Bourdieu', '1996'],
   ['La liberté d’opinion est une farce si l’information sur les faits n’est pas garantie.', 'Hannah Arendt', '1967'],
@@ -86,7 +89,7 @@ window.CITATIONS = [
   ['Ce qui n’est pas clair n’est pas français.', 'Rivarol', '1784'],
   ['La lumière du soleil est, dit-on, le meilleur des désinfectants.', 'Louis Brandeis', '1913'],
   ['Si ta mère te dit qu’elle t’aime, vérifie-le.', 'adage des rédactions américaines', '1970'],
-  ['Un train qui arrive à l’heure n’intéresse personne.', 'adage de journaliste', ''],
+  ['La presse, si bavarde dans l’affaire des rats, ne parlait plus de rien.', 'Albert Camus', '1947'],
   ['Quand un chien mord un homme, ce n’est pas une nouvelle, parce que cela arrive très souvent. Mais si un homme mord un chien, c’est une nouvelle.', 'attribué à John B. Bogart', '1918']
 ];
 
