@@ -167,6 +167,12 @@ mark.now{background:#ff9d4d}
 .paper .enter.rec{display:flex;align-items:center;justify-content:center;gap:10px;background:#c8102e;border-color:#c8102e;border-radius:4px;font:700 15px/1 -apple-system,sans-serif;letter-spacing:.3px;text-transform:none;padding:15px 0;flex:none}.paper .enter.rec i{width:14px;height:14px;border-radius:50%;background:#fff;flex:none}
 .warn{background:#c8102e;color:#fff;border-radius:6px;padding:10px 12px;font-size:13px;margin:8px 20px}
 .scroll .warn{margin:8px 0}.warn.soft{background:var(--soft);color:var(--ink)}
+/* 9 déc. 2026 (demande) : écran d'alerte rouge plein quand l'enregistrement est coupé (moteur/ecrans.js, Alarme) ; bouton d'essai du signal. */
+.alarme{position:fixed;inset:0;z-index:9999;background:#c8102e;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.alarme-in{max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
+.alarme h2{color:#fff;font-size:26px;margin:0}.alarme p{margin:0 0 6px;font-size:16px;line-height:1.4}
+.alarme .alarme-in .btn{background:#fff;color:#c8102e!important;font-weight:700}.alarme .alarme-in .btn.vert{background:#157a48;color:#fff!important}
+.testson{margin-top:10px}.testson .textlink{font-size:14px;color:#c9c2ff}.testson p{margin:4px 0 0}
 .card.pad{padding:14px;margin:10px 0}.stack{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0}.progress i{display:block;height:100%;width:35%;background:var(--acc);animation:glide 1.4s ease-in-out infinite}@keyframes glide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .textlink{color:var(--acc);font-weight:600;text-decoration:underline}
@@ -238,6 +244,7 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 /* Accueil : plus petit à l'œil, mais toujours 44 points à toucher, sans agrandir la ligne */
 .duo{display:flex;align-items:center;gap:2px}.recdot.mini{position:relative;top:auto;right:auto;margin:-13px 0}.recdot.mini i{width:18px;height:18px;border-width:1.5px;background:radial-gradient(circle,#c8102e 0 5px,transparent 5.5px)}
 .placebox{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:12px 14px;border-radius:8px;background:#fdecea;color:#171410;border-left:4px solid #c8102e;text-align:left;font-size:13.5px;line-height:1.4}.placebox b{font-size:16px;color:#c8102e}.placebox .btn{margin-top:4px;padding:11px}
+.autopause{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px 14px;border-radius:8px;background:#fff4e0;color:#171410;border-left:4px solid var(--warn);text-align:left;font-size:13.5px;line-height:1.4}.autopause .btn{margin:0;padding:9px}.autopause .textlink{align-self:flex-start}   /* 9 déc. 2026 (relecture Fable) : sauvegarde automatique en pause, liste des interviews (Mac) */
 .bkrow{display:flex;align-items:center;border-top:1px solid var(--line)}.bkrow .pick{flex:none;width:48px;min-height:60px;display:grid;place-items:center}.bkrow .voir{flex:1;min-width:0;min-height:60px;padding:10px 4px;text-align:left}.bkrow .pick i{flex:none;width:24px;height:24px;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;font:700 15px/1 -apple-system,sans-serif;color:#fff}.bkrow .pick[aria-checked=true] i{background:var(--acc);border-color:var(--acc)}.bkrow .voir b,.bkrow .voir span span{display:block}.bkrow .voir b{overflow:hidden;text-overflow:ellipsis}.bkrow .jeter{flex:none;width:48px;height:48px;display:grid;place-items:center;color:var(--rec)}
 .bkrow.ask{flex-wrap:wrap;gap:8px;padding:12px 14px}.bkrow.ask p{width:100%;margin:0}.bkrow.ask button{border-radius:4px;padding:10px 16px;font-weight:700}.bkrow .yes{background:var(--rec);color:#fff}.bkrow .no{background:var(--soft);color:var(--acc)}.bkfoot{border-top:1px solid var(--line);padding:14px}
 /* Sur un téléphone : plein écran, sans le cadre dessiné, en respectant l'encoche et la barre du bas. */
@@ -477,40 +484,85 @@ const DATA = [
  ['Hugo Lambert','Fermeture d’usine','Saint-Étienne','18 sept.','1 h 12','Septembre 2026','prête','FR',0],
  ['Dr. Sophie Garnier','Déserts médicaux','Ardèche','11 sept.','39 min','Septembre 2026','prête','FR',1],
  ['David Okafor','Start-up et climat','Visio','3 sept.','51 min','Septembre 2026','prête','EN',0]]
-// Bibliothèque de photos : [fichier, nom, mots du titre qui la font choisir (sans accents, début de mot)].
+// Bibliothèque de photos : [fichier, nom, mots qui la font choisir (sans accents, début de mot)].
+// Un mot de 3 lettres ou moins, ou suivi de « = », doit être le mot exact (« chat= » : pas « château » ; « mer » : pas « merci »).
+// Suivi de « ! » : mot exact, compté seulement dans le titre (« marche! » : « Le marché du samedi », mais pas « ça marche » dans les paroles).
+// 9 déc. 2026 (demande : « les photos n'ont souvent aucun rapport ») : mots trop vagues retirés (air, eau, centre, chambre,
+// conseil, qualite, atmos, reunion, equipe, ferme, desert, start… ; « entreprise » passe à Bureau, « concert » à Musique), 21 thèmes de la vie courante ajoutés (photos 30 à 50).
 const LIBRARY = [
  ['photos/0.jpg','Gare','gare train ferrov rail sncf quartier renov chantier travaux urban'],
- ['photos/1.jpg','Pollution','air pollu smog qualite particul atmos'],
- ['photos/2.jpg','Rue','ville rue pieton circul centre commerc habitant riverain reunion'],
- ['photos/3.jpg','Mairie','mairie maire budget conseil municip elus vote politi election'],
+ ['photos/1.jpg','Pollution','pollu smog particul'],
+ ['photos/2.jpg','Rue','ville rue pieton circul commerc habitant riverain'],
+ ['photos/3.jpg','Mairie','mairie maire budget municip elus vote politi election'],
  ['photos/4.jpg','École','ecole scolaire infirm eleve college lycee enseign education'],
- ['photos/5.jpg','Chaleur','chaleur canicule temperat rechauff'],
- ['photos/6.jpg','Sécheresse','secheresse agricult eau paysan ferme recolte riviere'],
- ['photos/7.jpg','Logement','logement etudiant loyer residence universit chambre'],
- ['photos/8.jpg','Bus','bus transport nuit metro tram mobilit'],
+ ['photos/5.jpg','Chaleur','chaleur canicule rechauff soleil ensoleill'],
+ ['photos/6.jpg','Sécheresse','secheresse agricult paysan fermier recolte riviere irrig'],
+ ['photos/7.jpg','Logement','logement etudiant loyer residence universit'],
+ ['photos/8.jpg','Bus','bus transport metro= tram= tramway mobilit'],   // 9 déc. 2026 (demande) : « nuit » retiré (« bonne nuit » donnait le bus)
  ['photos/9.jpg','Presse','presse journal media lecteur redaction'],
- ['photos/10.jpg','Sport','rugby sport club match equipe stade foot'],
- ['photos/11.jpg','Spectacle','festival theatre spectacle culture artist concert'],
+ ['photos/10.jpg','Sport','rugby sport club match stade foot'],
+ ['photos/11.jpg','Spectacle','festival theatre spectacle culture artist'],
  ['photos/12.jpg','Usine','usine industri fermeture ouvrier salari emploi greve'],
- ['photos/13.jpg','Santé','medecin medical sante hopital desert soin docteur'],
- ['photos/14.jpg','Énergie','solaire energie climat start entreprise innov panneau ecolog'],
- ['photos/15.jpg','Micro','micro radio podcast emission']]
-// Image par défaut : toujours une photo (jamais le logo), carnet ou conversation selon l'interview.
-const DEFAULTS = [...LIBRARY.map(p=>p[0]),'photos/16.jpg','photos/17.jpg']
+ ['photos/13.jpg','Santé','medecin medic sante hopital soin docteur'],
+ ['photos/14.jpg','Énergie','solaire energie climat innov panneau ecolog'],
+ ['photos/15.jpg','Micro','micro radio podcast emission'],
+ ['photos/30.jpg','Pluie','meteo pluie pluvi pleut= pleuv orage nuage averse parapluie brouillard grele vent= venteu tempete temperat'],
+ ['photos/31.jpg','Neige','neige enneig hiver froid gel= gele= verglas flocon'],
+ ['photos/32.jpg','Nuit','nuit nocturne dormir dors= dort= endorm sommeil reve= reves= rever insomn etoile lune='],
+ ['photos/33.jpg','Famille','famill enfant bebe papa maman mamie papi papy fils= fille= filles= neveu niece cousin naissance'],
+ ['photos/34.jpg','Cuisine','cuisin repas recette manger mange= dejeun diner= gateau patiss boulang restaur nourrit gastronom'],
+ ['photos/35.jpg','Musique','musiq musicien chanson chanteu chorale guitar piano violon orchestr melodie concert'],
+ ['photos/36.jpg','Forêt','foret arbre nature= sentier champignon'],
+ ['photos/37.jpg','Mer','mer= plage ocean vagues= sable littoral baign bateau surf'],
+ ['photos/38.jpg','Montagne','montagn alpes= alpin ski= skier sommet glacier escalad randonn'],
+ ['photos/39.jpg','Voyage','voyag vacanc avion aeroport valise touris etranger passeport sejour destination road= trip= backpack routard globe hotel auberge itinerair croisiere exotiq boussole',
+  ['photos/54.jpg','photos/55.jpg','photos/56.jpg','photos/57.jpg','photos/58.jpg']],
+ ['photos/40.jpg','Animaux','animal animaux chien chiot chat= chats= chaton cheval chevaux oiseau vache veterin'],
+ ['photos/41.jpg','Livres','livre= livres= lecture lire= roman= romans= bibliotheq ecrivain poesie poeme litterat librair'],
+ ['photos/42.jpg','Bureau','bureau travail! collegu teletrav entreprise patron metier carriere recrut chomage'],
+ ['photos/43.jpg','Numérique','ordinat internet numeriq informatiq smartphone logiciel appli= application artificiel algorith ecran= reseaux='],
+ ['photos/44.jpg','Marché','marche! marches= marchand commercant boutique magasin primeur etal= courses= epicer'],
+ ['photos/45.jpg','Souvenirs','souvenir histoire! memoir autrefois enfance jeunesse guerre archive patrimoin nostalg'],
+ ['photos/46.jpg','Jardin','jardin potager fleur plante= plantes= planter semis arros tondeu'],
+ ['photos/47.jpg','Vélo','velo cyclis pedal'],
+ ['photos/48.jpg','Fête','fete anniversaire mariage noel cadeau celebr'],
+ ['photos/49.jpg','Voiture','voiture route= routes= autoroute conduire conduis conducteur permis= garage embouteill'],
+ ['photos/50.jpg','Bien-être','stress anxi angoiss depress psycholog psychiatr therap burn= epuis solitud medita'],
+ // 9 déc. 2026 (demande : ses sujets principaux) : Mode et Style de vie, 6 photos chacun, comme Voyage.
+ ['photos/59.jpg','Mode','mode= vetement couture couturier stylis tendance! defile mannequin tissu collection! habit= habits= robe= robes= chaussure fringue fashion look= looks= accessoire bijou maquillage dressing',
+  ['photos/60.jpg','photos/61.jpg','photos/62.jpg','photos/63.jpg','photos/64.jpg']],
+ ['photos/65.jpg','Style de vie','styledevie= lifestyle deco= decor interieur! maison! brunch yoga pilates routine! slow= minimalis influenceu cocooning hygge terrasse= detente loisir',
+  ['photos/66.jpg','photos/67.jpg','photos/68.jpg','photos/69.jpg','photos/70.jpg']]]
+// Image par défaut, quand aucun thème n'est sûr : une photo d'ambiance « interview » (micro, carnet, café…), jamais un sujet au hasard.
+const NEUTRES = [['photos/15.jpg','Micro'],['photos/16.jpg','Carnet'],['photos/17.jpg','Conversation'],['photos/18.jpg','Studio'],
+ ['photos/19.jpg','Casque audio'],['photos/20.jpg','Deux cafés'],['photos/21.jpg','Carnet sur le bureau'],['photos/22.jpg','Fenêtre'],
+ ['photos/23.jpg','Machine à écrire'],['photos/24.jpg','Pause café'],['photos/25.jpg','Tasse et crayon'],['photos/26.jpg','Appareil photo'],
+ ['photos/27.jpg','Deux tasses'],['photos/28.jpg','Casque en main'],['photos/29.jpg','Machine à écrire bleue'],['photos/51.jpg','Café sur la table'],
+ ['photos/52.jpg','Bureau clair'],['photos/53.jpg','Livre et tasse']]
+const DEFAULTS = NEUTRES.map(p=>p[0])
+// Photos proposées à la main (fiche de l’interview) : les thèmes (toutes leurs photos) puis les photos d’ambiance.
+const CHOIX = [...LIBRARY.flatMap(([src,nom,,plus])=>[[src,nom],...(plus||[]).map(x=>[x,nom])]), ...NEUTRES.filter(n=>!LIBRARY.some(p=>p[0]===n[0]))]
 // Choix de l'image, sans texte : les mots du titre, puis un thème qui revient dans les paroles (au moins 3 fois ;
-// une seule fois suffit dans une interview de moins de 300 mots),
-// puis la photo du lieu si elle a été trouvée, sinon le dessin par défaut.
-const pickPhoto = (title, place, segs, seed, placeSrc) => themes(title,segs)[0] || placeSrc || DEFAULTS[Math.abs(Math.floor(+seed||0))%DEFAULTS.length]
+// au moins 2 fois dans une interview de moins de 300 mots — 9 déc. 2026, une seule fois donnait trop de photos sans rapport),
+// puis la photo du lieu si elle a été trouvée, sinon une photo d'ambiance.
+const pickPhoto = (title, place, segs, seed, placeSrc) => themes(title,segs,seed)[0] || placeSrc || DEFAULTS[Math.abs(Math.floor(+seed||0))%DEFAULTS.length]
 // Les photos qui vont avec le sujet, de la meilleure à la moins bonne.
-function themes(title, segs){
-  const words = v => String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z]+/g)||[]
+// Un thème peut avoir plusieurs photos (4e case) : l'ordre tourne selon l'interview (seed = son numéro), pour que deux
+// interviews sur le voyage n'aient pas la même ; la même interview retrouve toujours le même ordre.
+// Expressions figées écartées avant de compter : « mode d'emploi », « mode avion »… ne sont pas la mode ; « mode / style de vie » → Style de vie.
+const FIGES = [[/\bmode d emploi\b|\bmode (avion|silencieux|sombre|nuit|veille|operatoire|paiement|de paiement|economie)\b|\ba la mode de\b/g,' '],
+  [/\b(mode|style|art|hygiene|qualite) de vie\b/g,' styledevie ']]
+function themes(title, segs, seed){
+  const words = v => FIGES.reduce((t,[re,by])=>t.replace(re,by), ' '+String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]+/g,' ')+' ').match(/[a-z]+/g)||[]
   const named = words(title), said = words((segs||[]).map(g=>g.x).join(' ').slice(0,20000))
   const found=[]
-  for(const [src,,keys] of LIBRARY){ const k=keys.split(' ').filter(Boolean); if(!k.length) continue
-    const hits = list => list.filter(w=>k.some(key=>key.length<=3?w==key:w.startsWith(key))).length
-    const spoken = hits(said), score = hits(named)*50 + (spoken>=(said.length<300?1:3)?spoken:0)
-    if(score>0) found.push([score,src]) }
-  return found.sort((a,b)=>b[0]-a[0]).map(x=>x[1])
+  const turn = Math.imul(Math.floor(Math.abs(+seed||0)/1000)%2147483647, 2654435761)>>>16   // mélange : deux heures proches donnent des ordres différents
+  for(const [src,,keys,plus] of LIBRARY){ const k=keys.split(' ').filter(Boolean); if(!k.length) continue
+    const hits = (list, dit) => list.filter(w=>k.some(key=>key.endsWith('!')?!dit&&w==key.slice(0,-1):key.endsWith('=')?w==key.slice(0,-1):key.length<=3?w==key:w.startsWith(key))).length
+    const spoken = hits(said,1), score = hits(named)*50 + (spoken>=(said.length<300?2:3)?spoken:0)
+    const all=[src,...(plus||[])], r=turn%all.length
+    if(score>0) found.push([score,[...all.slice(r),...all.slice(0,r)]]) }
+  return found.sort((a,b)=>b[0]-a[0]).flatMap(x=>x[1])
 }
 const TINT = ['#d9d4fb','#ffd9d2','#cdeedd','#ffe7b8','#cfe6fb','#f5d5ee']
 const ini = n => String(n||'?').replace('Dr. ','').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase()
@@ -780,7 +832,7 @@ welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édit
  <div><div class="cols"><p><b>Enregistrer</b>En 2 temps 3 mouvements.</p><p><b>Transcrire</b>Le son de vos interviews.</p><p><b>Transférer</b>Entre iPhone et Mac.</p></div></div>${window.Reel&&Reel.icone?Reel.icone():''}</div></div>${tabs('welcome')}`,
 home:()=>`<div class="news"><div style="padding:6px 20px 0"><h1>Mes interviews</h1>${liveBar()}
  ${'' /* 7 déc. 2026 (demande) : plus de bouton pour afficher ou cacher les filtres ; la recherche prend toute la largeur, les filtres sont toujours dessous. */}<div class="finder"><label class="search">${ic.search}<input id="q" placeholder="Rechercher" value="${esc(S.q)}"></label></div>
- <div class="chips filtres">${['Toutes','À relire','Favoris'].map((f,n)=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>${n?'':`<button class="vue" data-act="view" aria-label="${S.view=='rows'?'Afficher en carrés':'Afficher en lignes'}">${S.view=='rows'?ic.grid:ic.rows}</button>`}`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button></div>${window.Reel&&Reel.gone?Sauve.placeBox():''}<div id="gone">${window.Reel&&Reel.gone?Reel.gone():''}</div></div>
+ <div class="chips filtres">${['Toutes','À relire','Favoris'].map((f,n)=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>${n?'':`<button class="vue" data-act="view" aria-label="${S.view=='rows'?'Afficher en carrés':'Afficher en lignes'}">${S.view=='rows'?ic.grid:ic.rows}</button>`}`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button></div>${typeof Auto=='object'?Auto.pause():''}${window.Reel&&Reel.gone?Sauve.placeBox():''}<div id="gone">${window.Reel&&Reel.gone?Reel.gone():''}</div></div>
  <div class="scroll" id="list">${list()}</div>${tabs('home')}</div>`,
 record:()=>'',   // l'écran d'enregistrement est dans moteur/ecrans.js
 process:()=>`${nav('home',`<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`)}<div class="scroll center"><div style="margin-top:20px">${ART.work}</div><h2 style="margin-top:22px">Transcription en cours</h2><p class="mut">Sur votre iPhone · environ 14 min</p><div style="height:8px;background:var(--line);border-radius:4px;margin:22px 10px"><div style="width:42%;height:100%;background:var(--acc);border-radius:4px"></div></div>
@@ -809,10 +861,10 @@ const caseDit = (d,n) => n==1&&!/^Interview du \d/.test(d[1])?d[1]:n==2&&!d[2].s
 const cleFiche = d => d.rec?d.rec.id:d
 const fiche = d => { const n=S.fiche&&S.fiche.k===cleFiche(d)?S.fiche.n:1   // « Titre » ouvert d'office (4 déc. 2026, demande)
   if(!S.tetePhoto||S.tetePhoto.d!==d||!d.custom) S.tetePhoto={d,src:d[9]}
-  const bande=[...(LIBRARY.some(p=>p[0]===S.tetePhoto.src)?LIBRARY.filter(p=>p[0]===S.tetePhoto.src):[]),...LIBRARY.filter(p=>p[0]!==S.tetePhoto.src)]
+  const bande=[...(CHOIX.some(p=>p[0]===S.tetePhoto.src)?CHOIX.filter(p=>p[0]===S.tetePhoto.src):[]),...CHOIX.filter(p=>p[0]!==S.tetePhoto.src)]
   // ✕ et ✓ dans le champ, seulement pendant la saisie (4 déc. 2026, demande) : `finSaisie`, moteur/ecrans.js.
   const champ=(id,v,vide)=>`<label class="field ${S.saisie&&S.saisie.id===id&&S.saisie.k===cleFiche(d)?'saisie':''}"><input id="${id}" value="${esc(v)}" placeholder="${vide}" aria-label="${vide}" maxlength="120" enterkeyhint="done" autocomplete="off"><button type="button" data-act="saisieNon" aria-label="Annuler la saisie et remettre le texte d’avant">${I('M6.500 6.500l11 11M17.500 6.500l-11 11')}</button><button type="button" data-act="saisieOui" aria-label="Valider la saisie">${I('M5 12.500l4.500 4.500L19 7.500')}</button></label>`
-  const dedans=[`<div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${LIBRARY.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Photo choisie"><img src="${esc(d[9])}" alt=""></button>`}${bande.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div>`,champ('m1',caseDit(d,1),'Saisir le nom de l’interview'),champ('m2',caseDit(d,2),'Saisir le lieu de l’interview')]
+  const dedans=[`<div class="lib"><label class="auto" style="flex:none;width:54px;height:54px;border-radius:4px;display:grid;place-items:center;font-size:26px;cursor:pointer" aria-label="Choisir ma propre photo">+<input id="pick" type="file" accept="image/*" hidden></label>${CHOIX.some(p=>p[0]===d[9])?'':`<button class="on" aria-label="Photo choisie"><img src="${esc(d[9])}" alt=""></button>`}${bande.map(p=>`<button class="${p[0]===d[9]?'on':''}" data-act="photo" data-v="${p[0]}" aria-label="Photo ${p[1]}"><img src="${p[0]}" alt=""></button>`).join('')}</div>`,champ('m1',caseDit(d,1),'Saisir le nom de l’interview'),champ('m2',caseDit(d,2),'Saisir le lieu de l’interview')]
   return `<div class="cases">${CASES.map((c,k)=>`<button data-act="case" data-i="${k}" aria-expanded="${k==n}"><svg viewBox="0 0 48 48" aria-hidden="true">${c[1]}</svg><svg class="crayon" viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg><b>${c[0]}</b><span>Modifier</span></button>`).join('')}</div><div class="casebox">${dedans.map((h,k)=>`<section class="${k==n?'on':''}">${h}</section>`).join('')}</div>` }
 function sheet(){
   const k=S.sheet; if(!k) return ''

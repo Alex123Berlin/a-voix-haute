@@ -44,6 +44,19 @@ const Onglet = {
 addEventListener('pagehide', () => { if (Onglet.rendre) Onglet.rendre(); });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
+// 9 déc. 2026 (analyse Fable B3) : attente avec délai maximal. Passé ce délai, l'opération est tenue pour bloquée, et l'écran le dit au
+// lieu de rester figé.
+// Relecture Fable (9 déc.), M-3 : le délai est compté en temps où la page est éveillée. Si la page a été gelée (arrière-plan, écran
+// verrouillé), la minuterie sonne en retard : l'opération reçoit encore 2 s au lieu d'être tenue pour bloquée (pas de fausse alerte au retour).
+const Minuterie = (ms, f) => {
+  let id = 0;
+  let n = 0;   // 3 prolongations au plus (relecture Fable, ceinture de sécurité)
+  const go = d => { const t0 = Date.now(); id = setTimeout(() => { if (Date.now() - t0 - d > 1000 && n++ < 3) go(2000); else f(); }, d); };
+  go(ms);
+  return () => clearTimeout(id);
+};
+const Delai = (promesse, ms) => { let fin = () => {}; return Promise.race([promesse, new Promise((_, ko) => { fin = Minuterie(ms, () => ko(Object.assign(new Error('la mémoire de l’appli ne répond pas. Fermez l’appli et rouvrez-la'), { name: 'TimeoutError' }))); })]).finally(() => fin()); };
+
 // ---------- Stockage (IndexedDB, la base de données du navigateur) ----------
 const Base = {
   db: null, again: null, ferme: false,   // ferme : un autre onglet a pris la suite, cette copie des fiches ne doit plus être écrite
@@ -68,27 +81,32 @@ const Base = {
       new Promise((_, ko) => setTimeout(() => ko(new Error('la mémoire de l’appli ne répond pas')), 4000))
     ]).finally(() => { Base.again = null; }));
   },
-  once(store, mode, action) {
+  // 9 déc. 2026 (demande, analyse Fable T5) : « ms » = délai maximal. Sans lui, une écriture qui ne répond jamais bloquait toute la file
+  // du son, et « Sauvegarder » aussi. Seules les écritures de l'enregistrement en ont un (une grosse lecture peut être lente sans être bloquée).
+  once(store, mode, action, ms) {
     return new Promise((ok, ko) => {
       const t = Base.db.transaction(store, mode);
       const request = action(t.objectStore(store));
-      t.oncomplete = () => ok(request && request.result);
-      t.onerror = t.onabort = () => ko(t.error || new Error('écriture annulée par l’appareil'));
+      const fin = ms ? Minuterie(ms, () => { ko(Object.assign(new Error('la mémoire de l’appli ne répond pas'), { name: 'TimeoutError' })); try { t.abort(); } catch (e) { /* déjà finie */ } }) : () => {};
+      t.oncomplete = () => { fin(); ok(request && request.result); };
+      t.onerror = t.onabort = () => { fin(); ko(t.error || new Error('écriture annulée par l’appareil')); };
     });
   },
   // Toutes ces opérations peuvent être refaites sans dommage : en cas d'échec, la base est rouverte et l'opération retentée une fois.
-  async run(store, mode, action) {
-    try { return await Base.once(store, mode, action); }
+  async run(store, mode, action, ms) {
+    try { return await Base.once(store, mode, action, ms); }
     catch (e) {
-      if (e && /^(QuotaExceeded|DataClone|Data)Error$/.test(e.name)) throw e;
+      // Délai dépassé : la mémoire est bloquée, une 2e tentative ne ferait que doubler l'attente.
+      if (e && /^(QuotaExceeded|DataClone|Data|Timeout)Error$/.test(e.name)) throw e;
       await Base.reopen();
-      return Base.once(store, mode, action);
+      return Base.once(store, mode, action, ms);
     }
   },
+  LIMITE: 8000,   // délai maximal d'une écriture pendant l'enregistrement
   range: id => IDBKeyRange.bound([id], [id, []]),
-  save: i => Base.ferme ? Promise.reject(new Error('l’appli est ouverte dans un autre onglet')) : Base.run('interviews', 'readwrite', s => s.put(i)),
+  save: (i, ms) => Base.ferme ? Promise.reject(new Error('l’appli est ouverte dans un autre onglet')) : Base.run('interviews', 'readwrite', s => s.put(i), ms),
   all: () => Base.run('interviews', 'readonly', s => s.getAll()),
-  chunk: c => Base.run('chunks', 'readwrite', s => s.put(c)),
+  chunk: c => Base.run('chunks', 'readwrite', s => s.put(c), Base.LIMITE),
   // Seule la partie demandée est lue, jamais toute l'interview.
   partRange: (id, part) => IDBKeyRange.bound([id, part], [id, part, Infinity]),
   async audio(interview, part) {
@@ -125,12 +143,16 @@ const Micro = {
   r: null, turn: 0, lock: null, lost: [],
   onInterrupt: () => {},
   onLock: () => {},
+  onCut: () => {},
   elapsed: r => r.ms + (r.since ? Date.now() - r.since : 0),
 
   // Morceaux de son dont l'écriture a échoué : gardés en mémoire et réécrits dès que la base répond.
   async flush() {
     while (Micro.lost.length) {
       const l = Micro.lost[0], i = l.interview;
+      // Relecture Fable (9 déc.), M-1 : partie retirée entre-temps (essai de reprise de moins d'1 s, suite supprimée) : son morceau n'a plus
+      // de place ; il n'est pas écrit (il se mêlerait à une future partie du même numéro).
+      if (!i.parts || !i.parts[l.chunk.part]) { Micro.lost.shift(); continue; }
       await Base.chunk(l.chunk);
       Micro.lost.shift();
       i.parts[l.chunk.part].ms = Math.max(i.parts[l.chunk.part].ms || 0, l.ms);
@@ -143,9 +165,11 @@ const Micro = {
   async start(interview) {
     const turn = ++Micro.turn, still = () => { if (turn !== Micro.turn) throw Object.assign(new Error('démarrage abandonné'), { name: 'Abandon' }); };
     const mic = e => { throw Object.assign(e, { mic: true }); };
+    Alerte.session('play-and-record');   // 9 déc. 2026 : avant le micro, comme le conseille la documentation (Alerte.session)
     const stream = await (async () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }))().catch(mic);
     try {
       still();
+      Alerte.session('play-and-record');   // N-1 (relecture Fable) : redit après l'obtention du micro, au cas où un bip l'aurait changé pendant l'attente
       await Micro.flush();
       still();
       const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
@@ -153,8 +177,9 @@ const Micro = {
       const part = interview.parts.length;
       interview.parts.push({ type: recorder.mimeType || type || 'audio/mp4', ms: 0 });
       interview.done = false;
-      try { await Base.save(interview); still(); } catch (e) { if (interview.parts.length === part + 1) interview.parts.pop(); throw e; }
-      const r = Micro.r = { interview, begun: Date.now(), part, recorder, stream, n: 0, before: interview.ms, ms: 0, since: Date.now(), saved: null, error: false, full: false, bps: Micro.bitrate(), partMs: Micro.partMs(), closed: false, level: 0, queue: Promise.resolve() };
+      try { await Base.save(interview, Base.LIMITE); still(); } catch (e) { if (interview.parts.length === part + 1) interview.parts.pop(); throw e; }
+      const r = Micro.r = { interview, begun: Date.now(), part, recorder, stream, n: 0, before: interview.ms, ms: 0, since: Date.now(), saved: null, error: false, full: false, bps: Micro.bitrate(), partMs: Micro.partMs(), closed: false, level: 0, queue: Promise.resolve(),
+        veille: 0, muet: 0, ecrit: false, attente: 0, recu: 0, nRecu: 0, vides: 0 };   // surveillance (Micro.surveille)
       r.st = Micro.bind(r, recorder, part);
       const track = stream.getAudioTracks()[0];
       track.onended = track.onmute = () => Micro.interrupt('Le micro a été coupé.');
@@ -181,17 +206,23 @@ const Micro = {
   bind(r, recorder, part) {
     const interview = r.interview, st = { part, n: 0, before: r.before, end: null, bytes: 0 };
     recorder.ondataavailable = e => {
-      if (!e.data || !e.data.size) return;
+      // 9 déc. 2026 (analyse Fable T4) : un morceau vide n'est plus ignoré en silence : il ne compte pas comme du son reçu (Micro.surveille).
+      if (!e.data || !e.data.size) { r.vides++; return; }
+      r.veille = 0; r.vides = 0; r.recu = Date.now(); r.nRecu++;
       const n = st.n++, live = st.end === null, ms = live ? Micro.elapsed(r) : st.end;
       st.bytes += e.data.size;
       r.queue = r.queue.then(async () => {
         const chunk = { id: interview.id, part, n, data: await e.data.arrayBuffer() };
-        try { await Base.chunk(chunk); } catch (x) { Micro.lost.push({ interview, chunk, ms }); throw x; }
+        // L'écriture a déjà échoué : les morceaux suivants vont droit en mémoire, sans attendre chacun un nouveau délai.
+        if (r.full || r.error) { Micro.lost.push({ interview, chunk, ms }); return; }
+        r.ecrit = true; r.attente = 0;
+        try { await Base.chunk(chunk); } catch (x) { Micro.lost.push({ interview, chunk, ms }); throw x; } finally { r.ecrit = false; }
         interview.parts[part].bytes = (interview.parts[part].bytes || 0) + chunk.data.byteLength;
         if (live) {
-          interview.parts[part].ms = ms;
-          interview.ms = st.before + ms;
-          await Base.run('progress', 'readwrite', s => s.put({ id: interview.id, part, ms }));
+          const fin = st.end === null ? ms : Math.min(ms, st.end);   // partie fermée entre-temps (veille, Micro.saute) : sa fin fait foi
+          interview.parts[part].ms = fin;
+          interview.ms = st.before + fin;
+          await Base.run('progress', 'readwrite', s => s.put({ id: interview.id, part, ms: fin }), Base.LIMITE);
         }
         r.saved = Date.now();
       }).catch(e => {
@@ -199,7 +230,7 @@ const Micro = {
         // Ce qui est déjà écrit est gardé ; les morceaux non écrits attendent en mémoire (Micro.lost).
         if (r.full || r.error) return;
         r.full = !!e && e.name === 'QuotaExceededError'; r.error = !r.full;
-        Micro.interrupt(r.full ? `Il n’y a plus assez de place sur ${le_appareil}. Ce qui est déjà enregistré est gardé.` : `Le son ne s’écrit plus dans la mémoire ${DU_APPAREIL}. Ce qui est déjà écrit est gardé.`);   // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js). 8 déc. 2026 (relecture) : « le MacBook ».
+        Micro.interrupt(r.full ? `Il n’y a plus assez de place sur ${le_appareil}. Ce qui est déjà enregistré est gardé.` : `Le son ne s’écrit plus dans la mémoire ${DU_APPAREIL}. Ce qui est déjà écrit est gardé. Ne fermez pas l’appli : le son pas encore écrit est gardé en attendant.`);   // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js). 8 déc. 2026 (relecture) : « le MacBook ».
       });
       if (live && (ms >= r.partMs || st.bytes >= Micro.MAX_BYTES)) Micro.rotate();
     };
@@ -230,12 +261,12 @@ const Micro = {
     interview.parts[r.st.part].ms = ms;
     const part = interview.parts.length;
     interview.parts.push({ type: next.mimeType || old.mimeType || 'audio/mp4', ms: 0 });
-    r.before += ms; r.ms = 0; r.since = Date.now(); r.part = part;
+    r.before += ms; r.ms = 0; r.since = Date.now(); r.part = part; r.veille = 0;
     r.recorder = next;
     r.st = Micro.bind(r, next, part);
     old.stop();
     try { next.start(3000); } catch (e) { return void Micro.interrupt('L’enregistreur n’a pas pu continuer.'); }
-    r.queue = r.queue.then(() => Base.save(interview)).catch(() => {});
+    r.queue = r.queue.then(() => Base.save(interview, Base.LIMITE)).catch(() => {});
   },
 
   pause() {
@@ -244,7 +275,7 @@ const Micro = {
   },
   resume() {
     const r = Micro.r;
-    if (r.recorder.state === 'paused') { r.recorder.resume(); r.since = Date.now(); }
+    if (r.recorder.state === 'paused') { r.recorder.resume(); r.since = Date.now(); r.veille = r.muet = 0; }
   },
 
   // Termine la partie en cours et attend que le dernier morceau soit écrit.
@@ -261,20 +292,62 @@ const Micro = {
         r.recorder.onstop = () => { clearTimeout(timer); ok(); };
         r.recorder.stop();
       });
-      await r.queue;
-      await Micro.flush().catch(() => {});
-      await Base.save(r.interview).catch(() => {});
-      await Base.run('progress', 'readwrite', s => s.delete(r.interview.id)).catch(() => {});
+      // B3 (analyse Fable) : jamais d'attente sans fin. Chaque écriture a son délai ; dès que l'une le dépasse, la mémoire est bloquée et
+      // les écritures suivantes ne sont pas tentées ici (le son non écrit reste dans Micro.lost ; « Sauvegarder » réessaie et le dit).
+      let bloque = false;
+      const essai = async f => { if (bloque) return; try { await f(); } catch (e) { if (e && e.name === 'TimeoutError') bloque = true; } };
+      await essai(() => Delai(r.queue, 10000));
+      await essai(() => Micro.flush());
+      // B1 (analyse Fable) : un essai de reprise coupé aussitôt ne laisse pas une partie de moins d'1 s (rien d'utile à transcrire).
+      // Relecture Fable (9 déc.), M-1 : jugé sur la vraie durée de la partie (r.ms, posée ci-dessus), pas sur la durée déjà écrite, et
+      // jamais si la mémoire est bloquée (des morceaux de cette partie peuvent être encore en route).
+      const i = r.interview;
+      if (!bloque && r.coupe && r.part === i.parts.length - 1 && i.parts.length > 1 && r.ms < 1000 && !Micro.lost.some(l => l.interview === i && l.chunk.part === r.part)) {
+        i.parts.pop(); i.ms = i.parts.reduce((sum, x) => sum + (x.ms || 0), 0);
+        await essai(() => Base.run('chunks', 'readwrite', s => s.delete(IDBKeyRange.bound([i.id, r.part], [i.id, r.part, Infinity])), Base.LIMITE));
+      }
+      await essai(() => Base.save(r.interview, Base.LIMITE));
+      await essai(() => Base.run('progress', 'readwrite', s => s.delete(r.interview.id), Base.LIMITE));
       r.stream.getTracks().forEach(t => t.stop());
       if (r.context) r.context.close().catch(() => {});
+      if (Micro.r === r) Alerte.session(Alerte.alarme ? 'playback' : 'auto');   // M-2 : alarme en cours, le signal doit rester audible
       if (Micro.lock) { Micro.lock.release().catch(() => {}); Micro.lock = null; }
       r.shut = true;
     })();
   },
   async interrupt(why) {
     if (!Micro.r || Micro.r.closed) return;
+    Micro.r.coupe = true;
+    Micro.onCut(why);   // l'écran d'alerte et le signal sonore partent tout de suite, sans attendre la fin de l'arrêt
     await Micro.close();
     Micro.onInterrupt(`Interrompu à ${new Date().toLocaleTimeString('fr-FR')}. ${why}`);
+  },
+  // 9 déc. 2026 (demande + analyse Fable T1-T6) : surveillance de l'enregistrement, appelée par l'écran plusieurs fois par seconde.
+  // « dt » : temps écoulé depuis l'appel précédent, plafonné à 1 s, pour ne compter que le temps où la page est éveillée (au retour d'un
+  // écran verrouillé ou d'un ordinateur en veille, l'attente n'a pas grandi d'un coup : pas de fausse alerte). Rien n'est compté en pause.
+  // Pas d'alerte « silence » : un blanc dans la conversation donne quand même des morceaux de son, et la mesure du niveau peut dormir sur l'iPhone.
+  SANS_SON: 10000, BLOQUE: 8000, MUET: 3000,
+  surveille(dt) {
+    const r = Micro.r;
+    if (!r || r.closed || r.recorder.state !== 'recording') return;
+    dt = Math.min(Math.max(dt || 0, 0), 1000);
+    const track = r.stream.getAudioTracks()[0];
+    if (track && track.readyState === 'ended') return void Micro.interrupt('Le micro a été coupé.');
+    // Micro déjà muet au départ (ou à la reprise) : l'appareil ne le signale pas une seconde fois, il faut le relire.
+    r.muet = track && track.muted ? r.muet + dt : 0;
+    if (r.muet >= Micro.MUET) return void Micro.interrupt('Le micro a été coupé.');
+    // Écriture qui ne répond pas : la mémoire est bloquée. Le son non écrit reste en mémoire (Micro.lost) tant que l'appli est ouverte.
+    if (r.ecrit && (r.attente += dt) >= Micro.BLOQUE) { r.error = true; return void Micro.interrupt(`Le son ne s’écrit plus dans la mémoire ${DU_APPAREIL}. Ne fermez pas l’appli : le son pas encore écrit est gardé en attendant.`); }
+    // Plus aucun morceau de son depuis 10 s (depuis le démarrage, la sortie de pause, le changement de partie ou le dernier morceau).
+    if ((r.veille += dt) >= Micro.SANS_SON) Micro.interrupt(r.vides ? 'L’enregistreur ne livre plus que du vide.' : 'L’enregistreur ne livre plus de son.');
+  },
+  // 9 déc. 2026 (analyse Fable M1) : l'appareil s'est mis en veille et aucun son n'est arrivé pendant « ms » : ce temps ne compte pas dans
+  // la durée, et la suite part dans une nouvelle partie (les heures de la transcription restent justes après le trou).
+  saute(ms) {
+    const r = Micro.r;
+    if (!r || r.closed || r.since === null || r.recorder.state !== 'recording') return;
+    r.since = Math.min(r.since + ms, Date.now());
+    Micro.rotate();
   },
   // Garde l'écran allumé. « sleepy » : l'appareil ne le permet pas (ou pas de façon sûre), et l'écran le dit.
   // Avant iOS 18.4, ce maintien ne marche pas depuis l'icône de l'écran d'accueil (WebKit 254545).
@@ -293,9 +366,22 @@ const Micro = {
 
 // Signal d'alerte : trois bips (et une vibration là où elle existe) quand l'enregistrement s'arrête et ne repart pas tout seul.
 // Le contexte audio est ouvert pendant le geste de démarrage : l'iPhone refuse un son sans geste.
+// 9 déc. 2026 (demande) : sur l'iPhone en mode silencieux, le son d'une page web est coupé par défaut (WebKit, bug 237322 : la page est
+// en « ambient »). Depuis iOS 17, `navigator.audioSession.type` permet de dire à Safari quel genre de son joue la page : « play-and-record »
+// pendant l'enregistrement (documentation MDN : « quand le micro est utilisé ») et « playback » pour l'essai du signal, hors enregistrement
+// (bug 237322, ingénieur WebKit : avec « playback », le son n'est plus coupé). Ailleurs (Chrome), cette fonction n'existe pas : rien ne change.
 const Alerte = {
-  c: null, last: 0,
+  c: null, last: 0, alarme: false,   // alarme : posé par l'écran (Alarme, moteur/ecrans.js) tant que le signal d'une coupure est en cours
+  session(type) { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch (e) { /* refusé : le son reste comme avant */ } },
   ready() { try { Alerte.c = Alerte.c || new AudioContext(); Alerte.c.resume().catch(() => {}); } catch (e) { Alerte.c = null; } },
+  // Bouton « Tester le signal sonore » (écran « Prêt pour l’enregistrement ») : le même signal, tout de suite.
+  // Relecture Fable (9 déc.), M-2 : « ouvre » = un démarrage du micro est en cours ; ni lui ni un micro déjà ouvert (« play-and-record »)
+  // ne voient leur session changée par l'essai.
+  essai(ouvre) {
+    const s = navigator.audioSession && navigator.audioSession.type;
+    if (!(Micro.r && !Micro.r.closed) && !ouvre && s !== 'play-and-record') { Alerte.session('playback'); setTimeout(() => { if (navigator.audioSession && navigator.audioSession.type === 'playback' && !Alerte.alarme) Alerte.session('auto'); }, 2500); }
+    Alerte.ready(); Alerte.last = 0; Alerte.ring();
+  },
   ring() {
     if (Date.now() - Alerte.last < 4000) return;
     Alerte.last = Date.now();
@@ -322,7 +408,7 @@ const Lecteur = {
   async load(interview, part) {
     const key = interview.id + '/' + part;
     if (Lecteur.key === key) return Lecteur.audio;
-    const blob = await Base.audio(interview, part);
+    const blob = await Delai(Base.audio(interview, part), 10000);
     if (!blob) return null;
     Lecteur.stop();
     Lecteur.url = URL.createObjectURL(blob);
@@ -330,7 +416,7 @@ const Lecteur = {
     a.ontimeupdate = a.onplay = a.onpause = a.onended = null;
     a.src = Lecteur.url;
     Lecteur.key = key;
-    await new Promise(ok => { a.onloadedmetadata = a.onerror = ok; });
+    await Delai(new Promise(ok => { a.onloadedmetadata = a.onerror = ok; }), 10000).catch(e => { Lecteur.stop(); throw e; });
     // Les fichiers enregistrés par le navigateur n'annoncent pas leur durée : un saut au bout la fait calculer.
     if (a.duration === Infinity) await new Promise(ok => {
       const done = () => { a.ontimeupdate = null; a.currentTime = 0; ok(); };

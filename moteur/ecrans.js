@@ -141,7 +141,7 @@ let reserved = [];   // au démarrage : les photos des interviews pas encore rem
 function photoFor(rec) {
   if (rec.photo) return rec.photo;
   const place = rec.placeImg && rec.placeImg.place === norm(rec.meta[2].trim()) ? rec.placeImg.src : '';
-  const liked = [...themes(rec.meta[1], rec.segs), place].filter(Boolean), wish = (liked[0] || '').slice(0, 200);
+  const liked = [...themes(rec.meta[1], rec.segs, rec.id), place].filter(Boolean), wish = (liked[0] || '').slice(0, 200);
   const others = [...DATA.filter(d => d.rec && d.rec.id !== rec.id).map(d => [d.rec.id, d[9]]), ...reserved.filter(x => x[0] !== rec.id)];
   const taken = new Set(others.map(x => x[1])), demo = new Set(DATA.filter(d => !d.rec).map(d => d[9]));
   if (rec.auto && rec.auto.wish === wish && !taken.has(rec.auto.src)) return rec.auto.src;
@@ -250,6 +250,8 @@ async function begin(interview, agreed, quiet) {
     await Micro.start(interview);
   } catch (e) {
     if (e && e.name === 'Abandon') return false;
+    // M-2 : micro pas ouvert, la session audio de l'iPhone quitte « play-and-record » (« playback » si l'alarme sonne, pour qu'elle s'entende).
+    if (!(Micro.r && !Micro.r.closed)) Alerte.session(Alarme.on ? 'playback' : 'auto');
     if (fresh) { await Base.erase(interview.id).catch(() => {}); Object.assign(S, { ready: false, screen: from }); }
     const place = e && !e.mic && e.name === 'QuotaExceededError';   // un micro refusé ne parle jamais de place, même si elle manquait avant
     if (place) Sauve.full = true;
@@ -270,29 +272,62 @@ const RETRY = [100, 1500, 4000, 8000, 15000];
 let tries = 0, again = 0, wave = 0;   // « wave » : un arrêt voulu annule aussi l'essai déjà parti
 const stopRetry = () => { clearTimeout(again); again = 0; tries = 0; wave++; };
 Micro.onLock = () => { if (S.live && pageGauche() === 'record' && !S.sheet) draw(); };
+// 9 déc. 2026 (demande) : « Si l'app repère que l'enregistrement est coupé ou ne fonctionne pas, je voudrais un petit signal sonore, car je
+// serai en interview et ne regarderai pas mon téléphone ou mon ordinateur. » Dès qu'une coupure est repérée (micro coupé ou muet, enregistreur
+// qui ne livre plus de son, mémoire qui n'écrit plus) : écran rouge plein et signal sonore (Alerte.ring), répété toutes les 20 s tant que
+// l'enregistrement ne repart pas et que personne n'a touché l'écran. Jamais pendant une pause (rien n'y est surveillé, et une coupure en
+// pause ne sonne pas). Le signal s'arrête dès que l'enregistrement repart, ou au premier appui ; l'écran rouge reste jusqu'à la reprise.
+// Relecture Fable (9 déc.) : le 1er signal part 1,5 s après la coupure, et pas du tout si la reprise automatique a réussi entre-temps
+// (sinon les bips s'enregistraient au début de la nouvelle partie). Ensuite, un seul rythme : toutes les 20 s (les essais de reprise ne
+// sonnent plus eux-mêmes). M-2 : sans micro ouvert, la session audio de l'iPhone passe en « playback » avant de sonner (sinon, en mode
+// silencieux, les bips sont muets) ; elle revient à « auto » à la fin (finish) ou quand l'enregistrement repart.
+const Alarme = {
+  on: false, vu: false, timer: 0, premier: 0, sonnee: false, annulee: 0, prochain: 0,
+  // Une 2e coupure moins d'1 min après une reprise qui avait annulé le 1er signal (micro qui repart puis se recoupe) : le signal part tout de suite.
+  start() { if (Alarme.on) return; Alarme.on = Alerte.alarme = true; Alarme.vu = false; clearTimeout(Alarme.premier); Alarme.sonnee = false; clearInterval(Alarme.timer); Alarme.prochain = Date.now() + (Date.now() - Alarme.annulee < 60000 ? 0 : 1500); Alarme.premier = setTimeout(() => { Alarme.sonne(); Alarme.timer = setInterval(Alarme.sonne, 20000); }, Date.now() - Alarme.annulee < 60000 ? 0 : 1500); },   // puis toutes les 20 s après le 1er signal
+  sonne() {
+    if (!Alarme.on || Alarme.vu) return;
+    // Relecture Fable (9 déc.), N-2 : un seul signal par échéance, que l'appel vienne de la minuterie ou du tic (Worker).
+    if (Date.now() < Alarme.prochain - 1000) return;
+    Alarme.prochain = Date.now() + 20000;
+    // N-1 : jamais « playback » pendant qu'un micro est en train de s'ouvrir (reprise automatique) : l'enregistrement repartirait ainsi.
+    if (!(Micro.r && !Micro.r.closed) && !starting) Alerte.session('playback');
+    Alarme.sonnee = true; Alerte.last = 0; Alerte.ring();
+  },
+  stop() { if (!Alarme.on) return; Alarme.on = Alerte.alarme = false; Alarme.prochain = 0; if (!Alarme.sonnee) Alarme.annulee = Date.now(); clearTimeout(Alarme.premier); clearInterval(Alarme.timer); if (!(Micro.r && !Micro.r.closed) && !starting) Alerte.session('auto'); if (pageGauche() === 'record') draw(); }
+};
+for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { if (Alarme.on) Alarme.vu = true; }, true);
+Micro.onCut = text => {
+  if (S.paused) return;   // en pause : pas d'alerte (onInterrupt le dit calmement)
+  Object.assign(S, { stopped: true, ready: false, screen: 'record', sheet: null });
+  warnMicro(`Interrompu à ${new Date().toLocaleTimeString('fr-FR')}. ${text}`);
+  Alarme.start(); draw();
+};
 Micro.onInterrupt = text => {
   const r = Micro.r, full = r.full, mine = ++wave, held = S.paused;
+  if (r.fini) return;   // relecture Fable (9 déc.), M-5 : « Sauvegarder » touché pendant l'arrêt : jamais de reprise automatique ensuite
   if (Date.now() - r.begun >= 5000) tries = 0;
   Object.assign(S, { stopped: true, ready: false, screen: 'record', sheet: null });
   // 8 déc. 2026 (relecture) : « touchez » sur l'iPhone, « cliquez sur » sur l'ordinateur (ici et dans finish).
-  const giveUp = () => { warnMicro(text + (full ? ` Envoyez une copie d’une interview, supprimez-la, puis ${touchez} « Reprendre ».` : ` L’enregistrement ne repart pas seul : ${touchez} « Reprendre ».`)); Alerte.ring(); if (full) { Sauve.full = true; Sauve.openPlace(); } draw(); };
+  const giveUp = () => { warnMicro(text + (full ? ` Envoyez une copie d’une interview, supprimez-la, puis ${touchez} « Reprendre ».` : ` L’enregistrement ne repart pas seul : ${touchez} « Reprendre ». L’appli réessaie aussi toutes les 15 s.`)); Alarme.start(); if (full) { Sauve.full = true; Sauve.openPlace(); } draw(); };
   if (full) return giveUp();
   // En pause, l'appli ne rallume jamais le micro d'elle-même.
-  if (held) { S.paused = false; warnMicro(text + ` Vous étiez en pause : ${touchez} « Reprendre » pour continuer.`); return draw(); }
+  if (held) { S.paused = false; Alarme.stop(); warnMicro(text + ` Vous étiez en pause : ${touchez} « Reprendre » pour continuer.`); return draw(); }
   const plan = () => {
-    if (tries >= RETRY.length) return giveUp();
+    // 9 déc. 2026 (analyse Fable M2, appel entrant) : après les 5 essais, l'appli continue d'essayer toutes les 15 s, et à chaque retour.
+    if (tries >= RETRY.length) { giveUp(); clearTimeout(again); again = setTimeout(attempt, 15000); return; }
     warnMicro(text + ' Reprise automatique en cours…'); draw();
     clearTimeout(again); again = setTimeout(attempt, RETRY[tries++]);
   };
   const attempt = async () => {
-    if (mine !== wave || Micro.r !== r || !S.stopped) return;
-    if (document.visibilityState === 'hidden') { Alerte.ring(); return void document.addEventListener('visibilitychange', attempt, { once: true }); }
+    if (mine !== wave || Micro.r !== r || !S.stopped || r.fini) return;
+    if (document.visibilityState === 'hidden') return void document.addEventListener('visibilitychange', attempt, { once: true });
     const ok = await record(r.interview, S.agreed, true);
-    if (ok) { if (Micro.r && !Micro.r.closed && Micro.r !== r) { warnMicro(text + ' L’enregistrement est reparti tout seul : il peut manquer quelques secondes.'); draw(); } return; }
+    if (ok) { if (Micro.r && !Micro.r.closed) Alarme.stop(); if (Micro.r && !Micro.r.closed && Micro.r !== r) { warnMicro(text + ' L’enregistrement est reparti tout seul : il peut manquer quelques secondes.'); draw(); } return; }
     if (mine !== wave || Micro.r !== r || !S.stopped) return;
-    Alerte.ring(); plan();
+    plan();   // le signal garde son propre rythme (Alarme), un seul
   };
-  if (tries) Alerte.ring();
+  Alarme.start();
   plan();
 };
 
@@ -327,12 +362,18 @@ async function finish() {
   const r = Micro.r;
   if (!r) { Object.assign(S, { live: false, stopped: false, screen: 'home' }); return draw(); }
   const rec = r.interview;
+  r.fini = true;   // relecture Fable (9 déc.), M-5 : une coupure en cours de traitement ne relance plus le micro (Micro.onInterrupt)
+  // 9 déc. 2026 (analyse Fable B3) : si la mémoire tarde à répondre, l'écran le dit au bout de 3 s au lieu de rester figé.
+  const lent = setTimeout(() => { warnMicro(`Sauvegarde en cours… La mémoire ${DU_APPAREIL} répond lentement. Ne fermez pas l’appli.`); draw(); }, 3000);
   try {
     await Micro.close();
+    stopRetry();   // M-5 : une reprise prévue pendant la fermeture est annulée aussi
     await Micro.flush();
     rec.done = true;
-    await Base.save(rec);
+    await Base.save(rec, Base.LIMITE);
+    clearTimeout(lent);
   } catch (e) {
+    clearTimeout(lent);
     // La fin n'a pas pu être écrite : l'écran le dit, et « Sauvegarder » peut être touché de nouveau.
     rec.done = false;
     Object.assign(S, { stopped: true, screen: 'record', sheet: null });
@@ -347,6 +388,7 @@ async function finish() {
   else Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: null, gauche: 'home' });   // 7 déc. 2026 : sur l'ordinateur, la liste revient à gauche
   Reel.warn = '';
   Sauve.refresh();   // place restante, à jour après chaque enregistrement
+  Alarme.stop(); Alerte.session('auto');   // M-2 : plus de micro ni d'alarme : la session audio de l'iPhone redevient normale
   draw();
 }
 // ---------- Corbeille : une interview supprimée se récupère pendant 3 minutes ----------
@@ -582,8 +624,11 @@ async function transcribeOnline(rec, svc, suite) {
   const P = rec.partial, found = P.segs, n = rec.parts.length;
   const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
   let detected = '';
+  const manque = P.manque || (P.manque = []);   // B1 (analyse Fable) : parties refusées « son illisible » (code 400 ou 422), sautées ; gardé si l'envoi reprend plus tard
   const job = Reel.job = { kind: 'transcribe', id: rec.id, step: `Envoi à ${S0.name}…`, start: Date.now(), text: '', abort: new AbortController(), online: S0.name };
   job.timer = setInterval(showStep, 1000);
+  // M3 (analyse Fable) : l'écran reste allumé pendant l'envoi, comme pour les calculs sur l'appareil (redemandé au retour : voir plus bas).
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (Reel.job === job) job.lock = l; else l.release().catch(() => {}); }).catch(() => {});
   draw();
   try {
     for (let k = P.part; k < n; k++) {
@@ -599,7 +644,12 @@ async function transcribeOnline(rec, svc, suite) {
           const form = new FormData();
           form.append('file', file);
           for (const [name, value] of extra) form.append(name, value);
-          return fetch(S0.url, { method: 'POST', headers: S0.auth(key), body: form, signal: job.abort.signal });
+          // M3 : délai maximal par envoi (20 Mo au plus, même sur un réseau lent). Passé ce délai, l'envoi est arrêté et c'est dit.
+          const ici = new AbortController(), coupe = () => ici.abort(), timer = setTimeout(() => { job.lent = true; ici.abort(); }, 8 * 60e3);
+          job.abort.signal.addEventListener('abort', coupe);
+          try { return await fetch(S0.url, { method: 'POST', headers: S0.auth(key), body: form, signal: ici.signal }); }
+          catch (e) { if (job.lent && !job.abort.signal.aborted) throw new Error(`l’envoi de la partie ${k + 1} a pris trop de temps. Vérifiez la connexion, puis réessayez : la transcription reprendra à cette partie.`); throw e; }
+          finally { clearTimeout(timer); job.abort.signal.removeEventListener('abort', coupe); }
         };
         let r;
         if (svc === 'groq') {
@@ -612,7 +662,8 @@ async function transcribeOnline(rec, svc, suite) {
           r = await send(fields('scribe_v3'));
           if (r.status === 422 || r.status === 400) r = await send(fields('scribe_v2'));
         }
-        if (!r.ok) {
+        if (r.status === 400 || r.status === 422) { if (!manque.includes(k + 1)) manque.push(k + 1); P.code = r.status; }
+        else if (!r.ok) {
           const non = r.status === 401 || r.status === 403 ? await refus(svc, r) : null;
           if (non && non[0] === 'refus') noteCle(svc, 'refus');
           throw new Error(non ? non[1]
@@ -621,12 +672,12 @@ async function transcribeOnline(rec, svc, suite) {
             : r.status >= 500 ? `${S0.name} est en panne (code ${r.status}). Réessayez dans un moment.`
             : `${S0.name} n’a pas pu lire ce son (code ${r.status}).`);
         }
-        noteCle(svc, 'ok');
-        const data = await r.json();
+        if (r.ok) noteCle(svc, 'ok');
+        const data = r.ok ? await r.json() : {};
         // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
         const heard = String(data.language || data.language_code || '').toLowerCase();
         if (heard) detected = langueDe(heard);   // 8 déc. 2026, soir : la vraie langue (avant : tout ce qui n'était pas l'anglais devenait « français »)
-        if (svc === 'groq') {
+        if (!r.ok) { /* partie sautée (B1) */ } else if (svc === 'groq') {
           const segs = data.segments && data.segments.length ? data.segments : data.text ? [{ start: 0, text: data.text }] : [];
           const words = Array.isArray(data.words) ? data.words : [];
           found.push(...segs.filter(g => (g.text || '').trim()).map(g => {
@@ -645,12 +696,20 @@ async function transcribeOnline(rec, svc, suite) {
       await Base.save(rec);
     }
     if (Reel.job !== job) return;
+    // Relecture Fable (9 déc.), mineur : si TOUTES les parties ont été refusées (400 ou 422), ce n'est pas « une partie illisible » :
+    // l'erreur d'avant est gardée (rien n'est sauté), et un nouvel essai repart du début.
+    if (manque.length && Array.from({ length: n - from }, (_, j) => from + j + 1).every(k => manque.includes(k))) {
+      const code = P.code; delete rec.partial; Base.save(rec).catch(() => {});
+      throw new Error(`${S0.name} n’a pas pu lire ce son${code ? ` (code ${code})` : ''}.`);
+    }
     const took = (Date.now() - job.start) / 1000;
     stopJob();
     rec.timing = `Dernière transcription : ${duree(took)} (en ligne, ${S0.name}).`;   // 8 déc. 2026 (demande, ligne 11) : même forme que la transcription sur l'ordinateur
-    if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && svc === 'groq' && window.Voix) Voix.apres(rec, suite); return draw(); }
+    // B1 : comme pour la transcription sur l'appareil, la partie illisible manque, et c'est dit.
+    const trous = manque.length ? (manque.length > 1 ? `Le son des parties ${manque.join(', ')} n’a pas pu être lu par ${S0.name} : elles manquent dans la transcription.` : `Le son de la partie ${manque[0]} n’a pas pu être lu par ${S0.name} : elle manque dans la transcription.`) : '';
+    if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && svc === 'groq' && window.Voix) Voix.apres(rec, suite); if (trous) Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + trous; return draw(); }
     delete rec.partial;
-    if (!found.length) { rec.heard = n; if (detected) { rec.lang = detected; rec.langSure = true; } Reel.warn = 'Aucune parole reconnue.'; await Base.save(rec); return draw(); }
+    if (!found.length) { rec.heard = n; if (detected) { rec.lang = detected; rec.langSure = true; } Reel.warn = 'Aucune parole reconnue.' + (trous ? ' ' + trous : ''); await Base.save(rec); return draw(); }
     await remplace(rec, found, () => {
       rec.heard = n; if (detected) { rec.lang = detected; rec.langSure = true; }
       // Groq ne dit pas qui parle : proposition d'après les questions. ElevenLabs le dit : ses voix sont gardées.
@@ -664,11 +723,15 @@ async function transcribeOnline(rec, svc, suite) {
       enoughNames(rec);
     });
     if (svc === 'groq' && window.Voix) Voix.apres(rec);
+    // L'écoute des voix (Voix.apres) efface l'avertissement en démarrant : il est remis juste après, et gardé dans la ligne de la dernière transcription.
+    if (trous) { rec.timing += ' ' + trous; Base.save(rec).catch(() => {}); setTimeout(() => { Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + trous; draw(); }, 50); }
   } catch (e) {
     if (e.name === 'AbortError') return;
     const offline = e instanceof TypeError;   // fetch : pas de réseau, ou appel bloqué
     if (Reel.job === job) stopJob();
-    Reel.warn = offline ? `${S0.name} est injoignable : vérifiez la connexion Internet${selon(' (le mode Avion coupe l’envoi)', '')}. Ce qui est déjà transcrit est gardé.` : `La transcription via ${S0.name} s’est arrêtée : ` + e.message;
+    // M3 : la page a été cachée pendant l'envoi (écran verrouillé, autre appli) : la cause la plus probable est dite.
+    if (offline && job.cache) Reel.warn = 'L’envoi a été interrompu (écran verrouillé ou réseau). Ce qui est déjà transcrit est gardé : relancez la transcription, elle reprendra là où elle s’est arrêtée.';
+    else Reel.warn = offline ? `${S0.name} est injoignable : vérifiez la connexion Internet${selon(' (le mode Avion coupe l’envoi)', '')}. Ce qui est déjà transcrit est gardé.` : `La transcription via ${S0.name} s’est arrêtée : ` + e.message;
   }
   draw();
 }
@@ -841,15 +904,19 @@ const AVANT = 'Un appel ou un message peut couper le micro et interrompre l’en
 // avant le bouton rouge.
 // 4 déc. 2026 (demandes) : plus de champ de titre (il est dans la fiche, après) ; une seule page avant et pendant l'enregistrement. Le temps,
 // les barres et le gros bouton ne bougent pas : au démarrage, « Repère » et « Sauvegarder » apparaissent à leur place, déjà réservée.
+// 9 déc. 2026 (demande) : écran d'alerte rouge plein, par-dessus tout, tant que l'alarme est en cours (Alarme).
+const ALARME = () => `<div class="alarme" role="alert"><div class="alarme-in"><h2>L’enregistrement est coupé</h2><p>${esc(Reel.warnMicro || '')}</p><button class="btn" data-act="resume">● Reprendre l’enregistrement</button><button class="btn vert" data-act="finish">Sauvegarder</button></div></div>`;
+// Toujours présent : pendant l'enregistrement, ce bloc est caché (comme le titre) mais garde sa place, pour que le temps et les boutons ne bougent pas.
+const TEST_SON = '<div class="testson"><button class="textlink" data-act="testSon">Tester le signal sonore</button><p class="mut small">Pour vérifier que vous l’entendrez pendant l’interview, même en mode silencieux.</p></div>';
 V.record = () => {
   const live = S.live, wait = S.ready && !live, stop = live && S.stopped, off = !live ? 'style="visibility:hidden" disabled' : '';
   // 7 déc. 2026 (demande) : « Prêt pour l’enregistrement » avec le logo avant de démarrer, « Enregistrement en cours » ensuite (même place).
   // 8 déc. 2026 (relecture) : sur l'ordinateur, c'est le navigateur qui demande le micro, et l'on clique.
   const etat = stop ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : `<span class="titrerec">${mark(30)}Enregistrement en cours</span>`;
   return `${nav(live || wait ? 'home' : S.back && S.back !== 'record' ? S.back : 'welcome', live ? '<button class="delbig" data-act="discard">Supprimer</button>' : '')}${live && !S.agreed ? '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>' : ''}${message()}
- <div class="center recmid">${live ? '' : Sauve.placeBox()}<div class="avion ${live ? 'encours' : ''}"><div ${live ? 'aria-hidden="true"' : ''}><h2 class="titrerec">${mark(30)}Prêt pour l’enregistrement</h2>${PHONE ? `<p class="mut">${AVANT}</p>` : ''}</div>${live ? `<div class="etatrec"><b style="color:${stop || S.paused ? '#ffc46b' : '#ff8173'}">${etat}</b><p class="mut small" id="saved">${stop ? 'Reprenez : la suite s’ajoute à la fin.' : ''}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !stop ? `<p class="small" style="color:#ffc46b">${SLEEPY}</p>` : ''}</div>` : ''}</div><div class="time" ${live ? 'data-time' : ''}>${clock(live ? S.sec : 0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div>${wait ? `<p class="mut small ouvremicro" role="status">Ouverture du micro… Rien n’est encore enregistré. ${selon('Si l’iPhone demande le micro, touchez « Autoriser ».', 'Si le navigateur demande le micro, cliquez sur « Autoriser ».')}</p>` : ''}</div>
- ${stop ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn vert" data-act="finish">Sauvegarder</button></div>`
-  : `<div class="ctl"><button class="rep" ${off || `data-act="mark" ${S.paused ? 'disabled style="opacity:.35"' : ''}`}><span>${ic.flag}</span>Repère</button>${live ? `<button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button>` : `<button class="main" ${wait ? 'disabled' : 'data-act="start"'} aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button>`}<button ${off || `data-act="finish" class="${S.paused ? 'vert' : ''}"`}><span>${ic.stop}</span>Sauvegarder</button></div>`}`;
+ <div class="center recmid">${live ? '' : Sauve.placeBox()}<div class="avion ${live ? 'encours' : ''}"><div ${live ? 'aria-hidden="true"' : ''}><h2 class="titrerec">${mark(30)}Prêt pour l’enregistrement</h2>${PHONE ? `<p class="mut">${AVANT}</p>` : ''}${wait ? TEST_SON.replace('<div class="testson">', '<div class="testson" style="visibility:hidden" aria-hidden="true">').replace('data-act="testSon"', 'disabled') : TEST_SON}</div>${live ? `<div class="etatrec"><b style="color:${stop || S.paused ? '#ffc46b' : '#ff8173'}">${etat}</b><p class="mut small" id="saved">${stop ? 'Reprenez : la suite s’ajoute à la fin.' : ''}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !stop ? `<p class="small" style="color:#ffc46b">${SLEEPY}</p>` : ''}</div>` : ''}</div><div class="time" ${live ? 'data-time' : ''}>${clock(live ? S.sec : 0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div>${wait ? `<p class="mut small ouvremicro" role="status">Ouverture du micro… Rien n’est encore enregistré. ${selon('Si l’iPhone demande le micro, touchez « Autoriser ».', 'Si le navigateur demande le micro, cliquez sur « Autoriser ».')}</p>` : ''}</div>
+ ${stop && Alarme.on && !S.sheet ? '' : stop ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn vert" data-act="finish">Sauvegarder</button></div>`
+  : `<div class="ctl"><button class="rep" ${off || `data-act="mark" ${S.paused ? 'disabled style="opacity:.35"' : ''}`}><span>${ic.flag}</span>Repère</button>${live ? `<button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button>` : `<button class="main" ${wait ? 'disabled' : 'data-act="start"'} aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button>`}<button ${off || `data-act="finish" class="${S.paused ? 'vert' : ''}"`}><span>${ic.stop}</span>Sauvegarder</button></div>`}${live && Alarme.on && !S.sheet ? ALARME() : ''}`;   // une fenêtre ouverte (place manquante : Sauve.openPlace) passe devant
 };
 
 const jobBox = () => `<div class="card pad"><b id="job-step">${esc(Reel.job.step)}</b><div class="progress"><i></i></div><p class="small mut">${Reel.job.abort ? `Le son est envoyé à ${Reel.job.online}. Gardez cette page ouverte.` : 'Calcul sur cet appareil. Gardez cette page ouverte.'}</p><button class="btn soft" data-act="jobStop">Arrêter</button></div>`;
@@ -1006,7 +1073,7 @@ Lecteur.onChange = () => {
 Lecteur.onEnd = (rec, k) => {
   if (k + 1 >= rec.parts.length || (Micro.r && !Micro.r.closed)) return;
   Reel.part = { id: rec.id, k: k + 1 };
-  Lecteur.play(rec, k + 1, 0).then(() => { if (current() === rec && pageDroite() === 'text') draw(); }).catch(() => draw());
+  Lecteur.play(rec, k + 1, 0).then(() => { if (current() === rec && pageDroite() === 'text') draw(); }).catch(fail);   // relecture Fable (9 déc.) : une partie suivante illisible est dite
 };
 
 V.ia = () => {
@@ -1043,7 +1110,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '9 décembre 2026, version 24';
+const APP_DATE = '9 décembre 2026, version 25';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1222,7 +1289,8 @@ Reel.action = (a, el, i) => {
   if (a === 'back') { S.screen = 'record'; draw(); return true; }
   if (a === 'pause') { if (S.paused) Micro.resume(); else Micro.pause(); S.paused = !S.paused; draw(); return true; }
   if (a === 'stop') return done(Micro.close().then(() => { S.stopped = true; draw(); }));
-  if (a === 'resume') { stopRetry(); return done(record(Micro.r.interview, S.agreed)); }
+  if (a === 'resume') { stopRetry(); const r = Micro.r; return done(Promise.resolve(r.closing).then(() => record(r.interview, S.agreed))); }
+  if (a === 'testSon') { Alerte.essai(!!starting); return true; }   // 9 déc. 2026 (demande) : « Tester le signal sonore ». M-2 : pendant « Ouverture du micro… », le lien est caché (V.record) et la session n'est pas touchée
   if (a === 'finish') return done(finish());
   // 3 déc. 2026 (question) : en pause, le temps n'avance pas ; les repères tombaient tous au même endroit. Un double appui n'en pose qu'un.
   if (a === 'mark' && (S.paused || !Micro.r || Micro.r.before + Micro.elapsed(Micro.r) - (Micro.r.interview.marks[Micro.r.interview.marks.length - 1] ?? -1e9) < 1000)) return true;
@@ -1364,8 +1432,32 @@ document.addEventListener('input', e => {
 // Chronomètre, niveau sonore et alertes pendant l'enregistrement.
 // 3 déc. 2026 : plus de « Aucun son détecté ». Sur l'iPhone, cette mesure peut rester à zéro alors que le son s'enregistre. Une vraie
 // coupure du micro est signalée par l'iPhone lui-même (Micro.interrupt).
-setInterval(() => {
-  const r = Micro.r;
+// 9 déc. 2026 (demande + analyses Fable T7 et M1) : la même boucle surveille l'enregistrement (Micro.surveille). « dt » : temps depuis le
+// tour d'avant. Au retour d'un écran verrouillé, d'une autre appli ou d'un ordinateur en veille, ce temps est long (plus de 10 s). L'appli
+// attend 2,5 s (les morceaux retenus pendant ce temps arrivent alors d'un coup), puis compte : si le son de ce moment n'est pas arrivé
+// (un morceau toutes les 3 s), le trou ne compte pas dans la durée, la suite part dans une nouvelle partie (Micro.saute), l'écran le dit
+// et le signal sonore retentit une fois. Si le son est arrivé (onglet simplement ralenti par le navigateur) : rien, pas de fausse alerte.
+const Trou = { tic: 0, n: 0, attend: null };
+const heure = t => new Date(t).toLocaleTimeString('fr-FR');
+// Relecture Fable (9 déc.), M-4 : un trou en attente d'examen n'est jamais remplacé par le suivant (onglet caché du Mac : un tour par
+// minute, chaque tour est un trou) : les deux sont réunis, et le compte se fait sur toute la durée. Et la boucle est aussi relancée par un
+// petit Worker (moteur/tic.worker.js), que Chrome ne ralentit pas quand l'onglet est caché : la surveillance continue en arrière-plan.
+const tic = () => {
+  const r = Micro.r, now = Date.now(), dt = Trou.tic ? now - Trou.tic : 0;
+  if (Alarme.on && (!S.live || S.paused || (r && !r.closed && !S.stopped))) Alarme.stop();
+  if (Alarme.on && Alarme.prochain && now >= Alarme.prochain + 1500) Alarme.sonne();   // N-2 : minuteries ralenties (onglet caché du Mac)
+  const actif = S.live && r && !r.closed && r.recorder.state === 'recording';
+  if (actif && dt > 10000) Trou.attend = Trou.attend && Trou.attend.r === r ? { ...Trou.attend, a: now } : { de: Trou.tic, a: now, n: Trou.n, r };
+  if (S.live && !Trou.w && !Trou.sansW) { try { Trou.w = new Worker('moteur/tic.worker.js'); Trou.w.onmessage = tic; Trou.w.onerror = () => {}; } catch (e) { Trou.sansW = true; } }
+  if (!S.live && Trou.w) { Trou.w.terminate(); Trou.w = null; }
+  if (actif && Trou.attend && Trou.attend.r === r && now - Trou.attend.a > 2500) {
+    const t = Trou.attend, manque = (t.a - t.de) - (r.nRecu - t.n) * 3000 - 3000;
+    Trou.attend = null;
+    if (manque >= 5000) { Micro.saute(manque); warnMicro(`L’appareil s’est mis en veille de ${heure(t.de)} à ${heure(t.a)} : ce moment n’est pas enregistré.`); Alerte.last = 0; Alerte.ring(); draw(); }
+  }
+  if (!actif) Trou.attend = null;
+  Trou.tic = now; Trou.n = r ? r.nRecu : 0;
+  if (actif) Micro.surveille(dt);
   if (!S.live || !r) return;
   if (!r.closed) S.sec = r.interview.parts.length ? (r.before + Micro.elapsed(r)) / 1000 : 0;
   document.querySelectorAll('[data-time]').forEach(t => t.textContent = clock(S.sec));
@@ -1375,23 +1467,41 @@ setInterval(() => {
   const saved = document.getElementById('saved');
   if (running && saved) {
     // Le son est écrit toutes les 3 secondes ; on n'en parle que si cela tarde (3 déc. 2026, demande : la phrase du micro à la place).
-    const late = r.saved ? Math.round((Date.now() - r.saved) / 1000) : 0;
+    const late = Math.round((Date.now() - (r.saved || r.begun)) / 1000);   // 9 déc. 2026 (analyse Fable T3) : aussi quand rien n'est encore écrit
     saved.textContent = late > 12 ? `Dernière sauvegarde il y a ${late} s` : '';
   }
-}, 150);
+};
+setInterval(tic, 150);
 
 document.addEventListener('visibilitychange', () => {
   if (Micro.r && !Micro.r.closed && document.visibilityState === 'hidden') { if (Micro.r.recorder.state === 'recording') Micro.r.recorder.requestData(); }
   else if (Micro.r && !Micro.r.closed) Micro.awake();
+});
+document.addEventListener('visibilitychange', () => {
+  const job = Reel.job;
+  if (document.visibilityState === 'hidden') { if (job) job.cache = true; return; }
+  if (job && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (Reel.job === job) { if (job.lock) job.lock.release().catch(() => {}); job.lock = l; } else l.release().catch(() => {}); }).catch(() => {});
+  // 9 déc. 2026 (analyse Fable, mineur) : une nouvelle version est cherchée au retour, au plus une fois par heure (appli ouverte des jours).
+  if (HorsLigne.reg && Date.now() - HorsLigne.cherche > 3600e3) { HorsLigne.cherche = Date.now(); HorsLigne.reg.update().catch(() => {}); }
 });
 addEventListener('beforeunload', e => { if ((Micro.r && !Micro.r.closed) || Micro.lost.length || Reel.job) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- Appli gardée sur le téléphone (sw.js) : elle s'ouvre sans réseau ----------
 // La page n'est JAMAIS rechargée d'elle-même : une nouvelle version attend la fermeture de l'appli ou un appui sur « Mettre à jour ».
 // 7 déc. 2026 (demande) : met à jour le « 1 » rouge de l'onglet Réglages sans redessiner la page (une saisie en cours n'est pas dérangée).
-const pastilleAJour = () => document.querySelectorAll('.tabs [data-go="settings"]').forEach(b => { const p = b.querySelector('.pastille'), h = pastilleMaj(); if (p && !h) p.remove(); else if (!p && h) b.insertAdjacentHTML('beforeend', h); });
+// 9 déc. 2026 (demande) : le cadre rouge « Nouvelle version » apparaît en même temps que la pastille, même si les Réglages sont déjà
+// ouverts derrière une fenêtre (S.sheet) : il est ajouté (ou retiré) directement en haut de la page, sans tout redessiner.
+const cadreMajAJour = () => {
+  if (pageGauche() !== 'settings') return;
+  const h1 = [...document.querySelectorAll('.news h1')].find(h => h.textContent === 'Réglages'), z = h1 && h1.closest('.news').querySelector('.scroll');
+  if (!z) return;
+  const t = z.firstElementChild, la = !!(t && t.matches('h3.section') && t.textContent === 'Nouvelle version'), veut = HorsLigne.state === 'update';
+  if (veut && !la) z.insertAdjacentHTML('afterbegin', HorsLigne.row());
+  else if (!veut && la) { if (t.nextElementSibling) t.nextElementSibling.remove(); t.remove(); }
+};
+const pastilleAJour = () => (cadreMajAJour(), document.querySelectorAll('.tabs [data-go="settings"]').forEach(b => { const p = b.querySelector('.pastille'), h = pastilleMaj(); if (p && !h) p.remove(); else if (!p && h) b.insertAdjacentHTML('beforeend', h); }));
 const HorsLigne = {
-  state: 'none', reg: null,
+  state: 'none', reg: null, cherche: Date.now(), lent: false,
   async start() {
     try {
       const reg = HorsLigne.reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
@@ -1400,18 +1510,22 @@ const HorsLigne = {
       follow(reg.installing); reg.addEventListener('updatefound', () => follow(reg.installing)); look();
     } catch (e) { HorsLigne.state = 'none'; }   // ordinateur, page ouverte comme un fichier : sans importance
   },
-  busy: () => !!(Micro.r || starting || Micro.lost.length || Reel.job || Sauve.working),
+  busy: () => !!(Micro.r || starting || Micro.lost.length || Reel.job || Sauve.working || Auto.enCours),   // 9 déc. 2026 : Auto.enCours, copie automatique dans un dossier (moteur/sauvegarde.js)
   update() {
     if (HorsLigne.busy() || !HorsLigne.reg || !HorsLigne.reg.waiting) return draw();
     const w = HorsLigne.reg.waiting;
-    w.addEventListener('statechange', () => { if (w.state === 'activated' && !HorsLigne.busy()) location.reload(); });
+    // 9 déc. 2026 (analyse Fable M11) : appli occupée au moment où la nouvelle version s'installe : rechargée dès qu'elle ne l'est plus.
+    const recharge = () => { if (!HorsLigne.busy()) return location.reload(); setTimeout(recharge, 2000); };
+    w.addEventListener('statechange', () => { if (w.state === 'activated') recharge(); });
     w.postMessage('mettre-a-jour');
+    // Sans effet au bout de 5 s : l'écran dit quoi faire.
+    setTimeout(() => { if (w.state !== 'activated' && w.state !== 'redundant') { HorsLigne.lent = true; if (pageGauche() === 'settings' && !S.sheet) draw(); } }, 5000);
   },
   // 3 déc. 2026 (demande) : plus de cadre « Enregistrer sans Internet » (il n'y avait rien à y régler). Seule une nouvelle version s'affiche.
   row() {
     // 9 déc. 2026 (demande) : encadré rouge, du même rouge que la pastille « 1 » (#e5322d), pour qu'on voie qu'il faut toucher ici.
     if (HorsLigne.state !== 'update') return '';
-    return `<h3 class="section">Nouvelle version</h3><div class="card pad" style="border:2px solid #e5322d"><p style="margin:0 0 8px">Une nouvelle version de l’appli est prête. ${HorsLigne.busy() ? 'Terminez d’abord l’enregistrement ou le calcul en cours.' : 'Vos interviews ne changent pas.'}</p><button class="btn soft" data-act="appUpdate" ${HorsLigne.busy() ? 'disabled' : ''}>Mettre à jour</button></div>`;
+    return `<h3 class="section">Nouvelle version</h3><div class="card pad" style="border:2px solid #e5322d"><p style="margin:0 0 8px">Une nouvelle version de l’appli est prête. ${HorsLigne.busy() ? 'Terminez d’abord l’enregistrement ou le calcul en cours.' : 'Vos interviews ne changent pas.'}</p>${HorsLigne.lent ? '<p class="small" style="margin:0 0 8px;color:#e5322d">La mise à jour ne s’est pas faite. Fermez l’appli et rouvrez-la.</p>' : ''}<button class="btn soft" data-act="appUpdate" ${HorsLigne.busy() ? 'disabled' : ''}>Mettre à jour</button></div>`;
   }
 };
 
@@ -1452,9 +1566,9 @@ Reel.rappel = Rappel;
 Reel.ready = (async () => {
   if (!await Onglet.prendre()) { Reel.ailleurs = true; return draw(); }
   try {
-    await Base.open();
-    await Base.recover();
-    const saved = (await Base.all()).sort((a, b) => a.id - b.id);
+    await Delai(Base.open(), 10000);   // 9 déc. 2026 (analyse Fable B3) : jamais d'écran figé sans message
+    await Delai(Base.recover(), 10000);
+    const saved = (await Delai(Base.all(), 10000)).sort((a, b) => a.id - b.id);
     const OLD = { 0: ['Vous'], 1: ['Interlocuteur', 'Voix 2'], 2: ['Voix 3'] };
     const marks = Corbeille.marks();
     reserved = saved.filter(x => !marks[x.id] && (x.photo || x.auto)).map(x => [x.id, x.photo || x.auto.src]);

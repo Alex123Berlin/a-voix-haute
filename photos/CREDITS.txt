@@ -19,6 +19,62 @@ Photos de démonstration (Wikimedia). Licences à vérifier avant tout autre usa
 16.jpg — photo par défaut — « Pen on a notebook (Unsplash).jpg » — Thomas Martinsen faceline — licence CC0 — https://commons.wikimedia.org/wiki/File:Pen_on_a_notebook_(Unsplash).jpg
 17.jpg — photo par défaut — « Young people in conversation (Unsplash).jpg » — Alexis Brown alexisrbrown — licence CC0 — https://commons.wikimedia.org/wiki/File:Young_people_in_conversation_(Unsplash).jpg
 
+# 9 déc. 2026 : photos d’ambiance par défaut et thèmes de la vie courante (Wikimedia Commons, licence vérifiée par l’API : CC0)
+18.jpg — photo par défaut (Studio) — « Headphone Microphone Madrid (Unsplash).jpg » — WillSpirit SBLN willspirit — licence CC0 — https://commons.wikimedia.org/wiki/File:Headphone_Microphone_Madrid_(Unsplash).jpg
+19.jpg — photo par défaut (Casque audio) — « Headphones on a loudspeaker (Unsplash).jpg » — Alphacolor 13 duck58cth — licence CC0 — https://commons.wikimedia.org/wiki/File:Headphones_on_a_loudspeaker_(Unsplash).jpg
+20.jpg — photo par défaut (Deux cafés) — « Madcap Coffee Cups (Unsplash).jpg » — AJ Garcia ajgarciaco — licence CC0 — https://commons.wikimedia.org/wiki/File:Madcap_Coffee_Cups_(Unsplash).jpg
+21.jpg — photo par défaut (Carnet sur le bureau) — « Ruler and laptop on a desk (Unsplash).jpg » — Oli Dale olidale — licence CC0 — https://commons.wikimedia.org/wiki/File:Ruler_and_laptop_on_a_desk_(Unsplash).jpg
+22.jpg — photo par défaut (Fenêtre) — « Laptop and lamp on table (Unsplash).jpg » — Tatiana Lapina veila — licence CC0 — https://commons.wikimedia.org/wiki/File:Laptop_and_lamp_on_table_(Unsplash).jpg
+23.jpg — photo par défaut (Machine à écrire) — « Vintage black typewriter (Unsplash).jpg » — Daniel McCullough d_mccullough — licence CC0 — https://commons.wikimedia.org/wiki/File:Vintage_black_typewriter_(Unsplash).jpg
+24.jpg — photo par défaut (Pause café) — « Coffee mug and biscuit (Unsplash).jpg » — Daria Nepriakhina epicantus — licence CC0 — https://commons.wikimedia.org/wiki/File:Coffee_mug_and_biscuit_(Unsplash).jpg
+25.jpg — photo par défaut (Tasse et crayon) — « Office supplies and coffee (Unsplash xxeAftHHq6E).jpg » — Bench Accounting benchaccounting — licence CC0 — https://commons.wikimedia.org/wiki/File:Office_supplies_and_coffee_(Unsplash_xxeAftHHq6E).jpg
+26.jpg — photo par défaut (Appareil photo) — « Canon camera and window (Unsplash).jpg » — Timothy Lamm timothylamm — licence CC0 — https://commons.wikimedia.org/wiki/File:Canon_camera_and_window_(Unsplash).jpg
+27.jpg — photo par défaut (Deux tasses) — « Monochrome yin yang coffee (Unsplash).jpg » — PICSELI picseli — licence CC0 — https://commons.wikimedia.org/wiki/File:Monochrome_yin_yang_coffee_(Unsplash).jpg
+28.jpg — photo par défaut (Casque en main) — « Grado Headphones SR80e (Unsplash).jpg » — Michael Mroczek mroczekm — licence CC0 — https://commons.wikimedia.org/wiki/File:Grado_Headphones_SR80e_(Unsplash).jpg
+29.jpg — photo par défaut (Machine à écrire bleue) — « Blue typewriter and doll (Unsplash).jpg » — Nirzar Pangarkar nirzar — licence CC0 — https://commons.wikimedia.org/wiki/File:Blue_typewriter_and_doll_(Unsplash).jpg
+51.jpg — photo par défaut (Café sur la table) — « Cup saucer and coffee art (Unsplash).jpg » — freddie marriage fredmarriage — licence CC0 — https://commons.wikimedia.org/wiki/File:Cup_saucer_and_coffee_art_(Unsplash).jpg
+52.jpg — photo par défaut (Bureau clair) — « Laptop on desk book stacks (Unsplash).jpg » — freddie marriage fredmarriage — licence CC0 — https://commons.wikimedia.org/wiki/File:Laptop_on_desk_book_stacks_(Unsplash).jpg
+53.jpg — photo par défaut (Livre et tasse) — « Reading in Bangkok (Unsplash).jpg » — rawpixel.com rawpixel — licence CC0 — https://commons.wikimedia.org/wiki/File:Reading_in_Bangkok_(Unsplash).jpg
+# 9 déc. 2026 (2e lot) : Voyage, Mode, Style de vie — 6 photos par thème (CC0, licence vérifiée par l’API)
+54.jpg — thème Voyage (valises) — « Stack of luggages (Unsplash).jpg » — Erwan Hesry erwanhesry — licence CC0 — https://commons.wikimedia.org/wiki/File:Stack_of_luggages_(Unsplash).jpg
+55.jpg — thème Voyage (carte et boussole) — « Never stop exploring (Unsplash).jpg » — Chris Lawton chrislawton — licence CC0 — https://commons.wikimedia.org/wiki/File:Never_stop_exploring_(Unsplash).jpg
+56.jpg — thème Voyage (route) — « Road along Alaska mountains (Unsplash).jpg » — alejandro gonzalez alejo10gonzalez — licence CC0 — https://commons.wikimedia.org/wiki/File:Road_along_Alaska_mountains_(Unsplash).jpg
+57.jpg — thème Voyage (gare) — « Suitcase in train station (Unsplash).jpg » — Israel Sundseth kappuru — licence CC0 — https://commons.wikimedia.org/wiki/File:Suitcase_in_train_station_(Unsplash).jpg
+58.jpg — thème Voyage (ville au bord de mer) — « Ol City of Korcula (Unsplash).jpg » — Hilthart Pedersen h3p — licence CC0 — https://commons.wikimedia.org/wiki/File:Ol_City_of_Korcula_(Unsplash).jpg
+59.jpg — thème Mode (portant) — « Women's clothes store (Unsplash).jpg » — Hannah Morgan hannahmorgan7 — licence CC0 — https://commons.wikimedia.org/wiki/File:Women%27s_clothes_store_(Unsplash).jpg
+60.jpg — thème Mode (couture) — « Seamstress at work (Unsplash).jpg » — Kris Atomic krisatomic — licence CC0 — https://commons.wikimedia.org/wiki/File:Seamstress_at_work_(Unsplash).jpg
+61.jpg — thème Mode (chaussures) — « Boat shoes and jeans (Unsplash).jpg » — Damir Bosnjak damirphoto — licence CC0 — https://commons.wikimedia.org/wiki/File:Boat_shoes_and_jeans_(Unsplash).jpg
+62.jpg — thème Mode (cintres) — « Clothes hangers on railing (Unsplash).jpg » — Christian Fregnan christianfregnan — licence CC0 — https://commons.wikimedia.org/wiki/File:Clothes_hangers_on_railing_(Unsplash).jpg
+63.jpg — thème Mode (robes) — « Wedding dress fashion (Unsplash).jpg » — Charisse Kenion charissek — licence CC0 — https://commons.wikimedia.org/wiki/File:Wedding_dress_fashion_(Unsplash).jpg
+64.jpg — thème Mode (rubans et tissus) — « Vintage sewing box (Unsplash).jpg » — Annie Spratt anniespratt — licence CC0 — https://commons.wikimedia.org/wiki/File:Vintage_sewing_box_(Unsplash).jpg
+65.jpg — thème Style de vie (intérieur) — « Living room (Unsplash).jpg » — Jarosław Ceborski jarson — licence CC0 — https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg
+66.jpg — thème Style de vie (yoga) — « Oceanside yoga (Unsplash) (cropped).jpg » — Matthew Kane matthewkane — licence CC0 — https://commons.wikimedia.org/wiki/File:Oceanside_yoga_(Unsplash)_(cropped).jpg
+67.jpg — thème Style de vie (brunch) — « Healthy Trendy Brunch (Unsplash).jpg » — Jannis Brandt _jannis — licence CC0 — https://commons.wikimedia.org/wiki/File:Healthy_Trendy_Brunch_(Unsplash).jpg
+68.jpg — thème Style de vie (plante) — « Bed + Snake Plant (Unsplash).jpg » — Mark Solarski marksolarski — licence CC0 — https://commons.wikimedia.org/wiki/File:Bed_%2B_Snake_Plant_(Unsplash).jpg
+69.jpg — thème Style de vie (café) — « Breakfast at a Diner (Unsplash).jpg » — Zhifei Zhou phoebezzf — licence CC0 — https://commons.wikimedia.org/wiki/File:Breakfast_at_a_Diner_(Unsplash).jpg
+70.jpg — thème Style de vie (lecture au soleil) — « Reading in Solitude (Unsplash).jpg » — Ben White benwhitephotography — licence CC0 — https://commons.wikimedia.org/wiki/File:Reading_in_Solitude_(Unsplash).jpg
+30.jpg — thème Pluie — « Clear Umbrella Rain Liverpool (Unsplash).jpg » — freddie marriage fredmarriage — licence CC0 — https://commons.wikimedia.org/wiki/File:Clear_Umbrella_Rain_Liverpool_(Unsplash).jpg
+31.jpg — thème Neige — « Snow road by the river (Unsplash).jpg » — Ali Inay inayali — licence CC0 — https://commons.wikimedia.org/wiki/File:Snow_road_by_the_river_(Unsplash).jpg
+32.jpg — thème Nuit — « New moon rising (Unsplash).jpg » — Chris Child chris23 — licence CC0 — https://commons.wikimedia.org/wiki/File:New_moon_rising_(Unsplash).jpg
+33.jpg — thème Famille — « Family standing by lake (Unsplash).jpg » — Andre Hunter dre0316 — licence CC0 — https://commons.wikimedia.org/wiki/File:Family_standing_by_lake_(Unsplash).jpg
+34.jpg — thème Cuisine — « Classy meal for two (Unsplash).jpg » — Brooke Lark brookelark — licence CC0 — https://commons.wikimedia.org/wiki/File:Classy_meal_for_two_(Unsplash).jpg
+35.jpg — thème Musique — « My first guitar (Unsplash).jpg » — Matheus Ferrero matheusferrero — licence CC0 — https://commons.wikimedia.org/wiki/File:My_first_guitar_(Unsplash).jpg
+36.jpg — thème Forêt — « Overgrown forest path (Unsplash).jpg » — Kirill Nechmonya nech — licence CC0 — https://commons.wikimedia.org/wiki/File:Overgrown_forest_path_(Unsplash).jpg
+37.jpg — thème Mer — « Holiday on a wet beach (Unsplash).jpg » — Callum Galloway callumgalloway — licence CC0 — https://commons.wikimedia.org/wiki/File:Holiday_on_a_wet_beach_(Unsplash).jpg
+38.jpg — thème Montagne — « Mountain lake (Unsplash).jpg » — Aleksandra Boguslawska aleksandraboguslawska — licence CC0 — https://commons.wikimedia.org/wiki/File:Mountain_lake_(Unsplash).jpg
+39.jpg — thème Voyage — « Passenger airplane (Unsplash).jpg » — Jordan Sanchez jordaneil — licence CC0 — https://commons.wikimedia.org/wiki/File:Passenger_airplane_(Unsplash).jpg
+40.jpg — thème Animaux — « Walkhaven Dog Park, Johannesburg, South Africa (Unsplash).jpg » — Mpho Mojapelo mpho_mojapelo — licence CC0 — https://commons.wikimedia.org/wiki/File:Walkhaven_Dog_Park,_Johannesburg,_South_Africa_(Unsplash).jpg
+41.jpg — thème Livres — « On the Shelf (Unsplash).jpg » — Jonathan Simcoe jdsimcoe — licence CC0 — https://commons.wikimedia.org/wiki/File:On_the_Shelf_(Unsplash).jpg
+42.jpg — thème Bureau — « Desks and cubicles (Unsplash).jpg » — Crew crew — licence CC0 — https://commons.wikimedia.org/wiki/File:Desks_and_cubicles_(Unsplash).jpg
+43.jpg — thème Numérique — « Hands on a laptop keyboard (Unsplash).jpg » — Fabian Irsara firsara — licence CC0 — https://commons.wikimedia.org/wiki/File:Hands_on_a_laptop_keyboard_(Unsplash).jpg
+44.jpg — thème Marché — « Green shop (Unsplash).jpg » — ja ma ja_ma — licence CC0 — https://commons.wikimedia.org/wiki/File:Green_shop_(Unsplash).jpg
+45.jpg — thème Souvenirs — « Seattle polaroids (Unsplash).jpg » — Nitish Meena nitishm — licence CC0 — https://commons.wikimedia.org/wiki/File:Seattle_polaroids_(Unsplash).jpg
+46.jpg — thème Jardin — « Tomato Garden (Unsplash).jpg » — Elaine Casap ecasap — licence CC0 — https://commons.wikimedia.org/wiki/File:Tomato_Garden_(Unsplash).jpg
+47.jpg — thème Vélo — « Old Bicycle meets Designer (Unsplash).jpg » — Sagar Rana sagarapher — licence CC0 — https://commons.wikimedia.org/wiki/File:Old_Bicycle_meets_Designer_(Unsplash).jpg
+48.jpg — thème Fête — « Happy birthday candles (Unsplash).jpg » — Stephanie McCabe stephaniemccabe — licence CC0 — https://commons.wikimedia.org/wiki/File:Happy_birthday_candles_(Unsplash).jpg
+49.jpg — thème Voiture — « Rows of car headlights (Unsplash).jpg » — Nabeel Syed nabeelsyed — licence CC0 — https://commons.wikimedia.org/wiki/File:Rows_of_car_headlights_(Unsplash).jpg
+50.jpg — thème Bien-être — « Tranquil autumn lake 1 (Unsplash).jpg » — Khürt Williams khurtwilliams — licence CC0 — https://commons.wikimedia.org/wiki/File:Tranquil_autumn_lake_1_(Unsplash).jpg
+
 Portraits des auteurs cités sur la page d'accueil (Wikimedia Commons, réduits ; affichés en noir et blanc par l'appli)
 101.jpg — Albert Londres — « Albert Londres en 1923.jpg » — Unknown 1923 — Public domain — https://commons.wikimedia.org/wiki/File:Albert_Londres_en_1923.jpg
 102.jpg — Beaumarchais — « Pierre-Augustin Caron de Beaumarchais par Jean-Marc Nattier.jpg » — JackyM59 — Public domain — https://commons.wikimedia.org/wiki/File:Pierre-Augustin_Caron_de_Beaumarchais_par_Jean-Marc_Nattier.jpg

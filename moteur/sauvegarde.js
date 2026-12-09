@@ -52,7 +52,9 @@ const Sauve = {
     // L'appli remet un fichier ; elle ne peut pas savoir s'il a vraiment été rangé. Seule une reprise le prouve.
     return s === 'none' ? 'Dans l’application' : s === 'changed' ? `Modifiée depuis la sauvegarde du ${Sauve.when(rec.backup.at)}`
       // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
-      : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}` : `Copie ${rec.backup.how === 'saved' ? 'enregistrée' : rec.backup.how === 'downloaded' ? 'téléchargée' : selon('remise à l’iPhone', 'partagée')} le ${Sauve.when(rec.backup.at)} · à vérifier`;
+      : rec.backup.how === 'restored' ? `Reprise d’un fichier du ${Sauve.when(rec.backup.at)}`
+      // 9 déc. 2026 : copie automatique dans le dossier choisi (Auto, en fin de fichier) : le logiciel l'a écrite lui-même.
+      : rec.backup.how === 'auto' ? `Copie automatique dans « ${rec.backup.dossier || 'votre dossier'} » le ${Sauve.when(rec.backup.at)}` : `Copie ${rec.backup.how === 'saved' ? 'enregistrée' : rec.backup.how === 'downloaded' ? 'téléchargée' : selon('remise à l’iPhone', 'partagée')} le ${Sauve.when(rec.backup.at)} · à vérifier`;
   },
   // Rappel affiché avant de supprimer une interview
   // (l'appli sait qu'un fichier a été remis à l'iPhone, jamais par quel chemin ni s'il est arrivé)
@@ -65,6 +67,7 @@ const Sauve = {
   async init() {
     try { if (navigator.storage && navigator.storage.persist) Sauve.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist()); } catch (e) { Sauve.persisted = null; }
     Sauve.refresh();
+    Auto.init();   // 9 déc. 2026 : copie automatique dans un dossier (Mac), en fin de fichier
   },
   async refresh() {
     if (Sauve.measuring || !Base.db) return;
@@ -260,15 +263,18 @@ Il n'y a pas de document Word dans ce fichier.
     // choisie par l'appli) n'y entre déjà pas : Sauve.clean ne le garde pas. Les empreintes déjà notées (rec.echange) avec l'ancienne
     // règle ne correspondent plus : au pire, une question Garder/Prendre une fois, puis tout repart avec la nouvelle règle.
     delete c.id; delete c.where;
+    delete c.langSure;   // 9 déc. 2026 : gardée par Sauve.clean, mais hors empreinte (les empreintes déjà notées restent valables)
     return c;
   },
   empreinte: rec => Sauve.hash(JSON.stringify(Sauve.canon(rec))),
   // 7 déc. 2026 (demande) : « Sauvegarder une copie » = UN fichier d'interview <base>.<EXT> (iPhone et ordinateur), même avec plusieurs
   // parties, qui contient toute l'interview. Pas de Word dedans (Sauve.fuite ne sert donc plus ici). Les copies d'avant (Word + son) se lisent toujours.
-  async build(rec, withTime = false) {
+  // 9 déc. 2026 : quiet = vrai pour la copie automatique dans un dossier (Auto, plus bas) : rien n'est écrit dans la ligne de progression
+  // de la sauvegarde manuelle.
+  async build(rec, withTime = false, quiet = false) {
     const stamp = Sauve.stamp(rec), hash = Sauve.empreinte(rec), audio = [], entries = [], missing = [];
     for (let k = 0; k < rec.parts.length; k++) {
-      Sauve.progress(`Préparation du son : partie ${k + 1} sur ${rec.parts.length}…`);
+      if (!quiet) Sauve.progress(`Préparation du son : partie ${k + 1} sur ${rec.parts.length}…`);
       const blob = await Sauve.partBlob(rec, k);
       if (!blob) { audio.push({ part: k, file: null }); missing.push(k + 1); continue; }
       const file = `son-${k + 1}.${Sauve.ext(blob.type)}`;
@@ -280,7 +286,7 @@ Il n'y a pas de document Word dans ce fichier.
     const copy = { ...rec }; delete copy.partial; delete copy.backup; delete copy.echange; delete copy.wordBases;   // 7 déc. 2026 (demande) : wordBases (photo du dernier Word exporté) reste sur l’appareil
     const json = JSON.stringify({ format: Sauve.FORMAT, version: Sauve.VERSION, app: 'À Voix Haute', savedAt: Date.now(), hash, parent: rec.echange || null, interview: copy, audio });
     for (const svc of Object.keys(ONLINE)) { const k = keyOf(svc); if (k && json.includes(k)) throw new Error('une clé se trouvait dans les données : sauvegarde annulée par sécurité'); }
-    Sauve.progress('Assemblage du fichier…');
+    if (!quiet) Sauve.progress('Assemblage du fichier…');
     const blob = await Sauve.zip([['LISEZ-MOI.txt', new Blob([Sauve.readme()], { type: 'text/plain;charset=utf-8' })], ['interview.json', new Blob([json], { type: 'application/json' })], ...entries]);
     return { rec, stamp, hash, files: [new File([blob], `${Sauve.base(rec, withTime)}.${Sauve.EXT}`, { type: 'application/zip' })], missing, size: blob.size };
   },
@@ -478,6 +484,7 @@ Il n'y a pas de document Word dans ce fichier.
     if (int(r.heard)) rec.heard = Math.min(int(r.heard), rec.parts.length);
     for (const k of ['joints', 'check']) if (Array.isArray(r[k])) rec[k] = r[k].filter(n => Number.isInteger(n) && n >= 0).slice(0, 500);
     if ([true, 'voix', 'parts'].includes(r.guessed)) rec.guessed = r.guessed;
+    if (r.langSure === true) rec.langSure = true;   // 9 déc. 2026 (relecture Fable) : langue reconnue par le service, gardée à l'export / import (Sauve.fusion la reprend)
     if (MODELS.voice.some(m => m[0] === r.where)) rec.where = r.where;
     set(rec, 'timing', str(r.timing, 200)); set(rec, 'photo', img(r.photo));
     if (r.placeImg && typeof r.placeImg.place === 'string') rec.placeImg = { place: str(r.placeImg.place, 300), src: img(r.placeImg.src), page: Sauve.wiki(r.placeImg.page) };
@@ -845,12 +852,22 @@ Il n'y a pas de document Word dans ce fichier.
       : `<div class="espace"><b>Utilisé par vos interviews</b><span>${Sauve.mo(t)}</span></div>`;
   },
   // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
-  // 9 déc. 2026 (demande) : texte de la sauvegarde sur le Mac, avec un « i » qui donne les exemples.
-  introMac: () => `<div style="padding:14px 16px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire du logiciel. Elles disparaissent seulement si quelqu’un vide cette mémoire de Chrome.<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.chromeInfo ? '<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px"><li>Chrome &gt; Effacer les données de navigation, avec la case « Cookies et autres données des sites » cochée et la période « Toutes les périodes » ;</li><li>ou Réglages de Chrome &gt; Confidentialité &gt; Données des sites, puis suppression des données de alex123berlin.github.io.</li></ul></div>' : ''}<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes sur votre ordinateur.</p></div>`,
+  // 9 déc. 2026 (demande) : texte de la sauvegarde sur le Mac, avec un « i » qui donne les exemples ; police 13,5 px (demande : « trop grosse par rapport au reste »).
+  introMac: () => `<div style="padding:14px 16px;font-size:13.5px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire du logiciel. Elles disparaissent seulement si quelqu’un vide cette mémoire de Chrome.<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.fragile()}${Sauve.chromeInfo ? '<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px"><li>Chrome &gt; Effacer les données de navigation, avec la case « Cookies et autres données des sites » cochée et la période « Toutes les périodes » ;</li><li>ou Réglages de Chrome &gt; Confidentialité &gt; Données des sites, puis suppression des données de alex123berlin.github.io.</li></ul></div>' : ''}${Auto.dispo() ? Auto.bloc() : '<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes sur votre ordinateur.</p>'}</div>`,   // 9 déc. 2026 : Auto.bloc (sauvegarde automatique) remplace la recommandation quand Chrome sait choisir un dossier
+  // 9 déc. 2026 (relecture Fable, M9) : Chrome / Safari a refusé de protéger la mémoire (navigator.storage.persist, Sauve.init) :
+  // une phrase orange de plus sous la première, sans changer les autres textes. Rien quand la réponse est inconnue (null).
+  fragile() {
+    if (Sauve.persisted !== false) return '';
+    // iPhone dans Safari : l'avertissement orange des « 7 jours » dit déjà de sauvegarder ; pas deux lignes orange à la suite.
+    if (PHONE && !(navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches))) return '';
+    const t = PHONE ? 'Safari n’a pas protégé cette mémoire : sauvegardez vos interviews.' : `Chrome n’a pas protégé cette mémoire : s’il manque de place, il peut l’effacer.${Auto.dispo() && !Auto.dossier ? ' Activez la sauvegarde automatique.' : ''}`;
+    return `<p class="small" id="memoire-fragile" style="margin:0 0 8px;color:var(--warn)">${t}</p>`;
+  },
   // 9 déc. 2026 (demande : « les mêmes changements sur l'iPhone ») : même cadre que sur le Mac, phrases pour l'iPhone.
+  // 9 déc. 2026 (demande) : pas de « i » sur l'iPhone.
   introTel: () => {
     const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
-    return `<div style="padding:14px 16px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’appli. ${standalone ? 'Elles disparaissent seulement si quelqu’un supprime l’appli de l’écran d’accueil ou efface ses données.' : 'Elles disparaissent si quelqu’un efface les données de Safari.'}<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.chromeInfo ? `<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px">${standalone ? '<li>appui long sur l’icône d’À Voix Haute, puis « Supprimer l’app ».</li>' : '<li>Réglages &gt; Safari &gt; Effacer historique et données de sites.</li>'}</ul></div>` : ''}${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes en dehors de l’iPhone.</p></div>`;
+    return `<div style="padding:14px 16px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’appli. ${standalone ? 'Elles disparaissent seulement si quelqu’un supprime l’appli de l’écran d’accueil ou efface ses données.' : 'Elles disparaissent si quelqu’un efface les données de Safari.'}</p>${Sauve.fragile()}${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes en dehors de l’iPhone.</p></div>`;
   },
   listCard() {
     const list = Sauve.todo(), busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;
@@ -863,7 +880,8 @@ Il n'y a pas de document Word dans ce fichier.
     // 9 déc. 2026 (demande) : sur le Mac, le texte de la sauvegarde et la liste sont dans un seul cadre ; la liste « Interviews non encore
     // sauvegardées » ne s'ouvre qu'au clic (flèche à droite). Elle reste ouverte pendant une sauvegarde ou quand un message est à lire.
     const ouvert = Sauve.ouvert || busy || wait || !!note;
-    const entete = `${PHONE ? Sauve.introTel() : Sauve.introMac()}<button class="row bkouvrir" data-act="bkOuvrir" aria-expanded="${ouvert}" style="width:100%;border-top:1px solid var(--line)"><span style="text-align:left;flex:1;min-width:0"><b>Interviews non encore sauvegardées</b>${list.length ? '' : `<br><span class="small mut">${Sauve.mine().length ? 'Une copie envoyée pour chacune : à vérifier' : 'Aucune interview enregistrée'}</span>`}</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:var(--acc);transform:rotate(${ouvert ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`;
+      // 9 déc. 2026 (demande) : sauvegarde automatique allumée, la ligne « Interviews non encore sauvegardées » n’apparaît que s’il en reste.
+    const entete = `${PHONE ? Sauve.introTel() : Sauve.introMac()}${!PHONE && Auto.dossier && !(list.length || busy || wait || note) ? '' : `<button class="row bkouvrir" data-act="bkOuvrir" aria-expanded="${ouvert}" style="width:100%;border-top:1px solid var(--line)"><span style="text-align:left;flex:1;min-width:0"><b>Interviews non encore sauvegardées</b>${list.length ? '' : `<br><span class="small mut">${!Sauve.mine().length ? 'Aucune interview enregistrée' : Auto.dossier && Sauve.mine().every(r => r.backup && r.backup.how === 'auto') ? 'Chacune est copiée dans le dossier choisi' : 'Une copie envoyée pour chacune : à vérifier'}</span>`}</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:var(--acc);transform:rotate(${ouvert ? 180 : 0}deg)"><path d="M6 9l6 6 6-6"/></svg></button>`}`;
     return `<div class="card" id="bk-liste">${entete}
     ${ouvert && (list.length || wait || busy || note) ? `${list.map(line).join('')}<div class="bkfoot">${busy ? `<p class="small mut" id="bk-say" style="margin:0">${esc(Sauve.say)}</p>`
       : wait ? `<button class="btn" data-act="bkReady">${Sauve.ready.items.length > 1 ? `Choisir où ranger les ${Sauve.ready.items.length} copies` : 'Choisir où la ranger'}</button>`
@@ -902,6 +920,10 @@ Il n'y a pas de document Word dans ce fichier.
     if (a === 'bkReady') { Sauve.saveReady(); return true; }
     if (a === 'bkOuvrir') { Sauve.ouvert = !Sauve.ouvert; draw(); return true; }
     if (a === 'chromeInfo') { Sauve.chromeInfo = !Sauve.chromeInfo; draw(); return true; }
+    // 9 déc. 2026 (demande) : copie automatique dans un dossier (Auto, en fin de fichier). Chaque geste est un clic : Chrome l'exige.
+    if (a === 'autoSw') { if (Auto.dossier) Auto.arrete(); else Auto.choisir(); return true; }
+    if (a === 'autoAutre') { Auto.choisir(); return true; }
+    if (a === 'autoAcces') { Auto.redonne(); return true; }
     if (a === 'bkAll') { Sauve.fromSettings = true; Sauve.saveAll(); return true; }
     // 7 déc. 2026 (demande) : question sous « Importer un enregistrement », et annulation d'une mise à jour par fichier d'interview.
     if (a === 'importGarder') { Sauve.garder(); return true; }
@@ -952,3 +974,301 @@ Object.assign(Sauve, {
     Sauve.wordBusy = null; draw();
   }
 });
+
+// ---------- Copie automatique dans un dossier (9 déc. 2026, demande) ----------
+// Sur le Mac (Chrome), dans Réglages > Sauvegarde : la personne choisit UNE fois un dossier (iCloud Drive, par exemple) ; ensuite, chaque
+// interview y est recopiée toute seule quelques secondes après chaque enregistrement dans la mémoire du logiciel (Base.save). But : garder les
+// interviews si quelqu'un vide les données de Chrome.
+//  - Le fichier est le même « fichier d'interview » que la sauvegarde manuelle (Sauve.build) : il se reprend avec « Importer un enregistrement ».
+//  - Un fichier par interview, au nom gardé (Auto.copies : identifiant → nom) : réécrit à chaque modification, jamais de doublon. Le nom est
+//    choisi à la première copie. Seul un fichier écrit par ce Mac, et resté tel quel depuis, est remplacé (relecture Fable du 9 déc., B2) :
+//    un fichier d'une autre interview, ou une autre version de la même (venue de l'iPhone, ou changée ailleurs), est gardé ; la copie
+//    d'ici va à côté (« nom (2).zip ») et le cadre Sauvegarde le dit.
+//  - Une interview supprimée dans le logiciel garde sa copie dans le dossier (rien n'y est jamais effacé).
+//  - Jamais pendant un enregistrement, une transcription ou une sauvegarde manuelle (HorsLigne.busy) : la copie attend la fin.
+//  - Après la copie, l'interview est marquée sauvegardée (rec.backup, how 'auto'), comme par la sauvegarde manuelle : elle sort de « Interviews
+//    non encore sauvegardées ». Le « dernier échange » iPhone ↔ Mac (rec.echange) n'est PAS changé : ce fichier n'est pas parti vers l'iPhone.
+//  - Le dossier (FileSystemDirectoryHandle) est gardé dans une petite base à part (« a-voix-haute-dossier »), avec la liste des copies.
+//    Au lancement suivant, Chrome peut demander de redonner l'accès : une ligne et un bouton dans le cadre (le geste exige un clic), jamais
+//    de fenêtre surgissante.
+//  - Navigateur sans choix de dossier (ou AVH_TELECHARGER) : la ligne n'apparaît pas.
+const Auto = {
+  DB: 'a-voix-haute-dossier', DELAI: 30000,   // relecture Fable (9 déc.) : 30 s ; une longue interview est réécrite en entier (et renvoyée par iCloud)
+  dossier: null, acces: 'ok',   // acces : 'ok' | 'redonner' (Chrome demande un clic) | 'perdu' (dossier introuvable)
+  copies: {}, file: new Set(), minuteurs: new Map(), attente: 0, enCours: null, erreur: '', base: null,
+  dispo: () => !PHONE && typeof window.showDirectoryPicker === 'function' && !window.AVH_TELECHARGER && typeof indexedDB !== 'undefined',
+  // ---- petite base à part : 'dossier' (le dossier choisi) et 'copies' ({ id: { nom, emp } }) ----
+  ouvre() {
+    return Auto.base || (Auto.base = new Promise((ok, ko) => {
+      const r = indexedDB.open(Auto.DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => ok(r.result); r.onerror = () => { Auto.base = null; ko(r.error); };
+    }));
+  },
+  async kv(mode, f) {
+    const db = await Auto.ouvre();
+    return new Promise((ok, ko) => { const t = db.transaction('kv', mode), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => ko(t.error); });
+  },
+  lit: k => Auto.kv('readonly', s => s.get(k)),
+  garde: (k, v) => Auto.kv('readwrite', s => v === undefined ? s.delete(k) : s.put(v, k)),
+  async init() {
+    if (!Auto.dispo()) return;
+    try { Auto.dossier = (await Auto.lit('dossier')) || null; Auto.copies = (await Auto.lit('copies')) || {}; } catch (e) { Auto.dossier = null; }
+    if (Auto.dossier) await Auto.verifie();
+    Auto.redessine();
+  },
+  // Sans clic : seulement demander où en est l'accès. 'prompt' = Chrome veut un clic (« Redonner l'accès au dossier »).
+  async verifie() {
+    let p = 'prompt';
+    try { p = await Auto.dossier.queryPermission({ mode: 'readwrite' }); } catch (e) { p = 'prompt'; }
+    Auto.acces = p === 'granted' ? 'ok' : 'redonner';
+    if (Auto.acces === 'ok') Auto.toutes();
+  },
+  emp: rec => Sauve.empreinte(rec),
+  enRetard: rec => { const c = Auto.copies[rec.id]; return !c || c.emp !== Auto.emp(rec); },
+  // Enregistrement ou transcription en cours (pas la copie elle-même, ni une sauvegarde manuelle).
+  occupe: () => !!(Micro.r || (typeof starting !== 'undefined' && starting) || Reel.job),
+  // Marque « sauvegardée » (comme la sauvegarde manuelle) : le dossier a déjà ce contenu. Le dernier échange iPhone ↔ Mac n'est pas touché.
+  marque(rec, c, nomDossier) {
+    const stamp = Sauve.stamp(rec);
+    if (rec.backup && rec.backup.how === 'auto' && rec.backup.stamp === stamp) return;
+    rec.backup = { at: c.at || Date.now(), stamp, how: 'auto', size: c.size || 0, dossier: nomDossier };
+    Base.save(rec).catch(() => {});
+  },
+  toutes() {
+    for (const r of Sauve.mine()) {
+      if (Auto.enRetard(r)) Auto.file.add(r.id);
+      // relecture Fable (9 déc.) : fichier identique déjà dans le dossier (retrouvé par l'inventaire) → marquée sauvegardée quand même
+      else if (Auto.acces === 'ok' && !Sauve.live(r)) Auto.marque(r, Auto.copies[r.id], Auto.dossier.name);
+    }
+    Auto.lance();
+  },
+  // Appelé après chaque Base.save : la copie part DELAI ms après le dernier changement de cette interview (les changements rapprochés sont regroupés).
+  // Changement fait pendant un enregistrement ou une transcription : la copie part dès que c'est fini (Auto.guette), sans attendre DELAI.
+  apres: new Set(), guetteur: 0,
+  vu(i) {
+    if (!Auto.dossier || !i || !Number.isFinite(i.id) || !(i.parts && i.parts.length) || !Auto.enRetard(i)) return;   // déjà à jour dans le dossier (par ex. la marque « sauvegardée » posée après la copie)
+    clearTimeout(Auto.minuteurs.get(i.id));
+    Auto.minuteurs.set(i.id, setTimeout(() => { Auto.minuteurs.delete(i.id); Auto.file.add(i.id); Auto.lance(); }, Auto.DELAI));
+    if (Auto.occupe()) { Auto.apres.add(i.id); Auto.guette(); }
+  },
+  guette() {
+    if (Auto.guetteur) return;
+    Auto.guetteur = setInterval(() => {
+      if (Auto.occupe()) return;
+      clearInterval(Auto.guetteur); Auto.guetteur = 0;
+      for (const id of Auto.apres) { clearTimeout(Auto.minuteurs.get(id)); Auto.minuteurs.delete(id); Auto.file.add(id); }
+      Auto.apres.clear(); Auto.lance();
+    }, 2000);
+  },
+  async lance() {
+    if (Auto.enCours || !Auto.dossier || Auto.acces !== 'ok' || !Auto.file.size) return;
+    if (HorsLigne.busy()) { clearTimeout(Auto.attente); Auto.attente = setTimeout(Auto.lance, 3000); return; }   // enregistrement, transcription, sauvegarde : plus tard
+    const id = Auto.file.values().next().value; Auto.file.delete(id);
+    const d = DATA.find(x => x.rec && x.rec.id === id), rec = d && d.rec;
+    if (rec && rec.parts.length && !Sauve.live(rec) && Auto.enRetard(rec)) {
+      Auto.enCours = rec.meta[1]; Auto.redessine(true);
+      try { await Auto.copie(rec); } finally { Auto.enCours = null; }
+      Auto.redessine();
+    }
+    Auto.lance();
+  },
+  // Messages d'échec, par interview (relecture Fable : celui d'une interview n'est pas effacé par la copie réussie d'une autre).
+  erreurs: {},
+  async copie(rec) {
+    const dossier = Auto.dossier, id = rec.id, titre = rec.meta[1];
+    const dit = (t, liste) => { Auto.erreurs[id] = { titre, t, liste }; };   // liste : la raison courte, reprise dans la ligne orange de la liste (Auto.pause)
+    const raison = e => e && e.name === 'QuotaExceededError' ? 'le disque est plein' : (e && e.message) || 'erreur inconnue';
+    // 1. Préparer le fichier (lecture du son dans la mémoire du logiciel). Une erreur ici ne dit rien du dossier.
+    let item;
+    try { item = await Sauve.build(rec, false, true); }
+    catch (e) { if (dossier === Auto.dossier) /ni son ni texte/.test((e && e.message) || '') ? dit(`« ${titre} » : il manque le son : la copie du dossier n’a pas été remplacée.`, 'son manquant') : dit(`La copie de « ${titre} » n’a pas pu être préparée (${raison(e)}). Elle sera réessayée à sa prochaine modification.`, raison(e)); return; }
+    if (dossier !== Auto.dossier) return;
+    // relecture Fable (9 déc.) : un son manquant ne remplace jamais une bonne copie, et l'interview n'est pas marquée sauvegardée.
+    // M10 : sauf la DERNIÈRE partie, de moins de 3 s (micro coupé juste après un changement de partie) : copiée quand même, sans ce son, et dit.
+    const n = rec.parts.length, courte = n > 1 && item.missing.length === 1 && item.missing[0] === n && ((rec.parts[n - 1] || {}).ms || 0) < 3000;
+    if (item.missing.length && !courte) { Auto.erreurs[id] = { titre, t: `« ${titre} » : il manque le son de la partie ${item.missing.join(', ')} : la copie du dossier n’a pas été remplacée.`, liste: 'son manquant' }; return; }
+    // Un enregistrement ou une transcription a démarré pendant la préparation : la copie attend la fin.
+    if (Auto.occupe()) { Auto.file.add(id); return; }
+    // 2. Écrire dans le dossier. Chrome écrit d'abord à côté, puis remplace le fichier d'un coup à la fermeture : une copie coupée
+    //    (abort) ne remplace rien. Si un enregistrement démarre pendant l'écriture, elle est abandonnée et reprise après.
+    // B2 (relecture Fable, 9 déc.) : seul un fichier écrit ici, et resté tel quel, est remplacé (Auto.nom, Auto.intact) ; sinon, à côté.
+    let nom, autre = '', w = null, coupe = false, guet = 0;
+    const avant = Auto.copies[id];
+    try {
+      ({ nom, autre } = await Auto.nom(rec, dossier, item.hash));
+      w = await (await dossier.getFileHandle(nom, { create: true })).createWritable();
+      guet = setInterval(() => { if (Auto.occupe() && !coupe) { coupe = true; w.abort().catch(() => {}); } }, 300);
+      await w.write(item.files[0]);
+      if (coupe || Auto.occupe()) throw new DOMException('enregistrement démarré', 'AbortError');
+      await w.close();
+    } catch (e) {
+      clearInterval(guet);
+      if (w && !coupe) await w.abort().catch(() => {});
+      if (dossier !== Auto.dossier) return;
+      if (coupe || (e && e.name === 'AbortError')) { Auto.file.add(id); return; }   // reprise après l'enregistrement
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) { Auto.acces = 'redonner'; Auto.file.add(id); }
+      else if (e && e.name === 'NotFoundError') { Auto.acces = 'perdu'; Auto.file.add(id); }
+      else Auto.erreurs[id] = { titre, t: `La copie de « ${titre} » n’a pas pu être écrite (${raison(e)}). Elle sera réessayée à sa prochaine modification.`, liste: raison(e) };
+      return;
+    }
+    clearInterval(guet);
+    if (dossier !== Auto.dossier) return;   // dossier changé ou copie arrêtée pendant l'écriture
+    // B2 : la marque de ce qu'on a écrit (empreinte, taille, date du fichier) : c'est elle qui permet de le remplacer la fois suivante.
+    let mod = 0;
+    try { mod = (await (await dossier.getFileHandle(nom)).getFile()).lastModified; } catch (e) { mod = 0; }
+    const garde = autre || (avant && avant.autre) || '';
+    Auto.copies[id] = { nom, emp: item.hash, at: Date.now(), size: item.size, mod, ecrit: true, ...(garde ? { autre: garde } : {}) };
+    await Auto.garde('copies', Auto.copies).catch(() => {});
+    delete Auto.erreurs[id];
+    if (courte) Auto.erreurs[id] = { titre, t: `« ${titre} » a été copiée sans sa dernière partie : moins de 3 secondes, sans son.` };   // M10 : dit dans Réglages, pas dans la liste
+    // Marquée sauvegardée seulement si elle n'a pas changé pendant la copie (sinon une nouvelle copie suit).
+    if (Sauve.stamp(rec) === item.stamp) Auto.marque(rec, Auto.copies[id], dossier.name);
+  },
+  // Nom du fichier : celui de la copie précédente, s'il peut être remplacé (Auto.intact) ; sinon <sujet>_<date>_<heure>.zip, ou « … (2).zip »
+  // si ce nom est pris. Rend { nom, autre } : `autre` = le fichier de la même interview, gardé parce qu'il n'est pas (ou plus) celui écrit ici.
+  // B2 (relecture Fable, 9 déc.) : avant, un fichier de la même interview trouvé dans le dossier était remplacé sans savoir lequel était le
+  // plus récent (cas : texte corrigé sur l'iPhone, rangé dans iCloud, puis la même interview sans texte copiée depuis le Mac).
+  async nom(rec, d, hash) {
+    const c = Auto.copies[rec.id];
+    if (c && c.nom && await Auto.intact(c, d, hash)) return { nom: c.nom, autre: '' };
+    let autre = c && c.nom ? c.nom : '';
+    const pris = new Set(Object.values(Auto.copies).flatMap(v => [v.nom, v.autre]).filter(Boolean)), base = Sauve.base(rec, true);
+    for (let k = 1; ; k++) {
+      const n = `${base}${k > 1 ? ` (${k})` : ''}.${Sauve.EXT}`;
+      if (pris.has(n)) continue;
+      let f;
+      try { f = await (await d.getFileHandle(n)).getFile(); } catch (e) { if (e && e.name === 'NotFoundError') return { nom: n, autre }; if (e && e.name === 'TypeMismatchError') continue; throw e; }
+      if (f.size === 0) return { nom: n, autre };     // 9 déc. 2026 (relecture Fable) : un fichier vide laissé par une 1re copie abandonnée est repris
+      const doc = await Auto.litDoc(f);
+      if (doc && doc.id === rec.id) { if (doc.hash === hash) return { nom: n, autre }; if (!autre) autre = n; }   // la même interview : identique → reprise ; différente → gardée
+    }
+  },
+  // B2 : le fichier de la copie précédente peut-il être remplacé ? Oui s'il a disparu (recréé), s'il est vide, s'il a déjà le contenu à écrire,
+  // ou s'il a été écrit ici (c.ecrit ; `size` pour les copies d'avant cette règle) et n'a pas changé depuis : même date et même taille, ou à
+  // défaut même empreinte. Un fichier seulement trouvé dans le dossier, ou changé ailleurs depuis notre écriture : jamais remplacé.
+  async intact(c, d, hash) {
+    let f;
+    try { f = await (await d.getFileHandle(c.nom)).getFile(); } catch (e) { if (e && e.name === 'NotFoundError') return true; if (e && e.name === 'TypeMismatchError') return false; throw e; }
+    if (f.size === 0) return true;
+    const ici = !!(c.ecrit || Number.isFinite(c.size));
+    if (ici && c.mod && f.lastModified === c.mod && f.size === c.size) return true;
+    const doc = await Auto.litDoc(f);
+    return !!doc && (doc.hash === hash || (ici && doc.hash === c.emp));
+  },
+  // Identifiant, empreinte et date d'un fichier d'interview (seulement la fin du .zip et interview.json sont lus) ; null sinon.
+  async litDoc(f) {
+    try { const z = await Sauve.unzip(f), doc = JSON.parse(await z['interview.json'].blob.text());
+      return doc && doc.format === Sauve.FORMAT && doc.interview && Number.isFinite(doc.interview.id) ? { id: doc.interview.id, hash: doc.hash, at: Number.isFinite(doc.savedAt) ? doc.savedAt : 0 } : null; } catch (e) { return null; }
+  },
+  // Dossier déjà utilisé (choisi de nouveau, ou après un vidage de Chrome) : ses fichiers d'interview sont repérés, pour réécrire les mêmes.
+  // B2 : un fichier identique à l'interview d'ici compte comme écrit ici (il pourra être remplacé tant qu'il ne change pas ailleurs) ;
+  // un fichier différent est seulement « trouvé » : il ne sera jamais remplacé.
+  async inventaire(d) {
+    const copies = {}, ici = new Map(Sauve.mine().map(r => [r.id, Auto.emp(r)]));
+    try {
+      for await (const [n, h] of d.entries()) {
+        if (h.kind !== 'file' || !n.endsWith('.' + Sauve.EXT)) continue;
+        try { const f = await h.getFile(), doc = await Auto.litDoc(f);
+          if (!doc) continue;
+          const pareil = ici.get(doc.id) === doc.hash;
+          if (!copies[doc.id] || (pareil && !copies[doc.id].ecrit)) copies[doc.id] = pareil ? { nom: n, emp: doc.hash, at: doc.at, size: f.size, mod: f.lastModified, ecrit: true } : { nom: n, emp: doc.hash, at: doc.at };
+        } catch (e) { /* pas un fichier d'interview */ }
+      }
+    } catch (e) { /* dossier illisible : tout sera copié */ }
+    return copies;
+  },
+  // Clic sur l'interrupteur (éteint) ou « Choisir un autre dossier » : la fenêtre du Mac pour choisir un dossier.
+  async choisir() {
+    let d;
+    try { d = await window.showDirectoryPicker({ id: 'avh-copie-auto', mode: 'readwrite', startIn: 'documents' }); }
+    catch (e) { if (!(e && e.name === 'AbortError')) { Auto.erreur = 'Le dossier n’a pas pu être choisi : ' + ((e && e.message) || 'erreur inconnue') + '.'; draw(); } return; }   // fenêtre fermée : rien ne change
+    for (const t of Auto.minuteurs.values()) clearTimeout(t);
+    Auto.minuteurs.clear(); Auto.file.clear();
+    // relecture Fable (9 déc.) : le nouveau dossier n'est posé qu'une fois ses fichiers repérés (sinon une copie partirait avec l'ancienne liste).
+    const copies = await Auto.inventaire(d);
+    Auto.dossier = d; Auto.acces = 'ok'; Auto.erreur = ''; Auto.erreurs = {}; Auto.refus = false; Auto.copies = copies;
+    try { await Auto.garde('dossier', d); await Auto.garde('copies', Auto.copies); }
+    catch (e) { Auto.erreur = 'Le logiciel n’a pas pu retenir ce dossier : il faudra le choisir de nouveau au prochain lancement.'; }
+    draw();
+    Auto.toutes();
+  },
+  async arrete() {
+    for (const t of Auto.minuteurs.values()) clearTimeout(t);
+    Auto.minuteurs.clear(); Auto.file.clear(); clearTimeout(Auto.attente);
+    Auto.dossier = null; Auto.acces = 'ok'; Auto.erreur = ''; Auto.erreurs = {}; Auto.refus = false; Auto.copies = {};
+    await Auto.garde('dossier').catch(() => {}); await Auto.garde('copies').catch(() => {});
+    draw();
+  },
+  // Clic sur « Redonner l'accès au dossier » : Chrome montre sa propre demande d'autorisation (elle exige ce clic).
+  // relecture Fable (9 déc.) : refus (par la personne, ou par Chrome sans rien demander) → message dit, au lieu de rien.
+  refus: false,
+  async redonne() {
+    if (!Auto.dossier) return;
+    let p = 'denied';
+    try { p = await Auto.dossier.requestPermission({ mode: 'readwrite' }); } catch (e) { p = 'denied'; }
+    Auto.acces = p === 'granted' ? 'ok' : 'redonner'; Auto.refus = p !== 'granted';
+    draw();
+    if (Auto.acces === 'ok') Auto.toutes();
+  },
+  // Redessine les Réglages s'ils sont à l'écran ; la liste des interviews seulement si la ligne « en pause » change.
+  // Jamais pendant une saisie ni devant une fenêtre.
+  vuPause: '',
+  redessine(seul) {
+    const el = document.getElementById('auto-etat');
+    if (seul && el) { el.textContent = Auto.etat(); return; }
+    const a = document.activeElement, libre = !S.sheet && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)), pause = Auto.pause();
+    const change = pause !== Auto.vuPause; Auto.vuPause = pause;
+    if (libre && (pageGauche() === 'settings' || (change && pageGauche() === 'home'))) draw();
+    else if (el) el.textContent = Auto.etat();
+  },
+  // « il y a 2 min » ; au-delà d'une heure, l'heure (aujourd'hui) ou la date.
+  depuis(at) {
+    const m = Math.floor((Date.now() - at) / 60000);
+    if (m < 1) return 'il y a moins d’une minute';
+    if (m < 60) return `il y a ${m} min`;
+    return new Date(at).toDateString() === new Date().toDateString() ? `aujourd’hui à ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : `le ${Sauve.when(at)}`;
+  },
+  etat() {
+    if (Auto.enCours) return `Copie en cours : « ${Auto.enCours} »…`;
+    const at = Math.max(0, ...Object.values(Auto.copies).map(c => c.at || 0));
+    if (Auto.file.size || Auto.minuteurs.size) return 'Copie en attente…';
+    return at ? `Dernière copie : ${Auto.depuis(at)}.` : '';
+  },
+  // Échecs encore valables (interviews toujours dans le logiciel), un par interview.
+  echecs: () => Object.entries(Auto.erreurs).filter(([id]) => DATA.some(d => d.rec && d.rec.id === +id)).map(([, v]) => v.t),
+  // B2 : une copie différente de la même interview était déjà dans le dossier : elle est gardée, celle d'ici est rangée à côté.
+  gardees: () => Object.entries(Auto.copies).filter(([, v]) => v.autre).map(([id]) => DATA.find(d => d.rec && d.rec.id === +id)).filter(Boolean)
+    .map(d => `Une copie différente de « ${d.rec.meta[1]} » existe déjà dans le dossier : elle est gardée ; la copie de ce Mac est rangée à côté. Pour reprendre l’autre : « Importer un enregistrement ».`),
+  // 9 déc. 2026 (demande : « propose d'activer sauvegarde automatique ou pas […] avec un bouton ») : remplace, dans le cadre Sauvegarde du Mac
+  // (Sauve.introMac), la phrase de recommandation. Éteinte : recommandation + bouton bleu. Allumée : phrase, état, « Changer de dossier » · « Arrêter ».
+  bloc() {
+    const err = Auto.erreur && !Auto.dossier ? `<p class="small" style="margin:8px 0 0;color:var(--warn)">${esc(Auto.erreur)}</p>` : '';
+    if (!Auto.dossier) return `<div id="auto-dossier"><p style="margin:0 0 10px">Nous vous recommandons d’activer la sauvegarde automatique : chaque interview est recopiée toute seule dans un dossier de votre Mac.</p><button class="btn" data-act="autoSw">Activer la sauvegarde automatique</button>${err}</div>`;
+    const nom = esc(Auto.dossier.name), orange = t => `<p class="small" style="margin:6px 0 0;color:var(--warn)">${esc(t)}</p>`;
+    const etat = Auto.acces === 'redonner'
+      ? `<p class="small" style="margin:0 0 8px;color:var(--warn)">Accès au dossier à redonner : Chrome le demande après avoir été quitté. En attendant, rien n’y est copié.</p>${Auto.refus ? orange('Chrome n’a pas donné l’accès. Cliquez de nouveau et choisissez « Autoriser » ; si Chrome ne demande rien, choisissez de nouveau le dossier avec « Changer de dossier ».') : ''}<button class="btn soft" data-act="autoAcces" style="margin-top:8px">Redonner l’accès au dossier</button>`
+      : Auto.acces === 'perdu'
+        ? `<p class="small" style="margin:0;color:var(--warn)">Le dossier « ${nom} » est introuvable (déplacé ou supprimé ?) : rien n’y est copié. Choisissez-en un autre avec « Changer de dossier ».</p>`
+        : `<p class="small mut" id="auto-etat" role="status" style="margin:0">${esc(Auto.etat())}</p>`;
+    const echecs = [...(Auto.erreur ? [Auto.erreur] : []), ...Auto.echecs(), ...Auto.gardees()].map(orange).join('');
+    return `<div id="auto-dossier"><p style="margin:0 0 6px">Sauvegarde automatique activée : vos interviews sont recopiées dans le dossier « ${nom} ».</p>${etat}${echecs}<p class="small mut" style="margin:8px 0 0">Une interview supprimée ici garde sa copie dans le dossier. Pour la reprendre : « Importer un enregistrement ».</p><p class="small" style="margin:8px 0 0"><button class="textlink" data-act="autoAutre">Changer de dossier</button> · <button class="textlink" data-act="autoSw">Arrêter</button></p></div>`;
+  },
+  // relecture Fable (9 déc.), B3 : hors Réglages, une ligne orange en haut de la liste des interviews (Mac) quand la copie est en pause,
+  // pour qu'on ne se croie pas sauvegardé. Pas de fenêtre.
+  // relecture Fable (9 déc.), M10 et échec d'écriture (disque plein…) : aussi une ligne par interview non copiée, avec la raison courte.
+  pause() {
+    if (!Auto.dispo() || !Auto.dossier) return '';
+    if (Auto.acces === 'ok') {
+      const l = Object.entries(Auto.erreurs).map(([id, v]) => [DATA.find(d => d.rec && d.rec.id === +id), v]).filter(([d, v]) => d && v.liste)
+        .map(([d, v]) => `<span>Sauvegarde automatique : « ${esc(d.rec.meta[1])} » n’a pas pu être copiée (${esc(v.liste)}).</span>`);
+      return l.length ? `<div class="autopause" id="auto-pause" role="status">${l.join('')}<button class="textlink" data-go="settings">Ouvrir les Réglages</button></div>` : '';
+    }
+    return Auto.acces === 'redonner'
+      ? `<div class="autopause" id="auto-pause" role="status"><span>Sauvegarde automatique en pause : accès au dossier à redonner.</span><button class="btn soft" data-act="autoAcces">Redonner l’accès au dossier</button></div>`
+      : `<div class="autopause" id="auto-pause" role="status"><span>Sauvegarde automatique en pause : dossier introuvable.</span><button class="textlink" data-go="settings">Ouvrir les Réglages</button></div>`;
+  }
+};
+// Chaque interview écrite dans la mémoire du logiciel est signalée à la copie automatique (rien ne se passe si elle est éteinte).
+// Relecture Fable (9 déc.), B-1 : le 2e argument (délai maximal, Base.LIMITE) est transmis, sinon les écritures de l'enregistrement n'en avaient plus.
+{ const ecrit = Base.save; Base.save = (i, ms) => { const p = ecrit(i, ms); p.then(() => Auto.vu(i), () => {}); return p; }; }
