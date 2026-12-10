@@ -534,7 +534,7 @@ const Sauve = {
     const rec = { id: r.id, meta: [0, 1, 2].map(k => str(r.meta[k], 500) || ['À préciser : interlocuteur', 'Interview reprise', 'À préciser : lieu'][k]), names,
       parts: r.parts.map((p, k) => ({ type: /^audio\/[\w.+-]+(;\s*codecs=[\w.,"-]+)?$/.test(p && p.type) ? p.type : 'audio/mp4', ms: num(p && p.ms) || 0, bytes: audio[k].file ? audio[k].size : 0 })),
       ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: /^[a-z]{2,20}$/.test(r.lang || '') ? r.lang : 'french',   /* 8 déc. 2026, soir : allemand, italien… gardés */ ai: {}, done: true };
-    for (const k of ['resume', 'titre', 'citations', 'question']) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };   // 9 déc. 2026 (demande) : les clés de l'ancien TASKS (écran « Analyse » supprimé, moteur/ecrans.js) ; les résultats gardés restent lus
+    for (const k of ['resume', 'titre', 'citations', 'question']) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60), ...(num(r.ai[k].at) ? { at: r.ai[k].at } : {}) };   // 9 déc. 2026 (demande) : les clés de l'ancien TASKS (écran « Analyse » supprimé, moteur/ecrans.js) ; les résultats gardés restent lus
     if (int(r.combien) >= 1 && r.combien <= 6) rec.combien = r.combien;
     if (int(r.marksFaits)) rec.marksFaits = Math.min(r.marksFaits, rec.marks.length);   // 5 déc. 2026 : moments déjà devenus chapitres (pas recréés)
     if (r.fav) rec.fav = true; if (r.ready) rec.ready = true;
@@ -966,7 +966,7 @@ const Sauve = {
     if (a === 'bkOne' && rec && el.dataset.valider && !el.dataset.way) { Sauve.note = Sauve.CHOISIR; Sauve.noteId = rec.id; draw(); return true; }
     if (a === 'bkOne' && rec && (PHONE ? ICI() : ICI() || INTERVIEW(pageDroite())) && !S.sheet && !el.dataset.way) {
       if (Sauve.working) return true;
-      S.copie = rec.id; S.choix = null; Sauve.pick = Sauve.pick0(rec); Sauve.ready = null; Sauve.note = ''; draw(); return true;
+      S.copie = rec.id; S.choix = null; Sauve.pick = null; Sauve.ready = null;   /* 10 déc. 2026 (maquette options-resumer, validée) : rien de coché à l’ouverture ; une ligne touchée fait venir « Valider la sauvegarde » */ Sauve.note = ''; draw(); return true;
     }
     if (a === 'bkClose') { S.choix = null; S.copie = 0; Sauve.pick = null; Sauve.ready = null; Sauve.note = ''; draw(); return true; }
     if (a === 'bkOne' && rec) {
@@ -1021,7 +1021,7 @@ Object.assign(Sauve, {
     // Garde : le texte ajouté par l'appli (en-tête) ne nomme aucun service ; ce que la personne a écrit (sujet, lieu, noms, texte) est mis de côté.
     let ajoute = text.intro; for (const v of rec.meta) if (v) ajoute = ajoute.split(v).join('');
     if (Sauve.SERVICES.test(ajoute)) throw new Error('l’en-tête du Word nommait un service : export annulé par sécurité');
-    return new File([Fichiers.docx(rec.meta[1], text.intro, text.segs, rec.names, date, rec.journaliste)], `${Sauve.base(rec, double)}_1-texte.docx`,
+    return new File([Fichiers.docx(rec.meta[1], text.intro, text.segs, rec.names, date, rec.journaliste, rec.ai)], `${Sauve.base(rec, double)}_1-texte.docx`,
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   },
   async exportWord(rec) {

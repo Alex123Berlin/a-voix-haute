@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Seules adresses que la page a le droit de joindre : Groq, ElevenLabs, Wikipédia (photo du lieu), jsdelivr et Hugging Face (outils et modèles). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.groq.com https://api.elevenlabs.io https://fr.wikipedia.org https://*.wikimedia.org https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.groq.com https://api.anthropic.com https://api.elevenlabs.io https://fr.wikipedia.org https://*.wikimedia.org https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -50,7 +50,7 @@ h3{font-size:12px;font-weight:600;color:var(--mut);margin:18px 2px 8px;text-tran
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}
 .fab{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);background:var(--rec);color:#fff!important;border-radius:40px;padding:15px 26px;font-weight:700;display:flex;gap:10px;align-items:center;box-shadow:0 10px 26px #ef5b4c66;white-space:nowrap}
 .fab i{width:12px;height:12px;border-radius:50%;background:#fff}
-.sheet{position:absolute;inset:-50px 0 0;background:#14122066;display:flex;align-items:flex-end;z-index:8}
+.sheet{position:absolute;inset:-50px 0 0;background:#14122066;display:flex;align-items:flex-end;z-index:35}
 .sheet>div{background:var(--bg);width:100%;border-radius:28px 28px 0 0;padding:12px 20px 28px;max-height:88%;overflow:auto}
 .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);width:100%;text-align:left}.row:last-child{border:0}
@@ -433,6 +433,7 @@ body.bureau{padding:0;background:var(--bg)}body.bureau #stage{display:block;min-
 /* Rien d'ouvert : la colonne de droite le dit. */
 .videdroite{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;color:var(--mut);text-align:center}
 .menuopt .duo{display:flex;gap:8px;align-items:stretch}.menuopt .duo .btn{flex:1;min-width:0;margin:0!important;display:flex;align-items:center;justify-content:center}   /* 8 déc. 2026 : [Exporter en Word] [Envoyer vers votre iPhone] ; 10 déc. : même hauteur (iPhone : texte sur 2 lignes) */
+.feuille{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:31;max-height:55vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-radius:18px;box-shadow:0 8px 30px #0000003d,0 0 0 1px var(--line)}.menuopt>.feuille{left:0;right:0}.retour>.feuille{left:20px;right:20px;bottom:calc(100% - 2px)}.feuilletitre{display:block;padding:14px 16px 12px;font:700 18px/1.25 Georgia,serif;color:var(--ink);border-bottom:1px solid var(--line)}.feuille #copie,.feuille #choix{margin-top:0!important}.feuille .card{box-shadow:none;border-radius:0;background:none}.feuille>#choix>.card+.card{border-top:1px solid var(--line)}.feuille p.remplace,.feuille #copie>p,.feuille .card.pad{margin:10px 16px!important}.feuille .card.pad{margin:0!important;padding:14px 16px}   /* 10 déc. 2026 (maquette options-resumer, validée) : la feuille des choix, posée juste au-dessus des boutons du bas ; défile seule au-delà de 55 % de l’écran */
 .videdroite .mark{color:var(--ink);opacity:.9}.videdroite b{font:700 21px/1.2 Georgia,serif;color:var(--ink)}
 .scroll>.fiche .casebox:has(>section.on .field){overflow:visible}.scroll>.fiche .casebox:has(>section.on .field)>section:not(.on){display:none}.scroll>.fiche .casebox .field{min-height:38px;padding:0 14px}.scroll>.fiche .casebox .field.saisie{padding-right:94px}
 /* 7 déc. 2026 (demande) : iPhone tourné en paysage. Une page web ne peut pas bloquer l'orientation sur iPhone ; on affiche donc ce message
@@ -883,7 +884,7 @@ process:()=>`${nav('home',`<button class="round" data-act="discard" aria-label="
  <div class="card" style="text-align:left">${[['✓','Audio enregistré'],['…','Transcription'],['○','Distinction des voix'],['○','Traduction de l’anglais']].map(r=>`<div class="row" style="justify-content:flex-start"><b style="color:var(--acc);width:16px">${r[0]}</b>${r[1]}</div>`).join('')}</div><p class="small mut" style="margin-top:12px">Durée fictive : la vitesse réelle reste à mesurer.</p></div><div class="bottom" style="display:flex;flex-direction:column;gap:8px"><button class="btn soft" data-go="text">Voir le résultat (exemple)</button></div>`,
 text:()=>{const d=DATA[S.cur], rec=d.rec||Reel.demoRec(), isLong=!d.rec&&S.segs.length>40
  return `<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}"></label></div>
- <div class="tete ${Reel.choisit(rec)?'seule':''}"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${d.rec?'':'<b style="background:#171410;color:#fff;border-radius:2px;padding:1px 5px;margin-right:6px;font-size:9.5px;letter-spacing:.5px">DÉMO</b>'}${esc(d[1])}</span>${d[0].startsWith('À préciser')?'':`<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${relue(d.rec?d.rec.ready:d[6]=='prête')}</div></div>${d.rec&&!Reel.choisit(rec)?Reel.player(d.rec):''}${Reel.ouvert(rec)}${d.rec?Reel.tools(d.rec):''}</div>${Reel.choisit(rec)?'':trouve()}
+ <div class="tete"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${d.rec?'':'<b style="background:#171410;color:#fff;border-radius:2px;padding:1px 5px;margin-right:6px;font-size:9.5px;letter-spacing:.5px">DÉMO</b>'}${esc(d[1])}</span>${d[0].startsWith('À préciser')?'':`<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${relue(d.rec?d.rec.ready:d[6]=='prête')}</div></div>${d.rec?Reel.player(d.rec):''}${Reel.ouvert(rec)}${d.rec?Reel.tools(d.rec):''}</div>${Reel.choisit(rec)?'':trouve()}
  <div class="reader">${Reel.choisit(rec)?'':outils()+chapNav()}${isLong?'<div class="rail" id="rail"><b></b></div>':''}<button class="up jump top" data-act="top">↑ Début</button><button class="up jump" data-act="bottom">↓ Fin</button><div class="scroll ${isLong?'long':''}" id="read" style="margin-top:2px">${segs()}</div></div>
  ${Reel.pied(rec)}${S.modif&&!Reel.choisit(rec)?barreModif():''}${Reel.retour(rec)}${tabs('home')}`},
 settings:()=>`<div class="scroll"><h1 style="margin-top:6px">Réglages</h1><div class="center" style="margin-top:16px">${ART.safe}<h2 style="margin-top:8px">Tout reste sur l’iPhone</h2><p class="small mut">Un fichier ne sort que lorsque vous l’envoyez.</p></div>
@@ -1252,6 +1253,7 @@ draw()
 <script src="moteur/sauvegarde.js"></script>
 <script src="moteur/ecrans.js"></script>
 <script src="moteur/voix.js"></script>
+<script src="moteur/resume.js"></script>
 <script>
 // Dernier contrôle : tout est chargé ? Sinon l'appli se bloque et le dit, au lieu de laisser croire qu'elle enregistre.
 // 8 déc. 2026 (relecture) : le mode Avion n'est cité que sur l'iPhone (PHONE vient de moteur/ecrans.js, qui peut manquer ici).

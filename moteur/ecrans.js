@@ -979,18 +979,28 @@ const ouvre = rec => S.copie === rec.id || !!(S.choix && S.choix.id === rec.id);
 // toujours visible tout en bas, ramène les deux.
 // 4 déc. 2026 (demande) : le bouton qui valide est toujours là, au-dessus de « Revenir en arrière », quel que soit le choix (gris tant que rien
 // n'est choisi). Toucher un choix le coche, sans changer sa forme. Seule la question « combien de personnes » (Groq) répond d'un appui.
-const valider = rec => S.copie === rec.id ? Sauve.valider(rec) : S.choix.t === 'choix' ? `<button class="btn" data-act="lancer" ${S.choix.where ? '' : 'disabled'}>Lancer la transcription</button>` : '';
+const valider = rec => S.copie === rec.id ? Sauve.valider(rec) : S.choix.t === 'choix' ? `<button class="btn" data-act="lancer" ${S.choix.where ? '' : 'disabled'}>Valider la ${rec.segs.length && !S.choix.suite ? 're' : ''}transcription</button>` : '';
 // 5 déc. 2026 (demandes) : un ✓ vert à droite de « Supprimer », d'« Options » et de « Revenir en arrière », toujours à la même place.
 // Quelque chose est ouvert : il le referme. Tout est fermé : il ramène à la liste des interviews.
 const COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';
 const coche = ouvert => `<button class="valide" ${ouvert ? 'data-act="valide"' : 'data-go="home"'} aria-label="Valider">${COCHE}</button>`;
 // Version 16 (demande) : le menu « Options » s’ouvre EN SUPERPOSITION, ancré juste au-dessus de [Options] [✓], qui ne bougent pas et ne changent
 // pas de taille ; rien d’autre dans la page ne bouge. Un toucher en dehors (ou sur Options) le referme (prototype.html, écouteur des appuis).
-const menuOpt = (o, items) => `<div class="valrang menuancre">${o ? `<div class="menuopt" role="group" aria-label="Options">${items}</div>` : ''}<button class="btn options" data-act="options" aria-expanded="${o}">Options</button>${coche(o)}</div>`;
-const retour = rec => Reel.choisit(rec) ? `<div class="retour">${valider(rec)}<div class="valrang"><button class="btn soft" data-act="bkClose">Revenir en arrière</button>${coche(true)}</div></div>` : '';
+// 10 déc. 2026 (maquette options-resumer, validée) : `haut` = la feuille des choix (Exporter, Transcrire), posée juste au-dessus des boutons.
+const menuOpt = (o, items, haut = '') => `<div class="valrang menuancre">${o ? `<div class="menuopt" role="group" aria-label="Options">${haut}${items}</div>` : ''}<button class="btn options" data-act="options" aria-expanded="${o}">Options</button>${coche(o)}</div>`;
+// 10 déc. 2026 (maquette options-resumer) : tant qu'aucune ligne n'est choisie, les boutons du menu restent ([Transcrire|Exporter] [Supprimer]) ;
+// une ligne choisie (ou une copie en préparation, ou la question du nombre de personnes) les remplace par [Valider…] [Revenir en arrière].
+const pris = rec => S.copie === rec.id ? !!(Sauve.pick || Sauve.attend(rec) || Sauve.working === rec.id) : !!(S.choix && S.choix.id === rec.id && (S.choix.where || S.choix.t === 'combien'));
+const feuille = rec => { if (!Reel.choisit(rec)) return ''; const k = S.choix, copie = S.copie === rec.id;
+  const titre = copie ? 'Choisissez le mode d’exportation' : k.t === 'combien' ? '' : `Choisissez le mode de ${rec.segs.length && !k.suite ? 're' : ''}transcription`;
+  return `<div class="feuille" role="group" aria-label="${titre || 'Transcription'}">${titre ? `<b class="feuilletitre">${titre}</b>` : ''}${copie ? Sauve.inline(rec) : `${S.screen !== 'text' && rec.segs.length && !k.suite ? REMPLACE(rec) : ''}${choixIci(rec, k.suite)}`}</div>`; };
+Reel.feuille = feuille;
+const neuf = rec => S.screen === 'text' || !rec.segs.length;   // les pages où la feuille du bas remplace les choix sous le bouton
+const retour = rec => Reel.choisit(rec) && (pris(rec) || !neuf(rec)) ? `<div class="retour menuancre">${neuf(rec) ? feuille(rec) : ''}${valider(rec)}<div class="valrang"><button class="btn soft" data-act="bkClose">Revenir en arrière</button>${coche(true)}</div></div>` : '';
 Reel.retour = retour;
 const ICI = () => S.screen === 'text' || S.screen === 'process';   // les deux pages où les choix s'ouvrent sous leur bouton
-const montreChoix = () => { draw(); const b = document.getElementById('choix'), m = document.querySelector('p.remplace'), z = m && m.closest('.tete,.scroll');
+const montreChoix = () => { draw(); if (document.querySelector('.feuille')) return;   // la feuille du bas défile seule
+  const b = document.getElementById('choix'), m = document.querySelector('p.remplace'), z = m && m.closest('.tete,.scroll');
   // 5 déc. 2026 (demande) : l'avertissement tout en haut. S'il n'y a pas assez à faire défiler dessous, une marge est ajoutée en bas.
   if (b && z) { z.style.paddingBottom = ''; const monte = (m.getBoundingClientRect().top - z.getBoundingClientRect().top) / zoom() - 8, manque = monte - (z.scrollHeight - z.clientHeight - z.scrollTop);
     if (manque > 0 && z.matches('.tete')) z.style.paddingBottom = Math.ceil(manque) + 'px'; z.scrollTop += monte; z.scrollTop += (m.getBoundingClientRect().top - z.getBoundingClientRect().top) / zoom() - 8; }
@@ -999,14 +1009,14 @@ const motCopie = rec => Sauve.noteId === rec.id && Sauve.note ? `<p class="small
 // 4 déc. 2026 (demande) : la page du texte finit comme celle d'avant la transcription. Les boutons laissent la place au texte pendant une
 // modification ou une transcription. 5 déc. 2026 (demande) : d'abord seulement [Options] [✓] ; « Options » montre au-dessus Retranscrire et
 // Sauvegarder une copie, et laisse sa place à Supprimer, sans déplacer le ✓.
-Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.id === rec.id)) return '';
+Reel.pied = rec => { const ch = Reel.choisit(rec); if ((ch && pris(rec)) || S.modif || (Reel.job && Reel.job.id === rec.id)) return '';
   if (!String(rec.id).startsWith('demo')) Sauve.avance(rec);
-  const o = !!S.options;
+  const o = !!S.options || ch;
   // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
   // 7 déc. 2026 (demande) : « Sauvegarder une copie » passe en haut, en bleu ; « Retranscrire » prend sa place et son dessin clair.
   // Version 16 (demande) : les trois choix s'ouvrent en superposition au-dessus de [Options] [✓] (`menuOpt`), qui restent en place.
   // 10 déc. 2026 (demande) : plus de bouton « Exporter en Word » : le Word est dans la copie (Sauve.build). Bouton : Sauve.bouton (« Exporter »).
-  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `<div class="duo"><button class="btn soft" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier', 'Exporter')}</div><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };   /* 10 déc. 2026 (demande) : iPhone puis Mac, [Retranscrire] [Exporter] en bleu clair ; Exporter = l'ancien « Sauvegarder une copie » */
+  return `<div class="pied fixe">${ch ? '' : motCopie(rec)}${menuOpt(o, `<div class="duo"><button class="btn soft" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier', 'Exporter')}</div><button class="btn suppr" data-act="delHere">Supprimer</button>`, feuille(rec))}</div>`; };   /* 10 déc. 2026 (demande) : iPhone puis Mac, [Retranscrire] [Exporter] en bleu clair ; Exporter = l'ancien « Sauvegarder une copie » */
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -1015,15 +1025,15 @@ V.process = () => {
   const redo = rec.segs.length > 0;
   // 4 déc. 2026 (demandes) : la fiche est dans la page, à la place de « Donner un nom… » ; elle se garde à chaque lettre. Dès qu'un choix est
   // ouvert, les boutons disparaissent, « Transcrire » compris. Jamais deux fiches à la fois : celle de la page s'efface si « Infos » est ouvert.
-  const ici = !busy && !ouvre(rec), tag = ici ? 'div' : 'button', d = DATA[S.cur];
+  const enMenu = !busy && !redo && ouvre(rec) && !pris(rec), ici = !busy && (!ouvre(rec) || enMenu), tag = ici ? 'div' : 'button', d = DATA[S.cur];
   // 7 déc. 2026 (demande, version 15) : sous le lecteur, la consigne numérotée ; le micro bleu (poursuivre CETTE interview, une partie de plus),
   // dessin seul sans texte, est à droite de la phrase 1. Le bouton rouge et le logo, eux, commencent une NOUVELLE interview.
-  const continuer = !redo && ici && rec.parts.length && !Micro.r ? `<div class="consigne"><div class="ligne"><p>1. Appuyez sur ce micro bleu si vous souhaitez poursuivre l’interview.</p><button class="micsuite" data-act="again" aria-label="Poursuivre l’interview">${MICRO}</button></div><p>2. Sinon, donnez-lui un nom ci-dessous.</p></div>` : '';
+  const continuer = !redo && ici && !ouvre(rec) && rec.parts.length && !Micro.r ? `<div class="consigne"><div class="ligne"><p>1. Appuyez sur ce micro bleu si vous souhaitez poursuivre l’interview.</p><button class="micsuite" data-act="again" aria-label="Poursuivre l’interview">${MICRO}</button></div><p>2. Sinon, donnez-lui un nom ci-dessous.</p></div>` : '';
   // Version 13 (demande) : comme sur la page du texte, d'abord [Options] [✓] ; « Options » montre Transcrire et Sauvegarder une copie, et
   // Supprimer prend la place d'Options (même composant que `Reel.pied`). Une interview déjà transcrite (redo) garde l'ancienne présentation.
   // Version 14 : une transcription interrompue avant le premier texte garde « Reprendre la transcription… » visible, au-dessus d'Options.
   // Version 16 : Transcrire, Sauvegarder une copie et Supprimer s'ouvrent en superposition (`menuOpt`) ; rien d'autre ne bouge.
-  const o = !!S.options, menu = !redo, reprise = started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : '';
+  const o = !!S.options || enMenu, menu = !redo, reprise = started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : '';
   // 10 déc. 2026 (demande) : sur l'iPhone puis aussi sur le Mac, [Transcrire] [Exporter] côte à côte en bleu clair ; Exporter = l'ancien « Sauvegarder une copie ».
   const choix = rec.parts.length ? `<div class="duo"><button class="btn soft" data-act="transcribe">${reprise ? 'Reprendre' : 'Transcrire'}</button>${Sauve.bouton(rec, 'btn soft copier', 'Exporter')}</div>${dejaCopie(rec)}<button class="btn suppr" data-act="delHere">Supprimer</button>`
     : `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
@@ -1033,8 +1043,8 @@ V.process = () => {
   ${redo ? '' : player(rec, '', true)}${continuer}${message()}
   ${'' /* Versions 17-18 (demande) : menu Options ouvert, tout le panneau sous les cases (photos, nom, lieu) est caché sans rien déplacer (visibility), puis revient tel quel. */}
   ${fichePage ? `<div class="fiche${o && menu && PHONE ? ' sousmenu' : ''}">${fiche(d)}</div>` : ''}
-  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${S.copie === rec.id ? Sauve.inline(rec) /* 8 déc. 2026 (demande) : plus de [Options] [✓] sous les choix de la copie : seuls « Valider la sauvegarde » et « Revenir en arrière » */ : ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE(rec) : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
-    : menu ? `${reprise ? `<button class="btn" data-act="transcribe">${reprise}</button>` : ''}${motCopie(rec)}${menuOpt(o, choix)}`
+  ${ici ? '<div class="pied">' : ''}${busy ? jobBox() : `${menu && ouvre(rec) && !enMenu ? '' : !enMenu && S.copie === rec.id ? Sauve.inline(rec) /* 8 déc. 2026 (demande) : plus de [Options] [✓] sous les choix de la copie : seuls « Valider la sauvegarde » et « Revenir en arrière » */ : !enMenu && ouvre(rec) ? `${rec.segs.length && S.choix && !S.choix.suite ? REMPLACE(rec) : ''}${choixIci(rec, true)}${choixIci(rec, false)}`
+    : menu ? `${reprise ? `<button class="btn" data-act="transcribe">${reprise}</button>` : ''}${enMenu ? '' : motCopie(rec)}${menuOpt(o, choix, feuille(rec))}`
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? REMPLACE(rec) : ''}`}
@@ -1106,11 +1116,11 @@ Reel.chapAudio = g => {
 };
 Reel.delNote = d => d && d.rec && d.rec.parts.length ? Sauve.delNote(d.rec) : '';
 // Ce qui s'ouvre sous le cadre : les questions de « Retranscrire ».
-Reel.ouvert = rec => Reel.job && Reel.job.id === rec.id ? '' : S.copie === rec.id ? Sauve.inline(rec) : choixIci(rec, false);
+Reel.ouvert = () => '';   // 10 déc. 2026 (maquette options-resumer) : les choix sont dans la feuille du bas (`feuille`)
 Reel.tools = rec => {
   const busy = Reel.job && Reel.job.id === rec.id;
   const more = !busy && suiteFrom(rec) ? `<div class="joint" style="margin:10px 0 0"><b>La suite n’est pas encore transcrite (${suiteTime(rec)})</b><div><button data-act="suite">Transcrire la suite</button></div></div>` : '';
-  return `${message()}${more}${choixIci(rec, true)}${busy ? jobBox() : `${Object.prototype.hasOwnProperty.call(TRADUCTION, rec.lang) && rec.segs.some(g => !g.fr && !g.hors) ? `<div class="chips tools2"><button data-act="translate">Traduire en français (${TRADUCTION[rec.lang][1]})</button></div>` : ''}`}`;
+  return `${message()}${more}${busy ? jobBox() : `${Object.prototype.hasOwnProperty.call(TRADUCTION, rec.lang) && rec.segs.some(g => !g.fr && !g.hors) ? `<div class="chips tools2"><button data-act="translate">Traduire en français (${TRADUCTION[rec.lang][1]})</button></div>` : ''}`}`;
 };
 Lecteur.onChange = () => {
   const a = Lecteur.audio, seek = document.getElementById('seek'), pos = document.getElementById('pos');
@@ -1365,14 +1375,14 @@ const fail = e => { const t = 'Une erreur est survenue : ' + (e && e.message);
 Reel.demoRec = () => ({ id: 'demo' + S.cur, names: S.names, parts: [{ type: 'audio/mp4', ms: 1000 }], segs: S.segs, combien: 0 });
 function demoGeste(a, el) {
   const rec = Reel.demoRec(), k = S.choix, v = el.dataset.v, fin = t => { S.choix = null; S.copie = 0; Sauve.pick = null; Sauve.note = t; Sauve.noteId = rec.id; draw(); return true; };
-  if (a === 'transcribe') { S.choix = k && k.id === rec.id ? null : { id: rec.id, t: 'choix', suite: false }; Sauve.note = ''; montreChoix(); return true; }
+  if (a === 'transcribe') { S.choix = k && k.id === rec.id ? null : { id: rec.id, t: 'choix', suite: false }; S.copie = 0; Sauve.pick = null; Sauve.note = ''; montreChoix(); return true; }
   if (a === 'where' && k) { S.choix = { ...k, where: v }; draw(); return true; }
   if (a === 'bkClose') return fin('');
   if (a === 'lancer' && k && k.where === 'groq') { S.choix = { ...k, t: 'combien' }; montreChoix(); return true; }
   if (a === 'lancer' || a === 'combien') return fin('Démonstration : il n’y a pas de son à transcrire.');
   if (a === 'bkWay') { Sauve.pick = el.dataset.way; draw(); return true; }
   if (a === 'bkOne' && el.dataset.valider && !el.dataset.way) { Sauve.note = Sauve.CHOISIR; Sauve.noteId = rec.id; draw(); return true; }   // 10 déc. 2026 : rien de choisi, rien ne part
-  if (a === 'bkOne' && !el.dataset.way) { S.copie = rec.id; S.choix = null; Sauve.pick = Sauve.pick0(rec);   /* 10 déc. 2026 : sur le Mac aussi, la liste ; rien de coché si la sauvegarde automatique est activée */ Sauve.note = ''; draw(); return true; }
+  if (a === 'bkOne' && !el.dataset.way) { S.copie = rec.id; S.choix = null; Sauve.pick = null;   /* maquette options-resumer (10 déc.) : rien de coché à l’ouverture */   /* 10 déc. 2026 : sur le Mac aussi, la liste ; rien de coché si la sauvegarde automatique est activée */ Sauve.note = ''; draw(); return true; }
   if (a === 'bkOne') return fin('Démonstration : il n’y a rien à sauvegarder.');
   return false;
 }
@@ -1460,7 +1470,7 @@ Reel.action = (a, el, i) => {
   if (a === 'swapVoices') { memo(); const x = +el.dataset.x, y = +el.dataset.y; S.segs.slice(i).forEach(g => { g.s = g.s === x ? y : g.s === y ? x : g.s; }); S.qui = null; draw(); Reel.sync(true); return true; }
   if (!rec) return false;
   if (a === 'suite' || a === 'transcribe') { const suite = a === 'suite', k = S.choix;
-    S.choix = ICI() && k && k.id === rec.id && k.suite === suite ? null : { id: rec.id, t: 'choix', suite };
+    S.choix = ICI() && k && k.id === rec.id && k.suite === suite ? null : { id: rec.id, t: 'choix', suite }; S.copie = 0; Sauve.pick = null;
     S.sheet = null; Sauve.note = ''; if (!ICI()) S.screen = 'process'; montreChoix(); return true; }
   // 3 déc. 2026 (demande) : le nombre de personnes n'est demandé qu'avec Groq, une fois « Lancer la transcription » touché.
   if ((a === 'lancer' || a === 'combien') && S.choix && S.choix.where) { const k = S.choix, svc = k.where;

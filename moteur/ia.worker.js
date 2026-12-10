@@ -134,6 +134,19 @@ const jobs = {
     }
   }
   // 9 déc. 2026 (demande) : plus de tâche « ask » (petit modèle de langage de l'écran « Analyse », supprimé : moteur/ecrans.js).
+  ,
+  // 10 déc. 2026 (demande) : « Résumer » sur cet appareil (moteur/resume.js). Même génération de texte que l'ancienne tâche « ask »
+  // (Qwen 2.5 Instruct, q8) ; une réponse par demande (morceaux d'un texte long, puis synthèse).
+  async resume({ model, system, prompts }) {
+    const { lib, pipe } = await load('text-generation', model, 'q8');
+    for (const [k, p] of prompts.entries()) {
+      say(prompts.length > 1 ? `Le modèle résume : morceau ${k + 1} sur ${prompts.length}…` : 'Le modèle rédige le résumé…');
+      let text = '';
+      const streamer = new lib.TextStreamer(pipe.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: piece => { text += piece; } });
+      await pipe([{ role: 'system', content: system }, { role: 'user', content: p }], { max_new_tokens: 700, do_sample: false, repetition_penalty: 1.1, streamer });
+      postMessage({ reponse: { k, text } });
+    }
+  }
 };
 
 let waiting = null;

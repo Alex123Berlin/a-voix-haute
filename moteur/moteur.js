@@ -575,7 +575,9 @@ const Fichiers = {
   // 10 déc. 2026 (demande) : 5e argument = la date, en haut à droite ; le titre et l'en-tête sont centrés.
   // 10 déc. 2026 (demande, écran validé maquettes/affichage-presse-4.html) : 6e argument = rec.journaliste (voir presse) ; chaque nouveau
   // bloc de réponse commençait par le nom en gras ; depuis la demande du 10 déc. (v28), plus aucun nom : voir ci-dessous.
-  docx(title, intro, segs, names, date = '', journaliste) {
+  // 10 déc. 2026 (demande, maquettes/options-resumer.html) : 7e argument facultatif = rec.ai ; s'il a un résumé (moteur/resume.js), il vient
+  // en italique sous le titre, puis les citations fortes, puis un trait, puis l'interview.
+  docx(title, intro, segs, names, date = '', journaliste, ai) {
     const font = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
     const run = (text, style = '') => `<w:r><w:rPr>${font}${style}</w:rPr><w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
     const p = (avant, apres, ...runs) => `<w:p><w:pPr><w:spacing w:before="${avant}" w:after="${apres}" w:line="300" w:lineRule="auto"/></w:pPr>${runs.join('')}</w:p>`;
@@ -583,6 +585,7 @@ const Fichiers = {
     const { blocs } = Fichiers.presse(segs, journaliste);
     const body = [...(date ? [pa('right', 0, 240, run(date, '<w:color w:val="777777"/><w:sz w:val="20"/>'))] : []), pa('center', 0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
       ...intro.split('\n').filter(l => l.trim()).map(l => pa('center', 0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
+      ...Fichiers.resumeWord(ai, run, p),
       ...blocs.map((b, n) => { if (b.titre) return p(360, 120, run(b.titre, '<w:b/><w:sz w:val="26"/>'));
         // 10 déc. 2026 (demande) : plus de nom devant les réponses (il ne se voit qu'à l'écran, en mode Modifier, pour vérifier). Une majuscule
         // à chaque prise de parole (premier bloc, ou voix différente du bloc d'avant, chapitre ou non) ; une ligne vide (paragraphe vide)
@@ -599,6 +602,20 @@ const Fichiers = {
       ['_rels/.rels', `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
       ['word/document.xml', `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`]
     ]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  },
+  // Le résumé (rec.ai, moteur/resume.js) en tête du Word : un titre « Résumé », les titres de section en gras, les paragraphes, les
+  // citations fortes, puis un saut de page avant l'interview (demande du 10 déc. 2026). Rien sans résumé.
+  resumeWord(ai, run, p) {
+    const r = ai && ai.resume && typeof ai.resume.text === 'string' && ai.resume.text.trim(); if (!r) return [];
+    // Sections gardées, sinon relues dans le texte simple (« ## Titre » puis paragraphes ; ancien format = un seul paragraphe).
+    const secs = Array.isArray(ai.resume.sections) && ai.resume.sections.length ? ai.resume.sections : typeof Resume === 'object' && Resume.sections ? Resume.sections(ai.resume) : [{ titre: '', paragraphes: [r] }];
+    const cits = ai.citations && typeof ai.citations.text === 'string' ? ai.citations.text.split('\n').map(l => l.trim()).filter(Boolean) : [];
+    const retrait = x => x.replace('<w:pPr>', '<w:pPr><w:pBdr><w:left w:val="single" w:sz="12" w:space="8" w:color="BBBBBB"/></w:pBdr><w:ind w:left="240"/>');
+    return [p(240, 120, run('Résumé', '<w:b/><w:sz w:val="30"/>')),
+      ...secs.flatMap(x => [...(x.titre ? [p(200, 80, run(String(x.titre), '<w:b/><w:sz w:val="24"/>'))] : []), ...(x.paragraphes || []).map(t => p(0, 120, run(String(t), '<w:sz w:val="22"/>')))]),
+      ...(cits.length ? [p(200, 80, run('Citations fortes', '<w:b/><w:sz w:val="24"/>'))] : []),
+      ...cits.map(c => retrait(p(0, 60, run(c, '<w:i/><w:color w:val="444444"/><w:sz w:val="21"/>')))),
+      '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'];
   },
   download(blob, name) {
     const a = document.createElement('a');
