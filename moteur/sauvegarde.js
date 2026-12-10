@@ -424,7 +424,7 @@ const Sauve = {
     ['mail', 'Par mail (max 15 min d’enregistrement)', 'Choisissez Mail ou Gmail, puis votre propre adresse.']],
   // 10 déc. 2026 (décision de l'utilisateur) : sur le Mac, la même liste, avec « Sur cet ordinateur » en tête (présélectionné à l'ouverture,
   // Sauve.action), puis Drive et Mail ; pas d'AirDrop. iPhone : Sauve.WAYS tel quel.
-  ICI_MAC: ['ici', 'Sur cet ordinateur', 'Envoi du dossier par AirDrop possible ensuite.'],
+  ICI_MAC: ['ici', 'Sur cet ordinateur (accès au document Word)', 'Envoi du dossier par AirDrop possible ensuite.'],
   // 10 déc. 2026 (demande) : sauvegarde automatique activée (et accès au dossier donné) : « Sur cet ordinateur » est grisé, coché, avec
   // « Sauvegarde automatique activée dans les Réglages. » ; rien n'est présélectionné (Sauve.pick0). En pause (accès à redonner) : la ligne
   // reste choisissable, présélectionnée, et dit de redonner l'accès (dossier introuvable : d'en changer).
@@ -433,9 +433,9 @@ const Sauve = {
   autoOn: () => !PHONE && typeof Auto !== 'undefined' && Auto.dispo() && !!Auto.dossier,
   autoIci: rec => Sauve.autoOn() && Auto.acces === 'ok' && !!rec && !Auto.erreurs[rec.id] && !Auto.enRetard(rec),
   pick0: rec => PHONE || Sauve.autoIci(rec) ? null : 'ici',
-  ways: rec => PHONE ? Sauve.WAYS : [Sauve.autoIci(rec) ? ['ici', 'Sur cet ordinateur', 'Sauvegarde automatique activée dans les Réglages.', true]
-    : Sauve.autoOn() && Auto.acces === 'perdu' ? ['ici', 'Sur cet ordinateur', 'Dossier de la sauvegarde automatique introuvable : changez de dossier dans les Réglages.']
-    : Sauve.autoOn() && Auto.acces !== 'ok' ? ['ici', 'Sur cet ordinateur', 'Sauvegarde automatique en pause : redonnez l’accès dans les Réglages.'] : Sauve.ICI_MAC, ...Sauve.WAYS.filter(w => w[0] !== 'air')],
+  ways: rec => PHONE ? Sauve.WAYS : [Sauve.autoIci(rec) ? ['ici', 'Sur cet ordinateur (accès au document Word)', 'Sauvegarde automatique activée dans les Réglages.', true]
+    : Sauve.autoOn() && Auto.acces === 'perdu' ? ['ici', 'Sur cet ordinateur (accès au document Word)', 'Dossier de la sauvegarde automatique introuvable : changez de dossier dans les Réglages.']
+    : Sauve.autoOn() && Auto.acces !== 'ok' ? ['ici', 'Sur cet ordinateur (accès au document Word)', 'Sauvegarde automatique en pause : redonnez l’accès dans les Réglages.'] : Sauve.ICI_MAC, ...Sauve.WAYS.filter(w => w[0] !== 'air')],
   // Texte du bouton qui finit le geste quand la copie est prête : menu de partage (iPhone ; Mac pour Drive, Mail) ou « Enregistrer sous ».
   motPret: way => PHONE ? `Ouvrir le menu ${DU_APPAREIL}` : way && way !== 'ici' ? 'Ouvrir le menu de partage' : 'Choisir où l’enregistrer',
   pick: null,

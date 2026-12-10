@@ -650,10 +650,14 @@ async function addSuite(rec, P, n, listened) {
 }
 // 10 déc. 2026 (demande : « une transcription n'a pas mis de majuscule à la toute première phrase ») : chaque passage transcrit commence
 // par une majuscule. Seule la première lettre change, et seulement si le mot n'en a pas déjà une ailleurs (« iPhone », « eBay » restent).
-const majuscule = x => x.replace(/^([\s«"“'(¿¡—–-]*)(\p{Ll})(?!\p{L}*\p{Lu})/u, (m, avant, l) => avant + l.toLocaleUpperCase('fr-FR'));
+const majuscule = x => x.replace(/^([\s«"“'(¿¡—–.…-]*)(\p{Ll})(?!\p{L}*\p{Lu})/u, (m, avant, l) => avant + l.toLocaleUpperCase('fr-FR'));
 // Un passage prend la majuscule s’il ouvre la transcription, change de voix, ou suit une phrase finie (. ! ? …, suivis ou non de » " ” ) ' ’) ;
 // pas au milieu d’une phrase. Relecture Fable (10 déc.) : un passage vide ne compte pas, on regarde celui d'avant
 // (avant = le dernier passage non vide du texte déjà là).
+// 10 déc. 2026 (demande : « faut toujours une majuscule quand qq1 reprend la parole ») : la règle vaut aussi À L'AFFICHAGE et dans le
+// Word, pour les interviews déjà transcrites et les passages redécoupés par l'écoute des voix (voix.js) : le passage i ouvre une prise de
+// parole si c'est le premier passage non vide visible, ou si la voix du passage non vide visible d'avant est une autre.
+const ouvreParole = (segs, i) => { let k = i - 1; while (k >= 0 && (segs[k].hors || typeof segs[k].x !== 'string' || !segs[k].x.trim())) k--; return k < 0 || segs[k].s !== segs[i].s; };
 const majuscules = (found, avant) => { let p = avant;
   found.forEach(g => { if (typeof g.x !== 'string' || !g.x.trim()) return; if (!p || p.s !== g.s || /[.!?…][\s»"”)'’]*$/.test(p.x || '')) g.x = majuscule(g.x); p = g; }); return found; };
 // L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète, et d'un seul coup : la liste et l'écran suivent AVANT l'écriture,
@@ -1743,12 +1747,12 @@ if (!PHONE && typeof MutationObserver === 'function') {
 // Interview transcrite, pas encore validée (rec.quiOk) : sous le lecteur, une carte pour nommer chaque voix et choisir le journaliste.
 // rec.journaliste : l'indice de la voix du journaliste dans rec.names ; -1 = « Personne » ; undefined = pas encore choisi.
 // Après « Valider » (rec.quiOk), en lecture : la carte disparaît et le texte passe en affichage presse (maquettes/affichage-presse-4.html) :
-// questions du journaliste en gras sans nom ; chaque réponse précédée du nom, en couleur de sa voix. « Modifier » ramène la carte.
+// questions du journaliste en gras sans nom ; chaque réponse précédée du nom, en couleur de sa voix, suivi de « : » (demande du 10 déc. : plus de « — »). « Modifier » ramène la carte.
 const QP_COL = ['#5b4fd6', '#c4513c', '#2f8a4c', '#a86e08', '#2f78b7', '#a8458f'];   // les couleurs des voix (COL), en plus foncé pour le texte
 const QP_VIDE = n => !n || !n.trim() || /^(Interlocuteur( \d+)?|Voix \d+)$/.test(n.trim());
 // Les voix présentes dans le texte (passages visibles), dans l'ordre d'apparition, avec leur premier passage.
 const qpVoix = () => { const L = []; S.segs.forEach((g, i) => { if (!g.hors && !L.some(v => v.s === g.s)) L.push({ s: g.s, i, g }); }); return L; };
-const qpPhrase = x => { const t = (x || '').trim(), m = t.match(/^.{12,}?[.?!…](?=\s|$)/); const p = m ? m[0] : t; return p.length > 110 ? p.slice(0, 107).trimEnd() + '…' : p; };
+const qpPhrase = x => { const t = majuscule((x || '').trim()), m = t.match(/^.{12,}?[.?!…](?=\s|$)/); const p = m ? m[0] : t; return p.length > 110 ? p.slice(0, 107).trimEnd() + '…' : p; };
 const qpRec = () => { const rec = current(); return rec && S.segs === rec.segs && rec.segs.some(g => !g.hors) ? rec : null; };
 Reel.quiVoit = () => { const rec = qpRec(); return !!rec && !Reel.choisit(rec) && !(Reel.job && Reel.job.id === rec.id) && (!rec.quiOk || !!S.modif); };
 Reel.presse = () => { const rec = qpRec(); return !!rec && !!rec.quiOk && !S.modif && rec.journaliste !== undefined; };
@@ -1771,15 +1775,15 @@ Reel.presseHtml = q => {
   const nomJ = j >= 0 ? S.names[j] : '';
   const ligne = `<p class="pjl">Journaliste : ${j >= 0 ? esc(nomJ) : 'personne'} · <button data-act="modif">Changer</button></p>`;
   let h = '', bloc = null, premier = true;   // la ligne du journaliste vient sous la première ligne des chapitres (elle porte « Modifier »)
-  const ferme = () => { if (!bloc) return; h += bloc.s === j ? `<p class="pq">${bloc.x.join(' ')}</p>` : `<p class="pr"><b style="color:${QP_COL[bloc.s % QP_COL.length]}">${esc(S.names[bloc.s] || '')}</b> — ${bloc.x.join(' ')}</p>`; bloc = null; };
-  S.segs.forEach(g => {
+  const ferme = () => { if (!bloc) return; h += bloc.s === j ? `<p class="pq">${bloc.x.join(' ')}</p>` : `<p class="pr"><b style="color:${QP_COL[bloc.s % QP_COL.length]}">${esc(S.names[bloc.s] || '')} :</b> ${bloc.x.join(' ')}</p>`; bloc = null; };
+  S.segs.forEach((g, i) => {
     if (g.hors) return;
     if (g.ch) { ferme(); h += `<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`; }
     else if (premier) h += '<div class="chap" aria-hidden="true"></div>';
     if (premier) { h += ligne; premier = false; }
     if (bloc && bloc.s !== g.s) ferme();
     if (!bloc) bloc = { s: g.s, x: [] };
-    bloc.x.push(mk(g.x) + (g.fr ? ` <span class="tr">${mk(g.fr)}</span>` : ''));
+    bloc.x.push(mk(ouvreParole(S.segs, i) ? majuscule(g.x) : g.x) + (g.fr ? ` <span class="tr">${mk(g.fr)}</span>` : ''));
   });
   ferme();
   return `<div class="presse">${h}</div><p class="small mut center">Fin de l’interview</p>`;

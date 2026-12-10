@@ -574,20 +574,25 @@ const Fichiers = {
   },
   // 10 déc. 2026 (demande) : 5e argument = la date, en haut à droite ; le titre et l'en-tête sont centrés.
   // 10 déc. 2026 (demande, écran validé maquettes/affichage-presse-4.html) : 6e argument = rec.journaliste (voir presse) ; chaque nouveau
-  // bloc de réponse commence par le nom en gras, puis « — » ; les questions restent en gras, sans nom.
+  // bloc de réponse commençait par le nom en gras ; depuis la demande du 10 déc. (v28), plus aucun nom : voir ci-dessous.
   docx(title, intro, segs, names, date = '', journaliste) {
     const font = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
     const run = (text, style = '') => `<w:r><w:rPr>${font}${style}</w:rPr><w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
     const p = (avant, apres, ...runs) => `<w:p><w:pPr><w:spacing w:before="${avant}" w:after="${apres}" w:line="300" w:lineRule="auto"/></w:pPr>${runs.join('')}</w:p>`;
     const pa = (jc, avant, apres, ...runs) => p(avant, apres, ...runs).replace('<w:pPr>', `<w:pPr><w:jc w:val="${jc}"/>`).replace(/<w:jc w:val="(\w+)"\/>(<w:spacing[^>]*\/>)/, '$2<w:jc w:val="$1"/>');
-    const { blocs, nommer } = Fichiers.presse(segs, journaliste);
+    const { blocs } = Fichiers.presse(segs, journaliste);
     const body = [...(date ? [pa('right', 0, 240, run(date, '<w:color w:val="777777"/><w:sz w:val="20"/>'))] : []), pa('center', 0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
       ...intro.split('\n').filter(l => l.trim()).map(l => pa('center', 0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
-      ...blocs.map(b => b.titre ? p(360, 120, run(b.titre, '<w:b/><w:sz w:val="26"/>'))
-        : p(b.q && !b.suite ? 280 : 0, 160,
-          !b.q && nommer && !b.suite ? run((names || [])[b.s] || `Interlocuteur ${(b.s || 0) + 1}`, '<w:b/><w:sz w:val="22"/>') + run(' — ', '<w:sz w:val="22"/>') : '',
-          run((typeof majuscule === 'function' ? majuscule : x => x)(b.x.join(' ')), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
-          b.fr.some(Boolean) ? '<w:r><w:br/></w:r>' + run('Traduction : ' + b.fr.map(t => t || '[…]').join(' '), '<w:i/><w:color w:val="555555"/><w:sz w:val="22"/>') : ''))].join('');
+      ...blocs.map((b, n) => { if (b.titre) return p(360, 120, run(b.titre, '<w:b/><w:sz w:val="26"/>'));
+        // 10 déc. 2026 (demande) : plus de nom devant les réponses (il ne se voit qu'à l'écran, en mode Modifier, pour vérifier). Une majuscule
+        // à chaque prise de parole (premier bloc, ou voix différente du bloc d'avant, chapitre ou non) ; une ligne vide (paragraphe vide)
+        // quand une AUTRE voix prend la parole à la suite d'une réponse, sans question ni chapitre entre les deux (sans journaliste : à
+        // chaque changement de voix).
+        const av = blocs.slice(0, n).reverse().find(x => !x.titre), colle = blocs[n - 1] && !blocs[n - 1].titre;
+        const ouvre = !av || av.s !== b.s, vide = colle && !b.q && !av.q && av.s !== b.s;
+        return (vide ? p(0, 160) : '') + p(b.q && !b.suite ? 280 : 0, 160,
+          run(ouvre && typeof majuscule === 'function' ? majuscule(b.x.join(' ')) : b.x.join(' '), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
+          b.fr.some(Boolean) ? '<w:r><w:br/></w:r>' + run('Traduction : ' + b.fr.map(t => t || '[…]').join(' '), '<w:i/><w:color w:val="555555"/><w:sz w:val="22"/>') : ''); })].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     return new Blob(Fichiers.zip([
       ['[Content_Types].xml', `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],
