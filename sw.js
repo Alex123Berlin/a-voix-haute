@@ -5,18 +5,18 @@
 // Wikipédia ou aux modèles ne passent jamais par ici.
 // VERSION change dès qu'un seul fichier change. Chaque fichier est comparé à son empreinte : si l'envoi sur GitHub est
 // incomplet ou en retard, la nouvelle version n'est pas installée et l'ancienne continue de marcher.
-const VERSION = '57aef218ec', FILES = {
- "index.html": "968e7d318f0a5fc1d21ff2422b9753883db878aec952a37d6c9f038d57217ea5",
+const VERSION = 'ab2b41ab32', FILES = {
+ "index.html": "a0c78e53df92f75c4eb8d32e7ccf2d9254cb5324f30cfeae92533a65f6147d58",
  "manifest.webmanifest": "277f342fc663cf3c774392e5e9a105d0dd4effd05d60ce99aee44577aadcbd03",
  "icone-180.png": "5cbe14cd4bf4d8497de5ea730f87ada2a6278d0af31d8c321d17980007e73c77",
  "icone-512.png": "c68b3a39645bf15fe050fe969b9a640e67406d988e042d3887cd317654db85ab",
  "photos/CREDITS.txt": "441b64d1c177256f0dd407c10d4b201acef6736a1c8ee6dcdf07218377238b24",
  "moteur/citations.js": "bef97a87de47ca9b7938e7f1c11597265d3d7e5691cc6e1bf7f3cd0d917f562f",
- "moteur/moteur.js": "0f69c3839971f69fbf5f6c4ce025acd70e0d8bf529933036fa881fde53ac352f",
- "moteur/sauvegarde.js": "c43aa2bc673336c0384adeecf0f8cdf84349c8b0887a32447be4d8283e09a20c",
- "moteur/ecrans.js": "2689d0da7121548b0ef2a973909afdd3186411ff18745bdccc7edec60a33e0da",
- "moteur/voix.js": "d7c6fafba92b772428e84cd75a699ff966299436b452735ca7e439e987827246",
- "moteur/ia.worker.js": "cd78e797b963ec7da3be1a830f14ea95c6844f3fcd8ff7b604c20caa4bf8b01f",
+ "moteur/moteur.js": "e34be072b3d4e0bb4d0fd04115a8f22d483c481c624ac6f9e1a108aec223c85d",
+ "moteur/sauvegarde.js": "087ec2665e29bc0747ffe5f36a698807ade3fe9503af5611b6335edb4c573b0b",
+ "moteur/ecrans.js": "f925cee10924bded48eb1aa6e8685f7f83ae08e42155a35ca07c4c00cb0ae14c",
+ "moteur/voix.js": "453608d9ef9de9418088700c7de9ad86b1983dfb65eff938dee22b7458d91419",
+ "moteur/ia.worker.js": "65ad77f2b46be88720f8be9566c55c74e428453f470e7f1198a8b7ac91120ed2",
  "moteur/tic.worker.js": "fac4a96f1bc3d6e2c40b020d8be1432d33743a1616c2db469441c65b1acfe85b",
  "photos/0.jpg": "b5c6c6ef062fe1b6342599033039c6a40048715b5b0652d83130908fa4cfc7e7",
  "photos/1.jpg": "f6824205eab9a7621a8173c195a7144b3121a969cd3442a9354c6f346f953c23",

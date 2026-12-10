@@ -107,18 +107,22 @@ const Sauve = {
   short: () => Sauve.full || !!Sauve.spaceWarn(),
   // La prochaine à copier : d'abord celles sans copie à jour, de la plus ancienne à la plus récente.
   toCopy: () => Sauve.mine().filter(r => !Sauve.live(r) && Sauve.status(r) !== 'ok').sort((a, b) => a.id - b.id)[0],
-  placeBox: () => Sauve.short() ? `<div class="placebox" role="alert"><b>${LE_APPAREIL} manque de place</b><span>${Sauve.toCopy() ? 'Envoyez une copie de vos interviews, puis supprimez les plus anciennes.' : 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.'}</span>${Sauve.toCopy() ? '<button class="btn" data-act="place">Envoyer une copie</button>' : ''}</div>` : '',
+  // 9 déc. 2026 (relecture Fable v26, n° 2) : ou = endroit du cadre (liste, Réglages, écran d'enregistrement), pour ne déplier que le
+  // bon (Corbeille.allNow) ; min = nombre de supprimées à partir duquel le bouton paraît (1 sur l'écran d'enregistrement : aucune ligne
+  // de supprimée n'y offre « Effacer »).
+  placeBox: (ou = 'liste', min = 2) => Sauve.short() ? `<div class="placebox" role="alert"><b>${LE_APPAREIL} manque de place</b><span>${Sauve.toCopy() ? 'Envoyez une copie de vos interviews, puis supprimez les plus anciennes.' : 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.'}</span>${Sauve.toCopy() ? '<button class="btn" data-act="place">Envoyer une copie</button>' : ''}${Corbeille.allNow(min, ou)}</div>` : '',   // 9 déc. 2026 : + effacer les supprimées (30 min de son gardé)
   openPlace() {
     const r = Sauve.toCopy(), i = r ? DATA.findIndex(d => d.rec === r) : -1;
     if (i >= 0) Object.assign(S, { cur: i, segs: talks[i], names: [...r.names] });
     S.sheet = { t: 'place', id: r ? r.id : null };
+    if (S.goneAsk === 'fenetre') S.goneAsk = null;   // 9 déc. 2026 (relecture Fable v26, n° 2) : la fenêtre s'ouvre toujours repliée
   },
   placeSheet() {
     const r = Sauve.toCopy(), head = `<h2>${LE_APPAREIL} manque de place</h2>`, why = Sauve.spaceWarn();
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
-    if (!r) return `${head}<p class="mut" style="margin:8px 0 16px">${Sauve.mine().length ? 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.' : selon('Libérez de la place dans les réglages de l’iPhone : Général > Stockage iPhone.', 'Libérez de la place sur ' + le_appareil + '.')} Rien de ce qui est déjà enregistré n’est perdu.</p><button class="btn" data-act="close2">Compris</button>`;
+    if (!r) return `${head}<p class="mut" style="margin:8px 0 16px">${Sauve.mine().length ? 'Supprimez les interviews les plus anciennes, après avoir vérifié leur copie.' : selon('Libérez de la place dans les réglages de l’iPhone : Général > Stockage iPhone.', 'Libérez de la place sur ' + le_appareil + '.')} Rien de ce qui est déjà enregistré n’est perdu.</p>${Corbeille.allNow(1, 'fenetre')}<button class="btn" data-act="close2">Compris</button>`;
     Sauve.warm(r);
-    return `${head}<p class="mut" style="margin:8px 0 12px">${why ? esc(why) + ' ' : ''}Envoyez une copie de cette interview, vérifiez qu’elle est arrivée, puis supprimez-la de l’appli.</p><p style="margin:0 0 10px"><b>${esc(r.meta[1])}</b> <span class="small mut">· ${short(r.ms)}</span></p>${Sauve.bouton(r, 'btn')}`;
+    return `${head}<p class="mut" style="margin:8px 0 12px">${why ? esc(why) + ' ' : ''}Envoyez une copie de cette interview, vérifiez qu’elle est arrivée, puis supprimez-la de l’appli.</p><p style="margin:0 0 10px"><b>${esc(r.meta[1])}</b> <span class="small mut">· ${short(r.ms)}</span></p>${Sauve.bouton(r, 'btn')}${Corbeille.allNow(1, 'fenetre')}`;   // 9 déc. 2026 : une supprimée garde son son 30 min ; l'effacer rend la place tout de suite
   },
 
   // ---------- Fichier ZIP, construit par morceaux ----------
@@ -234,7 +238,8 @@ Il n'y a pas de document Word dans ce fichier.
   // ni modèle, photo, résumés, clés, sauvegarde (`backup`), transcription en cours (`partial`), durée du calcul (`timing`, qui nomme le service).
   // Sert aussi à lire un Word plus ancien (fiche complète) : les champs en trop y sont ignorés (Sauve.fromWord).
   // 8 déc. 2026 (relecture) : 'ok' (passage relu) et 'low' (passage douteux) sont gardés, comme dans Sauve.clean.
-  SEG: ['s', 't', 'x', 'part', 'start', 'e', 'w', 'ch', 'fr', 'ok', 'low'],
+  // 9 déc. 2026 (demande, voix lointaines) : 'hors' (passage écarté, masqué mais gardé), 'loin' (proposé), 'garde' (gardé par la personne).
+  SEG: ['s', 't', 'x', 'part', 'start', 'e', 'w', 'ch', 'fr', 'ok', 'low', 'hors', 'loin', 'garde', 'chParti'],   // 10 déc. 2026 : + chParti (titre de chapitre d'un passage écarté, voix.js) ; absent des anciens fichiers : sans effet
   fiche(r) {
     const list = v => Array.isArray(v) ? v : [];
     const out = { id: r.id, meta: list(r.meta).slice(0, 3), names: list(r.names),
@@ -263,7 +268,7 @@ Il n'y a pas de document Word dans ce fichier.
     // choisie par l'appli) n'y entre déjà pas : Sauve.clean ne le garde pas. Les empreintes déjà notées (rec.echange) avec l'ancienne
     // règle ne correspondent plus : au pire, une question Garder/Prendre une fois, puis tout repart avec la nouvelle règle.
     delete c.id; delete c.where;
-    delete c.langSure;   // 9 déc. 2026 : gardée par Sauve.clean, mais hors empreinte (les empreintes déjà notées restent valables)
+    delete c.langSure; delete c.lointaines;   // 9 déc. 2026 : un réglage de transcription, pas du contenu (hors empreinte, comme langSure)   // 9 déc. 2026 : gardée par Sauve.clean, mais hors empreinte (les empreintes déjà notées restent valables)
     return c;
   },
   empreinte: rec => Sauve.hash(JSON.stringify(Sauve.canon(rec))),
@@ -351,7 +356,7 @@ Il n'y a pas de document Word dans ce fichier.
     for (const it of items) await Sauve.mark(it, how);
     Sauve.ready = null;
     for (const it of items) refreshRow(it.rec);
-    const trous = items.filter(i => i.missing && i.missing.length).map(i => `il manque le son de la partie ${i.missing.join(', ')} de « ${i.rec.meta[1]} »`);
+    const trous = items.filter(i => i.missing && i.missing.length).map(i => `il manque le son ${Reel.plages(i.rec, i.missing)} dans « ${i.rec.meta[1]} »`);   // 9 déc. 2026 (relecture Fable v26, n° 8) : l'endroit, plus « la partie N »
     Sauve.report(items, (trous.length ? `Attention : ${trous.join(' ; ')}. ` : '') + (how === 'saved' ? Sauve.ditOu(items) : how === 'shared' ? `Copie remise ${selon('à l’iPhone', 'au menu de partage ' + DU_APPAREIL)}. Vérifiez qu’elle est bien arrivée : l’appli ne peut pas le voir.` : (PHONE ? `Copie téléchargée : vérifiez qu’elle est bien dans Téléchargements (appli Fichiers).` + Sauve.SUITE
       // 8 déc. 2026 (demande : « Envoyer vers votre iPhone ») : le nom du fichier, et le geste AirDrop depuis le Finder
       : (items.length === 1 ? `Fichier d’interview enregistré dans le dossier Téléchargements : « ${items[0].files[0].name} ». Pour le renvoyer vers votre iPhone : dans le Finder, clic droit sur le fichier › Partager › AirDrop. Sur l’iPhone, ne l’ouvrez pas : choisissez-le dans « Importer un enregistrement ».`
@@ -416,7 +421,7 @@ Il n'y a pas de document Word dans ce fichier.
   copiedSheet(id) {
     const d = DATA.find(x => x.rec && x.rec.id === id);
     // 7 déc. 2026 (demande) : la copie est un fichier d'interview complet, qui se reprend tel quel.
-    return d ? `<h2>Copie envoyée</h2><p class="mut" style="margin:8px 0 16px">Vérifiez que le fichier d’interview est bien arrivé là où vous l’avez envoyé : l’appli ne peut pas le voir. Il contient tout (son, texte, corrections) : pour retrouver l’interview, ne l’ouvrez pas, choisissez-le dans « Importer un enregistrement ». Ensuite, supprimez « ${esc(d[1])} » pour libérer ${Sauve.mo(Sauve.sizes.get(id) || 0)}. Elle sera effacée tout de suite et pour de bon.</p><button class="btn red" data-act="bkFree" data-id="${id}">J’ai vérifié la copie : supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder pour l’instant</button>` : '<h2>Copie envoyée</h2>';
+    return d ? `<h2>Copie envoyée</h2><p class="mut" style="margin:8px 0 16px">Vérifiez que le fichier d’interview est bien arrivé là où vous l’avez envoyé : l’appli ne peut pas le voir. Il contient tout (son, texte, corrections) : pour retrouver l’interview, ne l’ouvrez pas, choisissez-le dans « Importer un enregistrement ». Ensuite, supprimez « ${esc(d[1])} »${Sauve.short() ? ` pour libérer ${Sauve.mo(Sauve.sizes.get(id) || 0)}. La place manque : elle sera effacée tout de suite et pour de bon.` : ` : vous pourrez la récupérer pendant 30 minutes, puis elle sera effacée et libérera ${Sauve.mo(Sauve.sizes.get(id) || 0)}.`}</p><button class="btn red" data-act="bkFree" data-id="${id}" data-vite="${Sauve.short() ? 1 : 0}">J’ai vérifié la copie : supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder pour l’instant</button>` : '<h2>Copie envoyée</h2>';
   },
   sheet(rec) {
     const busy = Sauve.working === rec.id, note = busy || Sauve.noteId !== rec.id ? '' : Sauve.note;
@@ -470,21 +475,23 @@ Il n'y a pas de document Word dans ce fichier.
       const s = { s: Math.min(int(g.s), 199), t: /^\d{1,4}:\d\d(:\d\d)?$/.test(g.t) ? g.t : '00:00', x: g.x };
       set(s, 'part', g.part === undefined ? undefined : Math.min(int(g.part), Math.max(0, audio.length - 1))); set(s, 'start', num(g.start)); set(s, 'e', num(g.e));
       if (Array.isArray(g.w) && g.w.every(n => Number.isFinite(n))) s.w = g.w;
-      set(s, 'ch', str(g.ch, 300)); set(s, 'fr', str(g.fr, 100000)); if (g.ok) s.ok = 1; if (g.low) s.low = 1;
+      set(s, 'ch', str(g.ch, 300)); set(s, 'chParti', str(g.chParti, 300)); set(s, 'fr', str(g.fr, 100000)); if (g.ok) s.ok = 1; if (g.low) s.low = 1;   // 10 déc. 2026 : + chParti (titre d'un passage écarté)
+      if (g.hors) s.hors = 1; if (g.garde) s.garde = 1; if (Number.isFinite(g.loin) && g.loin > 0) s.loin = Math.min(99, Math.round(g.loin));   // 9 déc. 2026 : voix lointaines (moteur/voix.js)
       return s;
     });
     while (names.length < 3 || names.length <= segs.reduce((m, g) => Math.max(m, g.s), 0)) names.push(`Interlocuteur ${names.length + 1}`);
     const rec = { id: r.id, meta: [0, 1, 2].map(k => str(r.meta[k], 500) || ['À préciser : interlocuteur', 'Interview reprise', 'À préciser : lieu'][k]), names,
       parts: r.parts.map((p, k) => ({ type: /^audio\/[\w.+-]+(;\s*codecs=[\w.,"-]+)?$/.test(p && p.type) ? p.type : 'audio/mp4', ms: num(p && p.ms) || 0, bytes: audio[k].file ? audio[k].size : 0 })),
       ms: num(r.ms) || 0, segs, marks: list(r.marks).filter(m => num(m) !== undefined), lang: /^[a-z]{2,20}$/.test(r.lang || '') ? r.lang : 'french',   /* 8 déc. 2026, soir : allemand, italien… gardés */ ai: {}, done: true };
-    for (const k of Object.keys(TASKS)) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };
+    for (const k of ['resume', 'titre', 'citations', 'question']) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60) };   // 9 déc. 2026 (demande) : les clés de l'ancien TASKS (écran « Analyse » supprimé, moteur/ecrans.js) ; les résultats gardés restent lus
     if (int(r.combien) >= 1 && r.combien <= 6) rec.combien = r.combien;
     if (int(r.marksFaits)) rec.marksFaits = Math.min(r.marksFaits, rec.marks.length);   // 5 déc. 2026 : moments déjà devenus chapitres (pas recréés)
     if (r.fav) rec.fav = true; if (r.ready) rec.ready = true;
     if (int(r.heard)) rec.heard = Math.min(int(r.heard), rec.parts.length);
     for (const k of ['joints', 'check']) if (Array.isArray(r[k])) rec[k] = r[k].filter(n => Number.isInteger(n) && n >= 0).slice(0, 500);
     if ([true, 'voix', 'parts'].includes(r.guessed)) rec.guessed = r.guessed;
-    if (r.langSure === true) rec.langSure = true;   // 9 déc. 2026 (relecture Fable) : langue reconnue par le service, gardée à l'export / import (Sauve.fusion la reprend)
+    if (r.langSure === true) rec.langSure = true;
+    if (r.lointaines === true) rec.lointaines = true;   // 9 déc. 2026 : case « Ignorer les voix lointaines » (moteur/voix.js)   // 9 déc. 2026 (relecture Fable) : langue reconnue par le service, gardée à l'export / import (Sauve.fusion la reprend)
     if (MODELS.voice.some(m => m[0] === r.where)) rec.where = r.where;
     set(rec, 'timing', str(r.timing, 200)); set(rec, 'photo', img(r.photo));
     if (r.placeImg && typeof r.placeImg.place === 'string') rec.placeImg = { place: str(r.placeImg.place, 300), src: img(r.placeImg.src), page: Sauve.wiki(r.placeImg.page) };
@@ -518,7 +525,7 @@ Il n'y a pas de document Word dans ce fichier.
         say(`Vérification du son (${k + 1} sur ${audio.length})…`);
         if (z.crc !== a.crc || await Sauve.crc(z.blob) !== a.crc) return stop('Ce fichier est abîmé : le son ne correspond plus à ce qui a été sauvegardé.');
       }
-      if (Corbeille.has(r.id)) { Sauve.restoreNote = { text: `« ${r.meta[1]} » vient d’être supprimée : ${touchez} « Récupérer ».`, ok: false }; return; }
+      if (Corbeille.has(r.id)) { Sauve.restoreNote = { text: `« ${r.meta[1]} » vient d’être supprimée : ${touchez} « Récupérer »${Corbeille.ou(r.id)}.`, ok: false }; return; }   // 9 déc. 2026 (relecture Fable v26) : dit où est le bouton
       // 7 déc. 2026 (demande) : déjà dans l'appli (même identifiant, sinon même son) → règles de Sauve.compare.
       const cleaned = Sauve.clean(r, audio), hf = Sauve.empreinte(cleaned);
       say('Recherche de l’interview dans l’appli…');
@@ -661,7 +668,7 @@ Il n'y a pas de document Word dans ce fichier.
     for (const m of c.marks) if (!pres(duFichier, m)) { const a = (ici.marks || []).find(x => Math.abs(x - m) < 1); duFichier.push(a === undefined ? m : a); }
     r.marks = [...duFichier]; for (const m of ici.marks || []) if (!pres(r.marks, m)) r.marks.push(m);
     if (r.marksFaits !== undefined) r.marksFaits = Math.min(r.marksFaits, duFichier.length);
-    for (const k of ['photo', 'fav', 'ready', 'placeImg', 'combien']) if (ici[k] === undefined && c[k] !== undefined) r[k] = c[k];
+    for (const k of ['photo', 'fav', 'ready', 'placeImg', 'combien', 'lointaines']) if (ici[k] === undefined && c[k] !== undefined) r[k] = c[k];
     // Son : les parties d'ici restent (durée prise du fichier si elle manquait ici), celles en plus viennent du fichier.
     r.parts = c.parts.map((p, k) => ici.parts[k] ? { ...ici.parts[k], ms: ici.parts[k].ms || p.ms } : p);
     r.ms = r.parts.length > ici.parts.length ? Math.max(c.ms, ici.ms || 0) : (ici.ms || c.ms);
@@ -786,7 +793,7 @@ Il n'y a pas de document Word dans ce fichier.
       // À la fin, pour que `marksFaits` (les premiers repères déjà devenus chapitres) reste juste.
       const marks = target.marks || [], plus = c.marks.filter((m, i) => !marks.some(x => Math.abs(x - m) < 1) && !c.marks.slice(0, i).some(x => Math.abs(x - m) < 1));
       const ajout = plus.length ? ` ${plus.length === 1 ? 'Un repère du Word a été ajouté' : `${plus.length} repères du Word ont été ajoutés`}.` : '';
-      const texte = segs => JSON.stringify(segs.map(g => [g.s, g.x]));
+      const texte = segs => JSON.stringify(segs.filter(g => !g.hors).map(g => [g.s, g.x]));   // 9 déc. 2026 : les passages écartés ne sont pas dans le Word
       const range = async () => { await Base.save(target); refreshRow(target); if (DATA[S.cur] && DATA[S.cur].rec === target) { S.segs = talks[S.cur]; S.names = [...target.names]; } };
       if (target.segs.length) {
         // Un texte est déjà là : il est gardé (même s'il diffère), seuls les repères manquants s'ajoutent. Pas de fenêtre de confirmation (demande).
@@ -816,7 +823,7 @@ Il n'y a pas de document Word dans ce fichier.
       if (!f) return non(`Le son de « ${c.meta[1]} » n’est pas dans l’appli : choisissez le Word et le son ensemble.`);
       pick.push(f);
     }
-    if (Corbeille.has(c.id)) return non(`« ${c.meta[1]} » vient d’être supprimée : ${touchez} « Récupérer ».`);
+    if (Corbeille.has(c.id)) return non(`« ${c.meta[1]} » vient d’être supprimée : ${touchez} « Récupérer »${Corbeille.ou(c.id)}.`);
     if ((await Base.all()).some(x => x.id === c.id)) c.id = Date.now();
     try {
       for (const [part, blob] of pick.entries())
@@ -838,7 +845,7 @@ Il n'y a pas de document Word dans ce fichier.
   // ---------- Écrans ----------
   stateColor: s => s === 'ok' ? 'var(--ink)' : s === 'changed' ? 'var(--warn)' : 'var(--mut)',
   // 4 déc. 2026, le soir (demande) : plus de flèche, la liste est toujours visible. 3 déc. : un seul bloc, les interviews sans copie à jour : tout sauvegarder, cocher
-  // celles de son choix, ou en supprimer une (récupérable 3 minutes).
+  // celles de son choix, ou en supprimer une (récupérable 30 minutes).
   sel: new Set(), ask: null,
   todo: () => Sauve.mine().filter(r => !Sauve.live(r) && Sauve.status(r) !== 'ok'),
   // 3 déc. 2026 (demande) : la place occupée est dans le bouton « Sauvegarder mes interviews ». 4 déc. : une barre, la place prise, le pourcentage, le maximum
@@ -893,9 +900,8 @@ Il n'y a pas de document Word dans ce fichier.
     // Sur l’ordinateur, l’avertissement « ouverte dans Safari » n’est pas montré : il ne parle que de l’iPhone.
     // 8 déc. 2026 (demande, ligne 5) : avertissement Safari raccourci ; « l’app » devient « l’appli » dans les phrases (relecture).
     if (!Sauve.measuredAt || Date.now() - Sauve.measuredAt > 30000) Sauve.refresh();
-    return `<h3 class="section">Sauvegarde</h3>${Sauve.placeBox()}
-    ${Sauve.listCard()}
-    <div id="gone">${Reel.gone()}</div>`;
+    return `<h3 class="section">Sauvegarde</h3>${Sauve.placeBox('reglages')}
+    ${Sauve.listCard()}`;   // 9 déc. 2026 : la corbeille est dans sa propre rubrique, juste après (V.settings, moteur/ecrans.js)
   },
   // Gestes. Rend « vrai » si le geste est traité ici.
   action(a, el, rec) {
@@ -915,7 +921,7 @@ Il n'y a pas de document Word dans ce fichier.
     if (a === 'bkDel') { Sauve.ask = +el.dataset.id; draw(); return true; }
     if (a === 'bkDelNo') { Sauve.ask = null; draw(); return true; }
     if (a === 'bkDelYes') { const d = DATA.find(x => x.rec && x.rec.id === +el.dataset.id); Sauve.ask = null; Sauve.ready = null; if (d && !Sauve.live(d.rec)) remove(d, 'settings'); else draw(); return true; }
-    if (a === 'bkFree') { const d = DATA.find(x => x.rec && x.rec.id === +el.dataset.id), at = S.screen === 'record' ? 'record' : 'home'; if (d && !Sauve.live(d.rec)) { remove(d, at); const g = Corbeille.list.find(x => x.d === d); if (g) Corbeille.purge(g).then(() => draw()).catch(fail); } return true; }
+    if (a === 'bkFree') { const d = DATA.find(x => x.rec && x.rec.id === +el.dataset.id), at = S.screen === 'record' ? 'record' : 'home'; if (d && !Sauve.live(d.rec)) { const vite = el.dataset.vite === "1"; remove(d, at); const g = vite && Corbeille.list.find(x => x.d === d); if (g) Corbeille.purge(g).then(() => draw()).catch(fail); } return true; }   // 10 déc. 2026 (relecture Fable v26) : place qui manque (choix figé dans le bouton, data-vite, comme le texte affiché) : effacée tout de suite (copie vérifiée, place nécessaire pour reprendre) ; sinon, corbeille de 30 minutes
     if (a === 'place') { Sauve.openPlace(); draw(); return true; }
     if (a === 'bkReady') { Sauve.saveReady(); return true; }
     if (a === 'bkOuvrir') { Sauve.ouvert = !Sauve.ouvert; draw(); return true; }
@@ -934,7 +940,7 @@ Il n'y a pas de document Word dans ce fichier.
 };
 
 // ---------- Exporter en Word (7 déc. 2026 (demande)) ----------
-// Sur l'ordinateur seulement, dans le menu « Options » d'une interview qui a du texte (Reel.pied, moteur/ecrans.js) : un Word PROPRE,
+// Sur l'ordinateur et (depuis le 10 déc. 2026, demande) sur l'iPhone, dans le menu « Options » d'une interview qui a du texte (Reel.pied, moteur/ecrans.js) : un Word PROPRE,
 // <sujet>_<date>_1-texte.docx (avec l'heure si une autre interview a le même sujet le même jour, comme saveAll), remis au menu de partage
 // ou téléchargé (Sauve.deliver). Ce n'est pas une copie : l'interview n'est PAS marquée « copiée » (rec.backup ne change pas).
 // Préparation du retour des corrections faites dans Word (second lot, pas encore codé) : à chaque export remis, l'interview garde sur
@@ -942,9 +948,11 @@ Il n'y a pas de document Word dans ce fichier.
 // dans une copie : Sauve.fiche et Sauve.clean ne reprennent que leurs champs connus, et Sauve.stamp ne la compte pas.
 Object.assign(Sauve, {
   wordBusy: null,
-  boutonWord: rec => PHONE || !rec || String(rec.id).startsWith('demo') || !rec.segs.length ? '' : `<button class="btn" data-act="wordOne" ${Sauve.wordBusy ? 'disabled' : ''}>Exporter en Word</button>`,
+  boutonWord: rec => !rec || String(rec.id).startsWith('demo') || !rec.segs.length ? '' : `<button class="btn" data-act="wordOne" ${Sauve.wordBusy || Sauve.working ? 'disabled' : ''}>Exporter en Word</button>`,
   // 8 déc. 2026 (demande) : sur le Mac, « Sauvegarder une copie » devient « Envoyer vers votre iPhone » (le fichier d'interview, téléchargé),
   // à droite d'« Exporter en Word », même couleur. Sans texte (pas de Word), il est seul.
+  // 10 déc. 2026 (demande) : « Exporter en Word » aussi sur iPhone (menu de partage), à côté de « Sauvegarder une copie ».
+  boutonsTel: rec => { const w = Sauve.boutonWord(rec), r = Sauve.bouton(rec, 'btn'); return w ? `<div class="duo">${w}${r}</div>` : r; },
   boutonsMac: rec => { const w = Sauve.boutonWord(rec), r = Sauve.bouton(rec, 'btn', 'Envoyer vers votre iPhone'); return w ? `<div class="duo">${w}${r}</div>` : r; },
   word(rec) {
     const jour = r => new Date(r.id).toISOString().slice(0, 10);
@@ -966,8 +974,8 @@ Object.assign(Sauve, {
       if (how === 'picker-cancelled') { Sauve.wordBusy = null; return draw(); }   // 8 déc. 2026 : fenêtre fermée sans choisir, rien ne se passe
       if (how === 'shared' || how === 'downloaded' || how === 'saved') {
         // 8 déc. 2026 (demande, ligne 8) : « Word enregistré dans le dossier Téléchargements ».
-        dit(how === 'saved' ? `Word enregistré : « ${Sauve.ou.noms[0]} ».` : how === 'shared' ? `Word remis au menu de partage ${DU_APPAREIL} : « ${f.name} ».` : `Word enregistré dans le dossier Téléchargements : « ${f.name} ».`);
-        rec.wordBases = { at: Date.now(), nom: f.name, segs: rec.segs.map(g => ({ s: g.s, x: g.x })) };
+        dit(how === 'saved' ? `Word enregistré : « ${Sauve.ou.noms[0]} ».` : how === 'shared' ? `Word remis au menu de partage ${DU_APPAREIL} : « ${f.name} ».` : PHONE ? `Word téléchargé : « ${f.name} ». Vérifiez qu’il est bien dans Fichiers, dossier Téléchargements.` : `Word enregistré dans le dossier Téléchargements : « ${f.name} ».`);   // 10 déc. (relecture Fable) : sur iPhone, rien ne prouve l'arrivée
+        rec.wordBases = { at: Date.now(), nom: f.name, segs: rec.segs.filter(g => !g.hors).map(g => ({ s: g.s, x: g.x })) };   // comme le Word : sans les passages écartés
         await Base.save(rec).catch(() => {});   // la photo manque ? Le Word est déjà remis : rien d'autre ne change
       } else dit(how === 'cancelled' ? 'Partage annulé : le Word n’a pas été remis.' : how === 'needs-tap' && !PHONE ? 'Cliquez de nouveau sur « Exporter en Word » pour choisir où l’enregistrer.' : `Le menu de partage ne s’est pas ouvert : ${PHONE ? 'touchez de nouveau' : 'cliquez de nouveau sur'} « Exporter en Word ».`);   // 8 déc. 2026 (relecture)
     } catch (e) { dit('L’export en Word a échoué : ' + (e && e.message)); }
@@ -1087,7 +1095,7 @@ const Auto = {
     // relecture Fable (9 déc.) : un son manquant ne remplace jamais une bonne copie, et l'interview n'est pas marquée sauvegardée.
     // M10 : sauf la DERNIÈRE partie, de moins de 3 s (micro coupé juste après un changement de partie) : copiée quand même, sans ce son, et dit.
     const n = rec.parts.length, courte = n > 1 && item.missing.length === 1 && item.missing[0] === n && ((rec.parts[n - 1] || {}).ms || 0) < 3000;
-    if (item.missing.length && !courte) { Auto.erreurs[id] = { titre, t: `« ${titre} » : il manque le son de la partie ${item.missing.join(', ')} : la copie du dossier n’a pas été remplacée.`, liste: 'son manquant' }; return; }
+    if (item.missing.length && !courte) { Auto.erreurs[id] = { titre, t: `« ${titre} » : il manque le son ${Reel.plages(rec, item.missing)} : la copie du dossier n’a pas été remplacée.`, liste: 'son manquant' }; return; }
     // Un enregistrement ou une transcription a démarré pendant la préparation : la copie attend la fin.
     if (Auto.occupe()) { Auto.file.add(id); return; }
     // 2. Écrire dans le dossier. Chrome écrit d'abord à côté, puis remplace le fichier d'un coup à la fermeture : une copie coupée
@@ -1121,7 +1129,7 @@ const Auto = {
     Auto.copies[id] = { nom, emp: item.hash, at: Date.now(), size: item.size, mod, ecrit: true, ...(garde ? { autre: garde } : {}) };
     await Auto.garde('copies', Auto.copies).catch(() => {});
     delete Auto.erreurs[id];
-    if (courte) Auto.erreurs[id] = { titre, t: `« ${titre} » a été copiée sans sa dernière partie : moins de 3 secondes, sans son.` };   // M10 : dit dans Réglages, pas dans la liste
+    if (courte) Auto.erreurs[id] = { titre, t: `« ${titre} » a été copiée sans la fin de l’enregistrement (${Reel.plages(rec, [n])}) : moins de 3 secondes, sans son.` };   // 9 déc. 2026 (relecture Fable v26, n° 8) : plus « sa dernière partie ». M10 : dit dans Réglages, pas dans la liste
     // Marquée sauvegardée seulement si elle n'a pas changé pendant la copie (sinon une nouvelle copie suit).
     if (Sauve.stamp(rec) === item.stamp) Auto.marque(rec, Auto.copies[id], dossier.name);
   },

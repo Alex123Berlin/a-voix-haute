@@ -132,17 +132,8 @@ const jobs = {
       for (const sentence of text.match(/[^.!?]+[.!?]*/g) || [text]) out.push((await pipe(sentence.trim(), { max_new_tokens: 256 }))[0].translation_text);
       postMessage({ translation: { k, text: out.join(' ') } });
     }
-  },
-  async ask({ model, prompts }) {
-    const { lib, pipe } = await load('text-generation', model, 'q8');
-    for (const [k, p] of prompts.entries()) {
-      say(prompts.length > 1 ? `Analyse : partie ${k + 1} sur ${prompts.length}` : 'Le modèle rédige…');
-      const streamer = new lib.TextStreamer(pipe.tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: piece => postMessage({ piece }) });
-      await pipe([{ role: 'system', content: 'Tu aides un journaliste. Réponds en français, brièvement, uniquement à partir de la transcription fournie. N’invente rien.' },
-        { role: 'user', content: p }], { max_new_tokens: 350, do_sample: false, repetition_penalty: 1.15, streamer });
-      if (k < prompts.length - 1) postMessage({ piece: '\n\n' });
-    }
   }
+  // 9 déc. 2026 (demande) : plus de tâche « ask » (petit modèle de langage de l'écran « Analyse », supprimé : moteur/ecrans.js).
 };
 
 let waiting = null;

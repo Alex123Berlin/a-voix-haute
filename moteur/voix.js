@@ -181,7 +181,7 @@ function rangerPlusieurs(E, D, c, part, milieu = [], tiret = []) {
 // Rend une empreinte par voix connue, ou null si moins de deux voix y parlent assez.
 function reperes(segs, heard) {
   const by = new Map();
-  for (const p of heard) p.units.forEach((u, k) => { const d = u.b - u.a, s = segs[p.words[u.from].i].s; if (d >= 0.6) by.set(s, [...(by.get(s) || []), [p.E[k], d]]); });
+  for (const p of heard) p.units.forEach((u, k) => { const d = u.b - u.a, g = segs[p.words[u.from].i], s = g.s; if (d >= 0.6 && !g.hors) by.set(s, [...(by.get(s) || []), [p.E[k], d]]); });   // 9 déc. 2026 : un passage écarté (voix lointaine) n'est pas un repère
   const mean = list => { const m = new Float32Array(list[0][0].length); for (const [e, d] of list) for (let k = 0; k < m.length; k++) m[k] += e[k] * d; return unit(m); };
   const out = [];
   for (const [s, list] of by) {
@@ -299,20 +299,26 @@ const garde = v => { try { v ? localStorage.setItem(CRASH, v) : localStorage.rem
 // 3 déc. 2026 (demande) : plus de « voix à vérifier » ni de « Juste » dans le texte. L'export le dit en une phrase, en tête.
 Voix.doute = () => false;
 Voix.marque = () => '';
-Voix.export = (rec, intro) => ({ intro: rec.guessed ? `${intro}\nLes voix ont été distinguées par un logiciel : à vérifier avant de citer.` : intro, segs: rec.segs });
+// 9 déc. 2026 (demande) : les passages écartés (voix lointaines, g.hors) n'entrent dans aucun export.
+// 9 déc. 2026 (relecture Fable v26, n° 7) : le Word le dit, en tête, quand des passages ont été écartés.
+const ecartes = n => !n ? '' : n > 1 ? `\n${n} passages écartés (voix lointaines) ne figurent pas dans ce document.` : '\nUn passage écarté (voix lointaines) ne figure pas dans ce document.';
+Voix.export = (rec, intro) => ({ intro: (rec.guessed ? `${intro}\nLes voix ont été distinguées par un logiciel : à vérifier avant de citer.` : intro) + ecartes(rec.segs.filter(g => g.hors).length), segs: rec.segs.filter(g => !g.hors) });
 
 // ---------- Écoute des voix sur l'appareil ----------
 // Après une transcription Groq (donc après un clic sur « Transcrire »), l'écoute suit d'elle-même ; elle s'arrête d'un geste
 // et n'a plus de réglage : elle est toujours essayée (demande du 3 déc. 2026). Mesuré le 3 déc. 2026 sur 11 vraies interviews en français
 // (corpus ESLO, 2 à 3 minutes chacune, texte de Whisper « small ») : passages justes 70 % avec la règle des questions, 92 %
 // avec l'écoute ; mots justes 77 % et 97 %. Jamais essayé sur un vrai iPhone.
-Voix.apres = (rec, suite) => { if (peut(rec, suite) && (suite || rec).combien !== 1) setTimeout(() => { if (!Reel.job) Voix.ecouter(rec, true, suite).catch(fail); }, 0); };
+// 9 déc. 2026 (demande) : « Ignorer les voix lointaines » cochée : la mesure du volume suit l'écoute (ou vient seule, sans écoute).
+// 9 déc. 2026 (relecture Fable v26, n° 6) : écoute des voix arrêtée (« Arrêter », autre calcul, enregistrement) : la mesure ne part plus
+// d'elle-même ; elle reste « à faire » (rec.loinAttente) et une ligne en haut du texte permet de la lancer.
+Voix.apres = (rec, suite) => { aMesurer(rec); if (peut(rec, suite) && (suite || rec).combien !== 1) setTimeout(() => { if (!Reel.job) Voix.ecouter(rec, true, suite).catch(fail).then(r => { if (r !== 'coupe') Voix.mesure(rec); else draw(); }); else Voix.mesure(rec); }, 0); else setTimeout(() => Voix.mesure(rec), 0); };
 const LONG = PHONE ? 15 : 60;   // minutes : au-delà, décoder une seule partie prendrait trop de mémoire
 const peut = (rec, suite) => rec.parts.length > 0 && (suite || rec.guessed !== 'parts') && rec.segs.some(g => g.start !== undefined) && typeof Worker === 'function' && location.protocol !== 'file:';
 // Pour une suite, la partie d'avant où les voix connues parlent le plus sert de repère ; les autres ne sont pas réécoutées.
 const temoin = (rec, from) => { let best = -1, top = [0, 0];
   for (let k = 0; k < from; k++) { if ((rec.parts[k].ms || 0) > LONG * 60000) continue;
-    const n = new Map(); rec.segs.forEach(g => { if ((g.part || 0) === k && g.start !== undefined) n.set(g.s, (n.get(g.s) || 0) + g.x.length); });
+    const n = new Map(); rec.segs.forEach(g => { if ((g.part || 0) === k && g.start !== undefined && !g.hors) n.set(g.s, (n.get(g.s) || 0) + g.x.length); });
     const v = [n.size, n.size ? Math.min(...n.values()) : 0]; if (v[0] > top[0] || (v[0] === top[0] && v[1] >= top[1] && v[0])) { top = v; best = k; } }
   return best; };
 Voix.ecouter = async (rec, seul, suite) => {
@@ -338,12 +344,13 @@ Voix.ecouter = async (rec, seul, suite) => {
     await ask({ open: true }, null, 'opened');
     const heard = [];
     for (const k of list) {
-      if (Reel.job !== job) return;
+      if (Reel.job !== job) return 'coupe';
       const at = rec.segs.map((g, i) => [g, i]);   // l'ordre des passages au moment de l'écoute
       const blob = await Base.audio(rec, k);
       if (!blob) continue;
       job.part = k; job.step = `Lecture du son${list.length > 1 ? ` : partie ${list.indexOf(k) + 1} sur ${list.length}` : ''}`; showStep();
       let samples = (await pcm(blob)).slice();
+      if (rec.lointaines) Niveaux.set(rec.id + '/' + k, trames(samples));   // voix lointaines : le volume est noté avant que le son parte au calcul
       const words = mots(rec.segs, k, samples.length / RATE), units = souffles(words).filter(u => u.b > u.a);
       if (!units.length) continue;
       const sent = samples.buffer, length = samples.length; samples = null;
@@ -352,7 +359,7 @@ Voix.ecouter = async (rec, seul, suite) => {
     }
     // Une fiche est ouverte : on attend qu'elle soit refermée, pour ne pas effacer ce qui est en train d'être écrit.
     while (S.sheet && Reel.job === job) { job.step = 'Voix écoutées : fermez la fiche pour les afficher'; await new Promise(ok => setTimeout(ok, 400)); }
-    if (Reel.job !== job) return;
+    if (Reel.job !== job) return 'coupe';
     // Si le texte a été retouché pendant l'écoute, les repères ne correspondent plus : on ne change rien.
     const same = heard.every(p => p.at.length === rec.segs.length && p.at.every(([g, i]) => rec.segs[i] === g));
     const fresh = suite ? heard.filter(p => p.part >= suite.from) : heard;
@@ -372,7 +379,7 @@ Voix.ecouter = async (rec, seul, suite) => {
       await Base.save(rec); refreshRow(rec);
     }
   } catch (e) {
-    if (Reel.job !== job) return;
+    if (Reel.job !== job) return 'coupe';
     stopJob();
     Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? `L’écoute des voix a besoin d’Internet la première fois (18 Mo). Pour changer qui parle, ${touchez} le crayon, puis le nom.` : `L’appareil n’a pas pu écouter les voix. Pour changer qui parle, ${touchez} le crayon, puis le nom.`;
     console.warn('Écoute des voix :', e);
@@ -385,7 +392,230 @@ if (coupe) Reel.warn = 'La dernière écoute des voix a été interrompue : l’
 const plainStop = stopJob;
 stopJob = note => { if (Reel.job && Reel.job.kind === 'voix') garde(''); plainStop(note); };
 
+// ======================================================================================================================
+// VOIX LOINTAINES (9 déc. 2026, demande : interviews au restaurant, les tables voisines ne doivent pas finir dans le texte)
+// ======================================================================================================================
+// Case « Ignorer les voix lointaines » sous le nombre de personnes (décochée par défaut, gardée par interview : rec.lointaines).
+// Cochée : après la transcription (rien de plus n'est envoyé en ligne), le volume de chaque passage est mesuré SUR L'APPAREIL, puis
+// l'appli PROPOSE les passages nettement moins forts que la plus faible des voix principales. Rien n'est retiré sans un geste :
+//  - g.loin  : passage proposé (écart en dB, pour mémoire) ;
+//  - g.hors  : passage écarté par la personne : masqué du texte, des exports, des résumés, de la recherche ; jamais supprimé de rec.segs ;
+//  - g.garde : passage gardé (ou remis) par la personne : plus jamais proposé.
+// Le son n'est jamais touché. Seuil RELATIF (jamais un volume absolu : chaque téléphone, chaque salle est différent).
+const TRAME = 0.02;     // secondes : le volume est noté toutes les 20 ms
+// Écart minimal, en dB, sous le volume habituel de la plus faible des voix principales.
+// Point de départ 10-12 dB, À RÉGLER sur un vrai enregistrement de café (jamais essayé que sur des sons fabriqués).
+const LOINTAIN = 10;
+const PRUDENCE = 4;     // dB de plus quand le moteur ne donne pas l'heure de chaque mot (moteur confidentiel) : le passage entier est mesuré
+const COURT = 1.5;      // secondes : un passage plus court n'est jamais proposé sur son seul volume
+const Niveaux = new Map();   // « id/partie » → volume en dB par trame, noté pendant l'écoute des voix (évite de décoder deux fois)
+// Volume (dB) de chaque trame de 20 ms.
+function trames(x) {
+  const L = Math.round(RATE * TRAME), n = Math.floor(x.length / L), out = new Float32Array(n);
+  for (let t = 0; t < n; t++) { let s = 0; for (let i = t * L, e = i + L; i < e; i++) s += x[i] * x[i]; out[t] = 10 * Math.log10(s / L + 1e-12); }
+  return out;
+}
+// Volume d'un moment [a, b] : moyenne des trames les plus fortes (la moitié), pour ne pas compter les silences entre les mots.
+function volume(db, a, b) {
+  const from = Math.max(0, Math.floor(a / TRAME)), to = Math.min(db.length, Math.ceil(b / TRAME));
+  if (to - from < 5) return null;
+  const v = Array.from(db.subarray(from, to)).sort((p, q) => q - p).slice(0, Math.ceil((to - from) / 2));
+  return 10 * Math.log10(v.reduce((s, d) => s + 10 ** (d / 10), 0) / v.length);
+}
+// Volume de chaque passage d'une partie. Avec l'heure de chaque mot : le souffle LE PLUS FORT du passage (une phrase forte suffit à
+// le garder). Sans heures par mot : le passage entier, compté avec PRUDENCE.
+function mesurePartie(segs, k, db) {
+  const par = new Map(), out = [];
+  for (const w of mots(segs, k, db.length * TRAME)) if (!segs[w.i].hors) (par.get(w.i) || par.set(w.i, []).get(w.i)).push(w);
+  for (const [i, list] of par) {
+    const g = segs[i], a = list[0].t, b = Math.max(list[list.length - 1].e, a + 0.1), exact = !!g.w && g.w.length === list.length;
+    let v = null;
+    if (exact) { const u = souffles(list).filter(u => u.b - u.a >= 0.4).map(u => volume(db, u.a, u.b)).filter(x => x !== null); if (u.length) v = Math.max(...u); }
+    if (v === null) v = volume(db, a, b);
+    if (v !== null) out.push({ g, v, d: b - a, exact });   // g : le passage lui-même (un passage supprimé pendant la mesure décale les numéros)
+  }
+  return out;
+}
+// Volume habituel (médiane, selon la durée) de chacune des voix principales : les `combien` voix qui parlent le plus (2 si inconnu).
+// Rend { ref : le plus faible de ces volumes, list : les passages à proposer }, ou null s'il n'y a pas assez de paroles.
+function lointains(segs, mesures, combien) {
+  const by = new Map(), duree = l => l.reduce((t, m) => t + m.d, 0);
+  for (const m of mesures) if (m.d >= COURT) { const s = m.g.s; (by.get(s) || by.set(s, []).get(s)).push(m); }
+  let voix = [...by.values()].sort((x, y) => duree(y) - duree(x)).slice(0, combien >= 1 ? combien : 2);
+  const assez = voix.filter(l => duree(l) >= 8); if (assez.length) voix = assez;   // une voix d'un mot ou deux ne sert pas de repère
+  if (!voix.length) return null;
+  const mediane = l => { const s = [...l].sort((x, y) => x.v - y.v), half = duree(s) / 2; let t = 0; for (const m of s) { t += m.d; if (t >= half) return m.v; } return s[s.length - 1].v; };
+  const ref = Math.min(...voix.map(mediane));
+  return { ref, list: mesures.filter(m => { const g = m.g; return segs.includes(g) && !g.ok && !g.hors && !g.garde && m.d >= COURT && m.v < ref - LOINTAIN - (m.exact ? 0 : PRUDENCE); }) };
+}
+Calcul.trames = trames; Calcul.volume = volume; Calcul.lointains = lointains; Calcul.LOINTAIN = LOINTAIN;
+Voix.loinNote = null;   // { id, text } : ce que la dernière mesure a donné, quand elle ne propose rien
+// 9 déc. 2026 (relecture Fable v26, n° 6) : la mesure pouvait être sautée sans rien dire (autre calcul en cours, « Arrêter », enregistrement
+// qui démarre), et seul « Retranscrire » (un nouvel envoi) la relançait. Désormais : rec.loinAttente = 1 dès qu'une mesure est due (case
+// cochée, transcription finie), effacé quand elle a abouti. Tant qu'il reste, le haut du texte dit qu'elle n'a pas eu lieu, avec un bouton
+// qui relance SEULEMENT la mesure, sur l'appareil (le son n'est pas renvoyé). Gardé sur cet appareil seulement (pas dans les copies).
+const aMesurer = rec => { if (!rec || !rec.lointaines || rec.loinAttente || !rec.segs.some(g => g.start !== undefined && !g.hors)) return; rec.loinAttente = 1; Base.save(rec).catch(() => {}); };
+// La mesure : une partie à la fois (même limite de mémoire que l'écoute des voix), toujours arrêtable (« Arrêter »).
+Voix.mesure = async rec => {
+  try {
+    aMesurer(rec);
+    if (!rec || !rec.lointaines || Reel.job || !rec.segs.some(g => g.start !== undefined && !g.hors)) return;
+    const segs = rec.segs, parts = [...new Set(segs.filter(g => g.start !== undefined && !g.hors).map(g => g.part || 0))].sort((a, b) => a - b), mesures = [], sautees = [];
+    const job = Reel.job = { kind: 'loin', id: rec.id, step: 'Mesure du volume des voix', start: Date.now(), text: '' };
+    job.timer = setInterval(showStep, 1000);
+    Voix.loinNote = null; draw();
+    try {
+      for (const [n, k] of parts.entries()) {
+        if (Reel.job !== job) return;
+        job.step = `Mesure du volume des voix${parts.length > 1 ? ` : partie ${n + 1} sur ${parts.length}` : ''}`; showStep();
+        let db = Niveaux.get(rec.id + '/' + k);
+        if (!db) {
+          if (((rec.parts[k] && rec.parts[k].ms) || 0) > LONG * 60000) { sautees.push(k + 1); continue; }
+          const blob = await Base.audio(rec, k);
+          if (!blob) { sautees.push(k + 1); continue; }
+          db = trames(await pcm(blob));
+        }
+        if (Reel.job !== job) return;
+        mesures.push(...mesurePartie(segs, k, db));
+      }
+    } finally { for (const key of [...Niveaux.keys()]) if (key.startsWith(rec.id + '/')) Niveaux.delete(key); }
+    if (Reel.job !== job) return;
+    stopJob();
+    if (rec.segs !== segs) return draw();   // retranscrite pendant la mesure : rien n'est proposé sur l'ancien texte
+    segs.forEach(g => { delete g.loin; });
+    const r = lointains(segs, mesures, rec.combien);
+    if (r) r.list.forEach(m => { m.g.loin = Math.round(r.ref - m.v); });
+    const manque = sautees.length ? ` ${sautees.length > 1 ? `Les parties ${sautees.join(', ')} n’ont pas pu être mesurées` : `La partie ${sautees[0]} n’a pas pu être mesurée`} (son trop long pour la mémoire ${DU_APPAREIL}, ou absent).` : '';
+    Voix.loinNote = { id: rec.id, text: (!r ? 'Voix lointaines : trop peu de paroles pour connaître le volume habituel de vos voix. Rien n’est proposé.' : r.list.length ? '' : 'Voix lointaines : aucun passage nettement moins fort que vos voix.') + manque };
+    delete rec.loinAttente;   // relecture Fable v26, n° 6 : la mesure a eu lieu
+    await Base.save(rec);
+  } catch (e) {
+    if (Reel.job && Reel.job.kind === 'loin') stopJob();
+    Reel.warn = 'Le volume des voix n’a pas pu être mesuré : ' + ((e && e.message) || e) + ' Le texte est gardé tel quel.';
+  }
+  draw();
+};
+// ---------- Ce qui s'affiche ----------
+// La case, sous le nombre de personnes (moteur/ecrans.js, choixIci). Elle reprend le choix déjà fait pour cette interview.
+const caseOn = rec => { const k = S.choix; return k && k.loin !== undefined ? !!k.loin : !!(rec && rec.lointaines); };
+Reel.caseLoin = rec => { const on = caseOn(rec);
+  return `<button class="caseloin" data-act="loinCase" role="checkbox" aria-checked="${on}"><i aria-hidden="true">${on ? '✓' : ''}</i><span><b>Ignorer les voix lointaines</b><span class="dit">Après la transcription, l’appli vous propose les phrases nettement moins fortes que vos voix, par exemple les tables voisines. Rien n’est retiré sans vous.</span></span></button>`; };
+// Au lancement : le choix est gardé avec l'interview (pour « Tout retranscrire »).
+Reel.loinChoisi = rec => { if (caseOn(rec)) rec.lointaines = true; else { delete rec.lointaines; delete rec.loinAttente; } };
+let extrait = null;   // le passage en cours d'écoute : { g, key, fin }
+const enEcoute = g => !!extrait && extrait.g === g && !!Lecteur.audio && !Lecteur.audio.paused;
+const ecouteBtn = (g, i) => typeof g.start === 'number' ? `<button class="loinplay" data-act="loinEcoute" data-i="${i}" aria-label="${enEcoute(g) ? 'Arrêter l’écoute' : 'Écouter ce passage'}">${enEcoute(g) ? ic.pause : ic.play}</button>` : '';
+const loinLigne = (g, i, boutons) => `<div class="loinrow">${ecouteBtn(g, i)}<div class="loinx"><span class="small mut">${esc(S.names[g.s] || '')} · ${esc(g.t)}</span><p>${esc(g.x)}</p><div class="loinbtn">${boutons}</div></div></div>`;
+// 9 déc. 2026 (relecture Fable v26, n° 6) : mesure due mais pas faite (rec.loinAttente) : une ligne discrète et « Mesurer maintenant ».
+// Rien pendant un calcul ou un enregistrement (la mesure attend son tour ; elle ne démarre jamais seule).
+const relance = rec => rec.lointaines && rec.loinAttente && !Reel.job && !(Micro.r && !Micro.r.closed) ? `<p class="small mut loinnote loinrelance" role="status">Voix lointaines : le volume des voix n’a pas encore été mesuré (sur l’appareil, rien n’est envoyé). <button class="lienloin" data-act="loinMesurer">Mesurer maintenant</button></p>` : '';
+// 9 déc. 2026 (relecture Fable v26, mineur) : « Tout remettre », à côté de « Tout écarter » et dans la liste des passages écartés.
+const TOUT_REMETTRE = '<button data-act="loinToutRemettre">Tout remettre</button>';
+// En haut du texte : « N passages semblent lointains · Voir », et la liste quand elle est ouverte.
+Reel.loinHaut = () => {
+  const rec = current();
+  if (!rec || S.segs !== rec.segs) return '';
+  const L = S.segs.map((g, i) => [g, i]).filter(([g]) => g.loin && !g.hors && !g.garde);
+  if (!L.length) return relance(rec) + (Voix.loinNote && Voix.loinNote.id === rec.id && Voix.loinNote.text ? `<p class="small mut loinnote" role="status">${esc(Voix.loinNote.text)}</p>` : '');
+  const ouvert = Reel.loinVoir === rec.id;
+  return `${relance(rec)}<div class="joint loin"><span><b>${L.length > 1 ? `${L.length} passages semblent lointains` : 'Un passage semble lointain'}</b> · <button class="lienloin" data-act="loinVoir" aria-expanded="${ouvert}">${ouvert ? 'Masquer' : 'Voir'}</button></span>${ouvert ? `<span class="small mut">Écoutez, puis écartez ou gardez chacun. Un passage écarté reste dans la liste en bas du texte ; le son n’est jamais modifié.</span>${L.map(([g, i]) => loinLigne(g, i, `<button data-act="loinEcarter" data-i="${i}">Écarter</button><button data-act="loinGarder" data-i="${i}">Garder</button>`)).join('')}${L.length > 1 || S.segs.some(x => x.hors) ? `<div>${L.length > 1 ? '<button data-act="loinTout">Tout écarter</button>' : ''}${S.segs.some(x => x.hors) ? TOUT_REMETTRE : ''}</div>` : ''}` : ''}</div>`;
+};
+// En bas du texte : les passages écartés, chacun avec « Remettre dans l’interview ».
+Reel.loinBas = () => {
+  const rec = current();
+  if (!rec || S.segs !== rec.segs) return '';
+  const L = S.segs.map((g, i) => [g, i]).filter(([g]) => g.hors);
+  return L.length ? `<div class="loinbas"><h3 class="section">Passages écartés</h3><p class="small mut">Masqués du texte, des exports, des résumés et de la recherche. Le son n’est pas touché.</p>${L.map(([g, i]) => loinLigne(g, i, `<button data-act="loinRemettre" data-i="${i}">Remettre dans l’interview</button>`)).join('')}${L.length > 1 ? `<div class="loinbtn">${TOUT_REMETTRE}</div>` : ''}</div>` : '';
+};
+// Écarter : le titre de chapitre éventuel glisse au passage suivant encore visible (sinon au précédent).
+// 9 déc. 2026 (relecture Fable v26, mineur) : le titre glisse seul quand ce passage n'a pas de chapitre (le chapitre continue simplement
+// plus loin) ; il n'est accolé (« A · B ») que si le passage visible a déjà le sien. Le passage écarté garde le titre en mémoire (g.chParti) :
+// « Remettre » le reprend là où il est allé et le lui rend.
+function ecarte(g) {
+  if (!g || g.hors) return;
+  g.hors = 1; delete g.loin;
+  if (g.ch) { const L = S.segs, i = L.indexOf(g), to = L.slice(i + 1).find(x => !x.hors) || L.slice(0, i).reverse().find(x => !x.hors); if (to) { to.ch = to.ch ? (L.indexOf(to) > i ? g.ch + ' · ' + to.ch : to.ch + ' · ' + g.ch) : g.ch; g.chParti = g.ch; } delete g.ch; }
+  if (S.segs[S.sel] === g) S.sel = null;
+  if (S.edit && S.edit.g === g) S.edit = null;
+  if (S.qui && S.qui.g === g) S.qui = null;
+}
+// Remettre : le passage revient ; son titre de chapitre aussi, s'il est encore là où il était allé (sinon : rien, pour ne pas le doubler).
+function remets(g) {
+  if (!g || !g.hors) return;
+  delete g.hors; delete g.loin; g.garde = 1;
+  const t = g.chParti; delete g.chParti;
+  if (!t || g.ch) return;
+  const L = S.segs, i = L.indexOf(g), vus = [...L.slice(i + 1).filter(x => !x.hors), ...L.slice(0, i).filter(x => !x.hors).reverse()];
+  const h = vus.find(x => x.ch === t || (x.ch || '').startsWith(t + ' · ') || (x.ch || '').endsWith(' · ' + t));
+  if (!h) return;
+  if (h.ch === t) delete h.ch; else h.ch = h.ch.startsWith(t + ' · ') ? h.ch.slice(t.length + 3) : h.ch.slice(0, -(t.length + 3));
+  g.ch = t;
+}
+async function ecoute(i) {
+  const rec = current(), g = S.segs[i];
+  if (!rec || !g || typeof g.start !== 'number' || !rec.parts.length) return;
+  if (enEcoute(g)) { extrait = null; Lecteur.audio.pause(); return draw(); }
+  // 9 déc. 2026 (relecture Fable v26, n° 1) : même garde que le bouton Écouter : le son sortirait du haut-parleur et finirait dans l'enregistrement.
+  if (Micro.r && !Micro.r.closed) { Reel.warn = 'Terminez l’enregistrement en cours avant d’écouter.'; return draw(); }
+  const k = Math.min(g.part || 0, rec.parts.length - 1), nx = S.segs.slice(i + 1).find(x => (x.part || 0) === (g.part || 0) && typeof x.start === 'number' && x.start > g.start);
+  const fin = (g.e > g.start ? g.e : nx ? nx.start : g.start + g.x.split(/\s+/).length * 0.4) + 0.3;
+  extrait = null; Reel.part = { id: rec.id, k };
+  finExtrait = '';
+  await Lecteur.play(rec, k, Math.max(0, g.start - 0.2));
+  if (Lecteur.key === rec.id + '/' + k && Lecteur.audio && !Lecteur.audio.paused) extrait = { g, key: rec.id + '/' + k, fin };
+  draw();
+}
+// L'écoute d'un passage s'arrête à sa fin.
+// 9 déc. 2026 (relecture Fable v26, mineur) : le dernier passage d'une partie s'arrêtait au bout du son de la partie, et la lecture
+// d'un seul tenant enchaînait alors sur toute la partie suivante. Un passage écouté jusqu'au bout de sa partie n'enchaîne plus (finExtrait).
+let finExtrait = '';
+const plainChange = Lecteur.onChange;
+Lecteur.onChange = () => {
+  plainChange();
+  const a = Lecteur.audio;
+  if (!extrait) return;
+  if (!a || Lecteur.key !== extrait.key || a.paused || a.currentTime >= extrait.fin) { if (a && Lecteur.key === extrait.key && a.ended) finExtrait = extrait.key; if (a && Lecteur.key === extrait.key && !a.paused) a.pause(); extrait = null; draw(); }
+};
+const plainEnd = Lecteur.onEnd;
+Lecteur.onEnd = (rec, k) => {
+  const key = rec.id + '/' + k;
+  if (finExtrait === key || (extrait && extrait.key === key)) { finExtrait = ''; if (extrait) { extrait = null; draw(); } return; }
+  plainEnd(rec, k);
+};
+const plainAction = Reel.action;
+Reel.action = (a, el, i) => {
+  if (!/^loin/.test(a) || Onglet.attend || Reel.busy) return plainAction(a, el, i);
+  if (a === 'loinCase') { if (S.choix) S.choix = { ...S.choix, loin: !caseOn(current()) }; draw(); return true; }
+  const rec = current(), g = S.segs[i];
+  if (!rec || S.segs !== rec.segs) return true;
+  if (a === 'loinVoir') { Reel.loinVoir = Reel.loinVoir === rec.id ? null : rec.id; draw(); return true; }
+  if (a === 'loinEcoute') { ecoute(i).catch(fail); return true; }
+  // relecture Fable v26, n° 6 : relance de la mesure seule (sur l'appareil, rien n'est envoyé)
+  if (a === 'loinMesurer') { if (!Reel.job && !(Micro.r && !Micro.r.closed)) Voix.mesure(rec); return true; }
+  if (a === 'loinTout') { memo(); S.segs.filter(x => x.loin && !x.hors && !x.garde).forEach(ecarte); Reel.loinVoir = null; }
+  else if (a === 'loinToutRemettre') { memo(); S.segs.filter(x => x.hors).forEach(remets); }
+  else if (!g) return true;
+  else if (a === 'loinEcarter') { memo(); ecarte(g); }
+  else if (a === 'loinGarder') { memo(); delete g.loin; g.garde = 1; }
+  else if (a === 'loinRemettre') { memo(); remets(g); }
+  else return true;
+  if (extrait && (extrait.g.hors || !extrait.g.loin) && !['loinRemettre', 'loinToutRemettre'].includes(a)) { extrait = null; if (Lecteur.audio) Lecteur.audio.pause(); }
+  draw(); Reel.sync(true);
+  return true;
+};
+
 const css = document.createElement('style');
-css.textContent = '#read{padding-top:8px}';
+css.textContent = '#read{padding-top:8px}'
+  // voix lointaines : la case (même dessin que les cases de la liste de sauvegarde), la proposition (même cadre que « Les voix ont pu s’inverser ici »)
+  + '.caseloin{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;margin-top:14px;padding:12px 0 0;border-top:1px solid var(--line)}'
+  + '.caseloin>i{flex:none;width:24px;height:24px;margin-top:1px;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;font:700 15px/1 -apple-system,sans-serif;font-style:normal;color:#fff}'
+  + '.caseloin[aria-checked=true]>i{background:var(--accf);border-color:var(--accf)}.caseloin b{font-size:15px}.card:not(.pad)>.caseloin{margin:0;padding:14px 16px;border-top:0}'
+  + '.joint.loin .lienloin{padding:0;border-radius:0;background:none;color:var(--acc);text-decoration:underline;font-weight:700}'
+  + '.loinrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.loinx{flex:1;min-width:0}.loinx p{margin:2px 0 0;font-size:14px;line-height:1.45}'
+  + '.loinplay{flex:none;width:36px;height:36px;padding:0!important;border-radius:50%!important;display:grid;place-items:center;background:var(--card);color:var(--acc)}.joint .loinrow{flex-wrap:nowrap;margin:0}.joint .loinx{display:block;margin:0}.joint .loinbtn{margin-top:8px}.loinplay svg{width:18px;height:18px}'
+  + '.loinbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.loinbtn button,.joint.loin>div>button{padding:9px 12px;border-radius:18px;background:var(--card);color:var(--acc);font-weight:700;font-size:13px}'
+  // 9 déc. 2026 (relecture Fable v26) : « Mesurer maintenant » en lien dans la ligne discrète ; « Tout remettre » à côté de « Tout écarter »
+  + '.loinrelance .lienloin{padding:0;border-radius:0;background:none;color:var(--acc);text-decoration:underline;font-weight:700;font-size:inherit}.joint.loin>div>button+button{margin-left:8px}'
+  + '.loinbas{margin:18px 0 10px}.loinbas>p{margin:4px 0 6px}.loinbas .loinplay{background:var(--soft)}.loinbas .loinbtn button{background:var(--soft)}.loinnote{margin:2px 0 10px}';
 document.head.appendChild(css);
 })();

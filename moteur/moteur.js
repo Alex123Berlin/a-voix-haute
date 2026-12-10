@@ -179,11 +179,12 @@ const Micro = {
       interview.done = false;
       try { await Base.save(interview, Base.LIMITE); still(); } catch (e) { if (interview.parts.length === part + 1) interview.parts.pop(); throw e; }
       const r = Micro.r = { interview, begun: Date.now(), part, recorder, stream, n: 0, before: interview.ms, ms: 0, since: Date.now(), saved: null, error: false, full: false, bps: Micro.bitrate(), partMs: Micro.partMs(), closed: false, level: 0, queue: Promise.resolve(),
-        veille: 0, muet: 0, ecrit: false, attente: 0, recu: 0, nRecu: 0, vides: 0 };   // surveillance (Micro.surveille)
+        veille: 0, muet: 0, nul: 0, ecrit: false, attente: 0, recu: 0, nRecu: 0, vides: 0 };   // surveillance (Micro.surveille)
       r.st = Micro.bind(r, recorder, part);
       const track = stream.getAudioTracks()[0];
       track.onended = track.onmute = () => Micro.interrupt('Le micro a été coupé.');
       recorder.start(3000);
+      r.parti = Date.now();   // 9 déc. 2026 (demande) : heure où le son recommence vraiment (calcul du trou après une reprise, Micro.trou)
       try {
         r.context = new AudioContext();
         const analyser = r.context.createAnalyser(), samples = new Uint8Array(512);
@@ -193,7 +194,12 @@ const Micro = {
         // L'iPhone laisse parfois cette mesure endormie alors que le micro enregistre bien : elle est relancée, sans rien annoncer.
         r.measure = () => { if (r.context.state !== 'running' && Date.now() - (r.woken || 0) > 2000) { r.woken = Date.now(); r.context.resume().catch(() => {}); }
           analyser.getByteTimeDomainData(samples); r.level = samples.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0); return r.level; };
-      } catch (e) { r.measure = null; }
+        // 9 déc. 2026 (demande) : silence total (Micro.surveille). Mesure fine (nombres à virgule : la mesure des barres, de 0 à 128, ne
+        // distingue pas une pièce calme d'un zéro parfait). « null » = on ne peut pas savoir (mesure endormie ou arrêtée) : rien n'est compté.
+        const fin = analyser.getFloatTimeDomainData ? new Float32Array(analyser.fftSize) : null;
+        r.zero = () => { const t = r.context.currentTime; if (!fin || r.context.state !== 'running' || t === r.tZero) return null; r.tZero = t;
+          analyser.getFloatTimeDomainData(fin); let s = 0; for (let k = 0; k < fin.length; k++) s += fin[k] * fin[k]; return Math.sqrt(s / fin.length) < Micro.ZERO; };
+      } catch (e) { r.measure = null; r.zero = null; }
       Micro.awake();
       return r;
     } catch (e) {
@@ -209,6 +215,19 @@ const Micro = {
       // 9 déc. 2026 (analyse Fable T4) : un morceau vide n'est plus ignoré en silence : il ne compte pas comme du son reçu (Micro.surveille).
       if (!e.data || !e.data.size) { r.vides++; return; }
       r.veille = 0; r.vides = 0; r.recu = Date.now(); r.nRecu++;
+      // 9 déc. 2026 (demande : « j'ai verrouillé 30 s, il manquait environ 45 s ») : « r.son » = heure jusqu'à laquelle le son est vraiment
+      // enregistré. Au rythme normal (un morceau toutes les 3 s), c'est l'heure d'arrivée. Un morceau qui arrive bien en retard (plus de
+      // 4,5 s : page gelée par l'écran verrouillé, puis réveillée) ne couvre que 4 s au plus après le son d'avant, et ceux qui le suivent
+      // aussitôt (arrivés en rafale au réveil, ou à l'arrêt) n'ajoutent que le temps écoulé depuis lui. L'heure d'arrivée seule serait celle
+      // du déverrouillage. Le rythme normal revenu (morceau 2 à 4,5 s après le précédent), l'heure d'arrivée refait foi.
+      const ecart = r.recu - (r.arrive || r.parti || r.begun);
+      // 9 déc. 2026 (relecture Fable v26, n° 3, mineur) : des morceaux qui arrivent DURABLEMENT à plus de 4,5 s d'écart (rythme lent, pas
+      // une page gelée) n'ajoutaient chacun que 4 s : r.son prenait du retard sans limite. Deux retards de suite de 10 s au plus = rythme
+      // lent : l'heure d'arrivée refait foi. Le retard possible est ainsi borné à un seul morceau. Un gel (plus de 10 s) reste un gel.
+      if (ecart > 4500) { r.lents = ecart <= 10000 ? (r.lents || 0) + 1 : 0; r.gele = r.lents < 2; }
+      else if (ecart >= 2000) { r.gele = false; r.lents = 0; }
+      r.son = r.gele ? Math.min(r.recu, (r.son || r.parti || r.begun) + Math.min(4000, ecart)) : r.recu;
+      r.arrive = r.recu;
       const n = st.n++, live = st.end === null, ms = live ? Micro.elapsed(r) : st.end;
       st.bytes += e.data.size;
       r.queue = r.queue.then(async () => {
@@ -275,7 +294,7 @@ const Micro = {
   },
   resume() {
     const r = Micro.r;
-    if (r.recorder.state === 'paused') { r.recorder.resume(); r.since = Date.now(); r.veille = r.muet = 0; }
+    if (r.recorder.state === 'paused') { r.recorder.resume(); r.since = Date.now(); r.veille = r.muet = r.nul = 0; r.vuSon = r.alerteNul = false; r.son = r.arrive = Date.now(); r.gele = false; }   // 9 déc. 2026 : le son reprend ici (Micro.trou)
   },
 
   // Termine la partie en cours et attend que le dernier morceau soit écrit.
@@ -304,6 +323,7 @@ const Micro = {
       const i = r.interview;
       if (!bloque && r.coupe && r.part === i.parts.length - 1 && i.parts.length > 1 && r.ms < 1000 && !Micro.lost.some(l => l.interview === i && l.chunk.part === r.part)) {
         i.parts.pop(); i.ms = i.parts.reduce((sum, x) => sum + (x.ms || 0), 0);
+        r.retire = true;   // 9 déc. 2026 (relecture Fable v26, n° 3) : son retiré, il compte dans le trou (Micro.trou)
         await essai(() => Base.run('chunks', 'readwrite', s => s.delete(IDBKeyRange.bound([i.id, r.part], [i.id, r.part, Infinity])), Base.LIMITE));
       }
       await essai(() => Base.save(r.interview, Base.LIMITE));
@@ -317,19 +337,47 @@ const Micro = {
   },
   async interrupt(why) {
     if (!Micro.r || Micro.r.closed) return;
-    Micro.r.coupe = true;
+    const r = Micro.r;
+    r.coupe = true;
+    // 9 déc. 2026 (demande) : « Interrompu à » donne l'heure de la vraie coupure (fin du son reçu, r.son), pas celle du retour : écran
+    // verrouillé, la page est gelée et la coupure n'est vue qu'au déverrouillage. En pause, ou sans aucun son reçu, l'heure de maintenant.
+    const duSon = r.since !== null && !!r.son;
+    r.coupeA = duSon ? r.son : Date.now();
     Micro.onCut(why);   // l'écran d'alerte et le signal sonore partent tout de suite, sans attendre la fin de l'arrêt
     await Micro.close();
-    Micro.onInterrupt(`Interrompu à ${new Date().toLocaleTimeString('fr-FR')}. ${why}`);
+    // 9 déc. 2026 (relecture Fable v26, n° 3, mineur) : le dernier morceau arrive pendant la fermeture et fait avancer r.son ; « Interrompu
+    // à » est relu ici, pour venir de la même mesure que le trou (Micro.trou, lu lui aussi après la fermeture). Plus d'écart entre les deux.
+    if (duSon && r.son > r.coupeA) r.coupeA = r.son;
+    Micro.onInterrupt(`Interrompu à ${new Date(r.coupeA).toLocaleTimeString('fr-FR')}. ${why}`, why);
+  },
+  // 9 déc. 2026 (demande) : durée du trou entre deux enregistrements (en ms), du dernier son vraiment reçu de l'ancien (r.son, lu après sa
+  // fermeture : le dernier morceau compte) au vrai démarrage du nouveau (r.parti). « null » si l'une des deux heures manque.
+  // 9 déc. 2026 (relecture Fable v26, n° 3) : coupures en rafale. Écran verrouillé 45 s, reprise, nouvelle coupure 1 s après (partie
+  // retirée), reprise 3 s plus tard : le trou n'est pas 3 s mais 48 s. Tant qu'une reprise automatique n'a pas tenu 5 s (Micro.TENU) de
+  // son, l'heure du premier son perdu (apres.perdu) passe à la suivante ; le son gardé entre-temps (reprise de 1 à 5 s, gardée) est
+  // retiré du compte (apres.garde). Le message final donne ainsi le trou total. avant.perdu n'existe que pour une reprise automatique
+  // (posé ici, à son démarrage).
+  TENU: 5000,
+  trou(avant, apres) {
+    if (!avant || !apres || !apres.parti) return null;
+    const rafale = 'perdu' in avant && !(avant.son - avant.parti >= Micro.TENU);
+    const perdu = rafale ? avant.perdu : avant.son || null;
+    const garde = rafale ? (avant.garde || 0) + (avant.retire ? 0 : Math.max(0, (avant.son || avant.parti) - avant.parti)) : 0;
+    Object.assign(apres, { perdu, garde });
+    return perdu ? Math.max(0, apres.parti - perdu - garde) : null;
   },
   // 9 déc. 2026 (demande + analyse Fable T1-T6) : surveillance de l'enregistrement, appelée par l'écran plusieurs fois par seconde.
   // « dt » : temps écoulé depuis l'appel précédent, plafonné à 1 s, pour ne compter que le temps où la page est éveillée (au retour d'un
   // écran verrouillé ou d'un ordinateur en veille, l'attente n'a pas grandi d'un coup : pas de fausse alerte). Rien n'est compté en pause.
   // Pas d'alerte « silence » : un blanc dans la conversation donne quand même des morceaux de son, et la mesure du niveau peut dormir sur l'iPhone.
-  SANS_SON: 10000, BLOQUE: 8000, MUET: 3000,
+  // 9 déc. 2026 (demande) : sauf le silence TOTAL. Un vrai micro, même dans une pièce calme, laisse toujours un léger souffle ; un son à
+  // zéro parfait (sous -90 dB, Micro.ZERO) pendant 10 s d'affilée veut dire que le micro n'envoie plus rien : écran rouge et signal,
+  // mais l'enregistrement continue. Seulement quand la mesure tourne vraiment (Micro.start, r.zero) ; le moindre souffle remet le compte à zéro.
+  SANS_SON: 10000, BLOQUE: 8000, MUET: 3000, ZERO: Math.pow(10, -90 / 20),
   surveille(dt) {
     const r = Micro.r;
     if (!r || r.closed || r.recorder.state !== 'recording') return;
+    const gel = dt || 0;
     dt = Math.min(Math.max(dt || 0, 0), 1000);
     const track = r.stream.getAudioTracks()[0];
     if (track && track.readyState === 'ended') return void Micro.interrupt('Le micro a été coupé.');
@@ -338,6 +386,16 @@ const Micro = {
     if (r.muet >= Micro.MUET) return void Micro.interrupt('Le micro a été coupé.');
     // Écriture qui ne répond pas : la mémoire est bloquée. Le son non écrit reste en mémoire (Micro.lost) tant que l'appli est ouverte.
     if (r.ecrit && (r.attente += dt) >= Micro.BLOQUE) { r.error = true; return void Micro.interrupt(`Le son ne s’écrit plus dans la mémoire ${DU_APPAREIL}. Ne fermez pas l’appli : le son pas encore écrit est gardé en attendant.`); }
+    // Silence total (zéro parfait) depuis 10 s : alarme (Micro.onNul), SANS arrêter l'enregistrement (relecture Fable v26 : une fausse
+    // alarme ne fait rien perdre). Le son revenu (mesure non nulle), l'alarme s'arrête d'elle-même.
+    // Garde-fou : seulement si la mesure a déjà vu un vrai son depuis le démarrage (ou la sortie de pause), et pas depuis une mesure
+    // endormie ou un gel de la page (verrouillage) : sinon elle n'est peut-être pas fiable sur cet appareil (iPhone : mesure à zéro alors
+    // que le son s'enregistre). « null » (mesure pas encore renouvelée) ne change rien au compte.
+    if (gel > 5000 || (r.context && r.context.state !== 'running')) { r.vuSon = false; r.nul = 0; }
+    const z = r.zero ? r.zero() : null;
+    if (z === false) { r.vuSon = true; r.nul = 0; if (r.alerteNul) { r.alerteNul = false; if (Micro.onNul) Micro.onNul(false); } }
+    else if (z && r.vuSon) r.nul += dt;
+    if (r.nul >= Micro.SANS_SON && !r.alerteNul) { r.alerteNul = true; if (Micro.onNul) Micro.onNul(true); }
     // Plus aucun morceau de son depuis 10 s (depuis le démarrage, la sortie de pause, le changement de partie ou le dernier morceau).
     if ((r.veille += dt) >= Micro.SANS_SON) Micro.interrupt(r.vides ? 'L’enregistreur ne livre plus que du vide.' : 'L’enregistreur ne livre plus de son.');
   },
@@ -374,7 +432,8 @@ const Alerte = {
   c: null, last: 0, alarme: false,   // alarme : posé par l'écran (Alarme, moteur/ecrans.js) tant que le signal d'une coupure est en cours
   session(type) { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch (e) { /* refusé : le son reste comme avant */ } },
   ready() { try { Alerte.c = Alerte.c || new AudioContext(); Alerte.c.resume().catch(() => {}); } catch (e) { Alerte.c = null; } },
-  // Bouton « Tester le signal sonore » (écran « Prêt pour l’enregistrement ») : le même signal, tout de suite.
+  // Bouton « Émettre un bip sonore de test » (écran « Prêt pour l’enregistrement », sous le bouton Démarrer) : le même signal, tout de suite.
+  // 9 déc. 2026 (demande) : nouveau libellé (avant : « Tester le signal sonore »), sans phrase d'explication, placé sous la rangée des boutons.
   // Relecture Fable (9 déc.), M-2 : « ouvre » = un démarrage du micro est en cours ; ni lui ni un micro déjà ouvert (« play-and-record »)
   // ne voient leur session changée par l'essai.
   essai(ouvre) {
@@ -398,33 +457,51 @@ const Alerte = {
 Micro.sleepy = Micro.noLock;
 
 // ---------- Écoute ----------
+// 9 déc. 2026 (relecture Fable v26, n° 5) : glisser la barre d'une partie à l'autre lançait plusieurs chargements à la fois ; le dernier
+// écrasait l'attente des autres, qui finissaient 10 s plus tard sur « la mémoire de l'appli ne répond pas » (et coupaient le son chargé).
+// Désormais un seul chargement compte : le plus récent (`tour`). Un chargement dépassé rend null, sans message ; une demande de la même
+// partie pendant son chargement attend ce chargement-là (`encours`) ; stop() abandonne aussi un chargement en cours.
 const Lecteur = {
   el: null, audio: null, key: '', url: '', onChange: () => {}, onEnd: () => {},
-  stop() {
+  tour: 0, encours: null, attente: null,
+  abandonne() { Lecteur.tour++; Lecteur.encours = null; if (Lecteur.attente) { const ok = Lecteur.attente; Lecteur.attente = null; ok(); } },
+  vide() {
     if (Lecteur.audio) Lecteur.audio.pause();
     if (Lecteur.url) URL.revokeObjectURL(Lecteur.url);
     Lecteur.audio = null; Lecteur.key = ''; Lecteur.url = '';
   },
-  async load(interview, part) {
+  stop() { Lecteur.abandonne(); Lecteur.vide(); },
+  load(interview, part) {
     const key = interview.id + '/' + part;
-    if (Lecteur.key === key) return Lecteur.audio;
-    const blob = await Delai(Base.audio(interview, part), 10000);
-    if (!blob) return null;
-    Lecteur.stop();
-    Lecteur.url = URL.createObjectURL(blob);
-    const a = Lecteur.audio = Lecteur.el = Lecteur.el || new Audio();
-    a.ontimeupdate = a.onplay = a.onpause = a.onended = null;
-    a.src = Lecteur.url;
-    Lecteur.key = key;
-    await Delai(new Promise(ok => { a.onloadedmetadata = a.onerror = ok; }), 10000).catch(e => { Lecteur.stop(); throw e; });
-    // Les fichiers enregistrés par le navigateur n'annoncent pas leur durée : un saut au bout la fait calculer.
-    if (a.duration === Infinity) await new Promise(ok => {
-      const done = () => { a.ontimeupdate = null; a.currentTime = 0; ok(); };
-      a.ontimeupdate = done; setTimeout(done, 1500); a.currentTime = 1e7;
-    });
-    a.ontimeupdate = a.onplay = a.onpause = () => Lecteur.onChange();
-    a.onended = () => { if (Lecteur.key === key && a.currentTime > 0) Lecteur.onEnd(interview, part); };
-    return a;
+    if (Lecteur.encours && Lecteur.encours.key === key) return Lecteur.encours.p;
+    if (Lecteur.key === key) { if (Lecteur.encours) Lecteur.abandonne(); return Promise.resolve(Lecteur.audio); }
+    Lecteur.abandonne();
+    const tour = Lecteur.tour, vieux = () => tour !== Lecteur.tour;
+    const attends = (p, ms) => Delai(new Promise((ok, ko) => { Lecteur.attente = ok; Promise.resolve(p).then(ok, ko); }), ms);
+    const p = (async () => {
+      const blob = await attends(Base.audio(interview, part), 10000).catch(e => { if (vieux()) return null; throw e; });
+      if (vieux() || !blob) return null;
+      Lecteur.vide();
+      Lecteur.url = URL.createObjectURL(blob);
+      const a = Lecteur.audio = Lecteur.el = Lecteur.el || new Audio();
+      a.ontimeupdate = a.onplay = a.onpause = a.onended = null;
+      a.src = Lecteur.url;
+      Lecteur.key = key;
+      await attends(new Promise(ok => { a.onloadedmetadata = a.onerror = ok; }), 10000).catch(e => { if (vieux()) return; Lecteur.vide(); throw e; });
+      if (vieux()) return null;
+      // Les fichiers enregistrés par le navigateur n'annoncent pas leur durée : un saut au bout la fait calculer.
+      if (a.duration === Infinity) await attends(new Promise(ok => {
+        const done = () => { if (vieux()) return ok(); a.ontimeupdate = null; a.currentTime = 0; ok(); };
+        a.ontimeupdate = done; setTimeout(done, 1500); a.currentTime = 1e7;
+      }), 10000).catch(() => {});
+      if (vieux()) return null;
+      a.ontimeupdate = a.onplay = a.onpause = () => Lecteur.onChange();
+      a.onended = () => { if (Lecteur.key === key && a.currentTime > 0) Lecteur.onEnd(interview, part); };
+      return a;
+    })();
+    Lecteur.encours = { key, p };
+    p.then(() => { if (Lecteur.encours && Lecteur.encours.p === p) { Lecteur.encours = null; Lecteur.attente = null; } }, () => { if (Lecteur.encours && Lecteur.encours.p === p) { Lecteur.encours = null; Lecteur.attente = null; } });
+    return p;
   },
   async play(interview, part, seconds) {
     const a = await Lecteur.load(interview, part);
@@ -459,12 +536,52 @@ const Fichiers = {
   },
   // 7 déc. 2026 (demande) : un Word PROPRE. Plus aucune partie cachée (l'ancienne fiche « customXml » est retirée) : le Word contient
   // seulement le texte visible. Un 5e argument éventuel est ignoré. Les anciens Word à fiche se lisent toujours (Sauve.ficheWord).
+  // 10 déc. 2026 (demande) : un Word mis en page comme une interview de presse. Titre, puis l'en-tête en gris (lieu, date, durée,
+  // avertissement éventuel), puis les questions en gras et les réponses en texte normal, sans heures. Le journaliste et les paragraphes :
+  // voir la relecture Fable ci-dessous. Plusieurs personnes répondent : leur nom en gras en tête de chaque réponse.
+  // Un chapitre nommé par la personne devient un intertitre ; « Chapitre 3 » ou « Suite » (noms donnés par l'appli) n'en font pas.
+  // 10 déc. 2026 (relecture Fable) : le journaliste est la voix qui a le PLUS de prises de parole finissant par « ? » (une prise de
+  // parole = les morceaux qui se suivent d'une même voix), au moins 2, et au moins un tiers de ses prises de parole ; à égalité, personne.
+  // Ainsi un « Pourquoi pas ? » de l'interviewé ou un « Ah bon ? » d'un tiers ne retourne pas le document. Personne : aucun gras.
+  // Une prise de parole longue est coupée en paragraphes (~700 signes) et à chaque nouvelle partie d'enregistrement ; les textes vides
+  // sont ignorés ; la traduction suit le paragraphe, « […] » à la place d'un morceau non traduit.
+  presse(segs) {
+    segs = segs.filter(g => g && typeof g.x === 'string' && g.x.trim()).map(g => ({ ...g, x: g.x.trim(), fr: typeof g.fr === 'string' ? g.fr.trim() : g.fr }));
+    const tours = new Map(), asks = new Map(), q = x => /\?[\s»"”')!?.…]*$/.test(x);   // « ? », « ?! », « ?… »
+    for (let i = 0; i < segs.length;) {   // une prise de parole à la fois
+      const s0 = segs[i].s; let pose = false;
+      for (; i < segs.length && segs[i].s === s0; i++) pose = q(segs[i].x);   // le DERNIER morceau finit par « ? »
+      tours.set(s0, (tours.get(s0) || 0) + 1); if (pose) asks.set(s0, (asks.get(s0) || 0) + 1);
+    }
+    // Relecture Fable (10 déc., 2e) : d'abord la voix qui a le plus de « ? » (égalité : personne), PUIS les seuils ; sinon un tiers qui
+    // dit deux fois « Ah bon ? » passerait devant un journaliste aux longues prises de parole.
+    const rang = [...asks.keys()].sort((a, b) => asks.get(b) - asks.get(a)), top = rang[0];
+    const ask = rang.length > 0 && tours.size > 1 && (rang.length < 2 || asks.get(top) > asks.get(rang[1])) && asks.get(top) >= 2 && asks.get(top) * 3 >= tours.get(top) ? top : null;   // la voix 0 n’est pas journaliste par défaut
+    const generique = /^(Chapitre \d+|Suite)$/;
+    const blocs = [];
+    for (const g of segs) {
+      const titre = g.ch ? String(g.ch).split(' · ').filter(t => t.trim() && !generique.test(t.trim())).join(' · ') : '';
+      const last = blocs[blocs.length - 1];
+      if (titre) blocs.push({ titre });
+      const suite = !titre && last && !last.titre && last.s === g.s;
+      if (suite && last.part === (g.part || 0) && last.x.join(' ').length < 700) { last.x.push(g.x); last.fr.push(g.fr || ''); continue; }
+      blocs.push({ s: g.s, q: g.s === ask, part: g.part || 0, suite, x: [g.x], fr: [g.fr || ''] });
+    }
+    const repondent = new Set(segs.filter(g => g.s !== ask).map(g => g.s)).size;
+    return { blocs, nommer: repondent > 1 };
+  },
   docx(title, intro, segs, names) {
-    const run = (text, style = '') => `<w:r>${style && `<w:rPr>${style}</w:rPr>`}<w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
-    const p = (...runs) => `<w:p><w:pPr><w:spacing w:after="120"/></w:pPr>${runs.join('')}</w:p>`;
-    const body = [p(run(title, '<w:b/><w:sz w:val="36"/>')), ...intro.split('\n').map(l => p(run(l, '<w:color w:val="777777"/>'))),
-      ...segs.map((g, i) => p(run(Fichiers.who(segs, names, i) && Fichiers.who(segs, names, i) + ' ', '<w:b/>'), run(`[${g.t}]`, '<w:color w:val="999999"/>'), '<w:r><w:br/></w:r>', run(g.x),
-        g.fr ? '<w:r><w:br/></w:r>' + run('Traduction : ' + g.fr, '<w:i/>') : ''))].join('');
+    const font = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
+    const run = (text, style = '') => `<w:r><w:rPr>${font}${style}</w:rPr><w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
+    const p = (avant, apres, ...runs) => `<w:p><w:pPr><w:spacing w:before="${avant}" w:after="${apres}" w:line="300" w:lineRule="auto"/></w:pPr>${runs.join('')}</w:p>`;
+    const { blocs, nommer } = Fichiers.presse(segs);
+    const body = [p(0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
+      ...intro.split('\n').filter(l => l.trim()).map(l => p(0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
+      ...blocs.map(b => b.titre ? p(360, 120, run(b.titre, '<w:b/><w:sz w:val="26"/>'))
+        : p(b.q && !b.suite ? 280 : 0, 160,
+          !b.q && nommer && !b.suite ? run(((names || [])[b.s] || `Interlocuteur ${(b.s || 0) + 1}`) + ' : ', '<w:b/><w:sz w:val="22"/>') : '',
+          run(b.x.join(' '), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
+          b.fr.some(Boolean) ? '<w:r><w:br/></w:r>' + run('Traduction : ' + b.fr.map(t => t || '[…]').join(' '), '<w:i/><w:color w:val="555555"/><w:sz w:val="22"/>') : ''))].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     return new Blob(Fichiers.zip([
       ['[Content_Types].xml', `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],

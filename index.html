@@ -98,7 +98,7 @@ h3{font-size:12px;font-weight:600;color:var(--mut);margin:18px 2px 8px;text-tran
 .acts{display:flex;gap:7px}.acts button{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:12px;padding:8px 12px;font-size:12.5px;font-weight:600;color:var(--acc)}.acts .ic{width:17px;height:17px}
 .find{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;margin:10px 0 8px;color:var(--mut)}.find input{border:0;outline:0;background:transparent;width:100%;color:var(--ink)}.find .ic{width:17px;height:17px}.find button{padding:0 5px;font-size:17px;color:var(--acc)}.find b{font-size:12px;white-space:nowrap}
 mark.now{background:#ff9d4d}
-.partie{margin:14px 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:8px}.partie::after{content:"";flex:1;border-top:1px dashed var(--line)}
+/* 9 déc. 2026 (relecture Fable v26) : styles .partie (étiquette « Partie 2 ») et .chips.parts (boutons Partie) retirés : plus rien ne les utilise. */
 .chap{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 7px;margin-bottom:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--acc);border-bottom:1px solid var(--line)}
 .reader{flex:1;position:relative;min-height:0;display:flex;flex-direction:column}
 .where{position:absolute;right:26px;top:36px;z-index:3;background:var(--ink);color:var(--bg);border-radius:12px;padding:7px 11px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:right}.where.on{opacity:.95}
@@ -166,14 +166,17 @@ mark.now{background:#ff9d4d}
 .paper .enter{background:#171410;color:#fff;border:2px solid #171410;max-width:none;width:calc(100% - 36px);align-self:center;margin:0;box-sizing:border-box;right:auto;bottom:auto}
 .paper .enter.rec{display:flex;align-items:center;justify-content:center;gap:10px;background:#c8102e;border-color:#c8102e;border-radius:4px;font:700 15px/1 -apple-system,sans-serif;letter-spacing:.3px;text-transform:none;padding:15px 0;flex:none}.paper .enter.rec i{width:14px;height:14px;border-radius:50%;background:#fff;flex:none}
 .warn{background:#c8102e;color:#fff;border-radius:6px;padding:10px 12px;font-size:13px;margin:8px 20px}
-.scroll .warn{margin:8px 0}.warn.soft{background:var(--soft);color:var(--ink)}
+.scroll .warn{margin:8px 0}
 /* 9 déc. 2026 (demande) : écran d'alerte rouge plein quand l'enregistrement est coupé (moteur/ecrans.js, Alarme) ; bouton d'essai du signal. */
 .alarme{position:fixed;inset:0;z-index:9999;background:#c8102e;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.alarme[data-act]{cursor:pointer}
 .alarme-in{max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
 .alarme h2{color:#fff;font-size:26px;margin:0}.alarme p{margin:0 0 6px;font-size:16px;line-height:1.4}
 .alarme .alarme-in .btn{background:#fff;color:#c8102e!important;font-weight:700}.alarme .alarme-in .btn.vert{background:#157a48;color:#fff!important}
-.testson{margin-top:10px}.testson .textlink{font-size:14px;color:#c9c2ff}.testson p{margin:4px 0 0}
-.card.pad{padding:14px;margin:10px 0}.stack{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+/* 9 déc. 2026 (demande) : « Émettre un bip sonore de test » sous la rangée Repère / Démarrer / Sauvegarder (iPhone et ordinateur) ; la rangée cède un peu de sa marge du bas. Sur l’iPhone, « Mode avion activé ? » au-dessus du titre. */
+.testson{flex:none;text-align:center;padding:0 24px 26px}.testson .textlink{font-size:14px;color:#c9c2ff}.ctl:has(+.testson){padding-bottom:10px}@media (max-height:740px){.testson{padding-bottom:14px}.ctl:has(+.testson){padding-bottom:6px}}
+.avion .avionq{margin:0 0 6px;padding:0 20px;font-size:16px;font-weight:600;color:#ffc46b}
+.card.pad{padding:14px;margin:10px 0}
 .progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0}.progress i{display:block;height:100%;width:35%;background:var(--acc);animation:glide 1.4s ease-in-out infinite}@keyframes glide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .textlink{color:var(--acc);font-weight:600;text-decoration:underline}
 .player.real input{flex:1;min-width:0;accent-color:var(--acc)}
@@ -181,8 +184,7 @@ mark.now{background:#ff9d4d}
 .piste{flex:1;min-width:0;position:relative;display:flex;align-items:center;--pouce:16px}.piste input{width:100%}@supports (-webkit-touch-callout:none){.piste{--pouce:28px}}
 .traits{position:absolute;inset:0;pointer-events:none}.traits i{position:absolute;top:50%;left:calc(var(--pouce)/2 + (100% - var(--pouce))*var(--x));width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:1px;background:var(--ink);opacity:.75}
 .traits b{position:absolute;bottom:13px;left:50%;transform:translateX(-50%);font:700 10px/1 -apple-system,sans-serif;color:var(--ink)}.scroll .player.real{border-radius:6px;margin:12px 0;padding:10px 12px}
-.chips.parts{padding:6px 20px 0}.scroll .chips.parts{padding:6px 0 0}.cote{display:flex;align-items:center;gap:10px;padding-top:6px}.cote .chips.parts{flex:1;min-width:0;padding:0}@media (max-height:740px){.cote{padding-top:4px}.cote .chips button{min-height:34px}.bas .player.real{padding:4px 12px;margin:8px 0 4px}.bas .cote+.player.real{margin:4px 0 2px}.bas .player~.fiche{margin:6px 0 4px}.bas .pied p{margin-top:4px!important}.bas .pied p+.btn{margin-top:6px!important}}.chips.tools2{margin-top:8px}
-.answer{white-space:pre-wrap;font-size:14px}.answer p{margin-bottom:10px}.check{font-size:11.5px;font-weight:700}.check.ok{color:var(--ok)}.check.ko{color:var(--rec)}
+.cote{display:flex;align-items:center;gap:10px;padding-top:6px}@media (max-height:740px){.cote{padding-top:4px}.cote .chips button{min-height:34px}.bas .player.real{padding:4px 12px;margin:8px 0 4px}.bas .cote+.player.real{margin:4px 0 2px}.bas .player~.fiche{margin:6px 0 4px}.bas .pied p{margin-top:4px!important}.bas .pied p+.btn{margin-top:6px!important}}.chips.tools2{margin-top:8px}
 button.av{border:0;cursor:pointer;color:#1c1a2e}
 .voice{display:flex;align-items:center;border-bottom:1px solid var(--line)}.voice:last-child{border:0}
 .voice .pick{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;text-align:left}.voice .pick b{margin-left:auto;color:var(--acc)}.voice .pen{padding:12px 16px;color:var(--acc)}
@@ -236,14 +238,18 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 .mag.rows .story{touch-action:pan-y}.story.glisse{background:var(--rec)}.story.glisse::after{content:"Supprimer";position:absolute;top:50%;transform:translateY(-50%);color:#fff;font:700 13px/1 -apple-system,sans-serif;opacity:.75}
 .story.glisse::after{right:16px}.story.glisse.assez::after{opacity:1;font-size:15px}
 .story.glisse .open{position:relative;z-index:1;background:var(--card);border-radius:4px}.story.glisse .star{z-index:2}.story.lache .open,.story.lache .star{transition:transform .18s}
-/* 3 déc. 2026 (demande) : « Récupérer » pendant 3 minutes ; filtres répartis sur toute la largeur du trait noir */
-#gone{max-height:150px;overflow-y:auto}#gone .undo span{min-width:0}#gone .undo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#gone .undo button{min-height:44px}
+/* 3 déc. 2026 (demande) : « Récupérer » pendant 3 minutes (30 depuis le 9 déc.) ; filtres répartis sur toute la largeur du trait noir */
+#gone{max-height:150px;overflow-y:auto}#gone .goneplus{margin:6px 4px 0}#gone .undo span{min-width:0}#gone .undo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#gone .undo button{min-height:44px}
+/* 9 déc. 2026 (demande) : rubrique « Interviews supprimées » des Réglages, mêmes lignes que sous la liste, sans hauteur maximale */
+#gone-all .undo span{min-width:0}#gone-all .undo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#gone-all .undo button{min-height:44px}
 /* 3 déc. 2026 (demande) : page Interviews, bouton rouge à gauche du logo ; même effet que le logo */
 .recdot{position:absolute;top:4px;right:60px;z-index:1;width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}.recdot i{width:26px;height:26px;border-radius:50%;border:2px solid #c8102e;background:radial-gradient(circle,#c8102e 0 7.5px,transparent 8px)}
 @media (max-width:500px){.recdot{top:calc(20px + env(safe-area-inset-top))}}
 /* Accueil : plus petit à l'œil, mais toujours 44 points à toucher, sans agrandir la ligne */
 .duo{display:flex;align-items:center;gap:2px}.recdot.mini{position:relative;top:auto;right:auto;margin:-13px 0}.recdot.mini i{width:18px;height:18px;border-width:1.5px;background:radial-gradient(circle,#c8102e 0 5px,transparent 5.5px)}
 .placebox{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding:12px 14px;border-radius:8px;background:#fdecea;color:#171410;border-left:4px solid #c8102e;text-align:left;font-size:13.5px;line-height:1.4}.placebox b{font-size:16px;color:#c8102e}.placebox .btn{margin-top:4px;padding:11px}
+/* 9 déc. 2026 (relecture Fable v26, n° 2) : « Effacer les interviews supprimées » déplié : titres, puis « Effacer définitivement » et « Annuler » */
+.goneask{display:flex;flex-direction:column;gap:8px;margin-top:8px}.goneask ul{margin:0;padding:8px 12px 8px 28px;max-height:132px;overflow-y:auto;background:rgba(255,255,255,.6);border-radius:8px;font-size:13.5px;line-height:1.45;text-align:left;color:#171410}.goneask li{overflow-wrap:anywhere}.goneask .btn{margin-top:0}
 .autopause{display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px 14px;border-radius:8px;background:#fff4e0;color:#171410;border-left:4px solid var(--warn);text-align:left;font-size:13.5px;line-height:1.4}.autopause .btn{margin:0;padding:9px}.autopause .textlink{align-self:flex-start}   /* 9 déc. 2026 (relecture Fable) : sauvegarde automatique en pause, liste des interviews (Mac) */
 .bkrow{display:flex;align-items:center;border-top:1px solid var(--line)}.bkrow .pick{flex:none;width:48px;min-height:60px;display:grid;place-items:center}.bkrow .voir{flex:1;min-width:0;min-height:60px;padding:10px 4px;text-align:left}.bkrow .pick i{flex:none;width:24px;height:24px;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;font:700 15px/1 -apple-system,sans-serif;color:#fff}.bkrow .pick[aria-checked=true] i{background:var(--acc);border-color:var(--acc)}.bkrow .voir b,.bkrow .voir span span{display:block}.bkrow .voir b{overflow:hidden;text-overflow:ellipsis}.bkrow .jeter{flex:none;width:48px;height:48px;display:grid;place-items:center;color:var(--rec)}
 .bkrow.ask{flex-wrap:wrap;gap:8px;padding:12px 14px}.bkrow.ask p{width:100%;margin:0}.bkrow.ask button{border-radius:4px;padding:10px 16px;font-weight:700}.bkrow .yes{background:var(--rec);color:#fff}.bkrow .no{background:var(--soft);color:var(--acc)}.bkfoot{border-top:1px solid var(--line);padding:14px}
@@ -266,7 +272,6 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:#f6f1e4}
 .brand{position:absolute;top:14px;right:20px;z-index:1;pointer-events:none}
 .nav{padding-right:108px}.phone.rec .nav{padding-right:68px}.find:has(input:placeholder-shown) button{display:none}.news h1{padding-right:54px}
-/* Version 19 (demande) : Partie 1 / Partie 2 dans la barre du haut, entre ← et les icônes rouges ; une seule ligne, défile de côté si besoin ; toucher de 44 px. */.nav .chips.parts.enhaut{flex:1 1 auto;min-width:0;margin:-3px 0 -3px 10px;align-self:center;padding:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nav .chips.parts.enhaut::-webkit-scrollbar{display:none}.nav .chips.parts.enhaut button{flex:none;min-height:44px;padding:6px 14px}
 @media (max-width:500px){.brand{top:calc(30px + env(safe-area-inset-top))}.paper{padding-top:22px;padding-bottom:22px}}
 /* Accueil : la barre du bas prend le papier crème de la page, avec un filet fin, pour ne pas faire bloc à part. */
 .screen:has(.paper) .tabs{background:var(--papier);box-shadow:none;border-top:1px solid var(--filet2)}
@@ -319,6 +324,8 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 .outils{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:6px 20px 0}.outils button{position:relative;width:34px;height:30px;display:grid;place-items:center;border-radius:9px;color:var(--mut)}.outils button::before{content:"";position:absolute;inset:-7px -5px}.outils svg,.cases .crayon,.liste svg{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.outils svg{width:19px;height:19px}.outils button.on{background:var(--acc);color:#fff}.outils button:disabled{opacity:.35;cursor:default}
 span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;line-height:1;vertical-align:-1px;color:var(--acc)}button.who-name{position:relative;text-decoration:none}button.who-name::before{content:"";position:absolute;inset:-16px -8px 0}.seg .body{position:relative}.seg p{cursor:auto}.modif .seg p{cursor:text}
 .liste{position:absolute;left:0;top:26px;z-index:6;width:min(100%,290px);padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #0004}.liste small{display:block;padding:8px 10px 2px;font-size:12.5px;color:var(--mut)}.liste>button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 10px;text-align:left;font-size:14.5px;border-radius:8px}.liste>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.liste i{flex:none;width:14px;height:14px;border-radius:5px}.liste b{margin-left:auto;color:var(--acc)}.liste .act{color:var(--acc);font-weight:600;font-size:13.5px;border-top:1px solid var(--line);border-radius:0}.liste svg{flex:none;width:15px;height:15px}.champ{display:flex;gap:6px;padding:8px 6px;border-top:1px solid var(--line)}.champ input{flex:1;min-width:0;font-size:16px;padding:7px 9px;border:1px solid var(--acc);border-radius:8px;background:var(--bg);color:var(--ink)}.champ button{padding:0 11px;border-radius:8px;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
+/* 9 déc. 2026 (demande) : « Échanger avec … à partir d’ici » va à la ligne plutôt que d’être coupé ; entre deux de ces boutons, pas de trait. */
+.liste .inv span{white-space:normal}.liste .inv+.inv{border-top:0}
 .ici:empty::before{content:"Écrire ce qui a été dit";color:var(--mut)}
 .cases button{position:relative}.cases .crayon{position:absolute;top:10px;right:10px;width:15px;height:15px;margin:0;color:var(--mut)}.cases span{min-height:17px}.casebox .field{padding:14px}.casebox .field input{padding:0;font-size:16px}.casebox .lib{padding:12px}.casebox .lib button.on{outline:2px solid var(--acc);outline-offset:2px}.casebox .lib{gap:9px}
 .scroll.bas{display:flex;flex-direction:column;padding-bottom:12px}.scroll.bas>*{flex:none}.scroll.bas>.pied{margin-top:auto}
@@ -358,7 +365,7 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .icone{flex:none;position:relative;padding:9px 44px 9px 12px;border:1px solid var(--filet);border-radius:4px;font:12.5px/1.4 -apple-system,sans-serif;color:var(--encre)}.icone b{display:block;font-size:13px}.icone svg{display:inline-block;width:15px;height:15px;margin:0 1px;vertical-align:-2px}.icone button.ferme{position:absolute;top:0;right:0;width:44px;height:44px;font-size:14px;color:var(--encre2)}.icone .textlink{color:var(--encre)}
 @media (max-height:700px){.paper .frame:has(.icone){gap:9px;padding-bottom:4px}.icone{padding-top:7px;padding-bottom:7px;font-size:12px;line-height:1.35}}
 /* 4 déc. 2026 (demandes, version 8). Page du texte : lecteur en haut, trois boutons en bas, comme avant la transcription. */
-.tete .player.real{border-radius:6px;margin:12px 0 0;padding:10px 12px}.tete .chips.parts{padding:8px 0 0}.group .headcard .who,.group .headcard .meta{padding-right:0}
+.tete .player.real{border-radius:6px;margin:12px 0 0;padding:10px 12px}.group .headcard .who,.group .headcard .meta{padding-right:0}
 .pied.fixe{flex:none;padding:10px 20px 12px}.pied.fixe .btn{padding:13px}.pied .btn.copier{margin-top:12px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:8px}
 .outils{position:absolute;top:2px;right:20px;z-index:4;height:44px;padding:0;gap:2px;align-items:center}.outils button,.outils button.on{width:auto;min-width:44px;height:44px;padding:0 7px;flex-direction:row;gap:5px;font-size:13.5px;font-weight:600;color:var(--acc);white-space:nowrap}.outils button:last-child{padding-right:0}.outils svg{width:17px;height:17px;padding:0;border-radius:0}.outils button[data-act=reculer] svg{width:20px;height:20px}
 .chap{height:44px;line-height:43px;padding:0 100px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.modif .chap{padding-right:222px}.reader>#read{padding-top:0}.up.top{top:54px}.trouve{flex:none;margin:0 20px;justify-content:flex-end}.trouve button{width:44px;height:44px;font-size:22px;color:var(--acc)}
@@ -398,8 +405,8 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 /* 5 déc. 2026 : « Options » a le dessin de « Retranscrire » ; dans la rangée du ✓, le bord de « Supprimer » est un trait dessiné, pour que les deux aient la même hauteur */.valrang>.btn.suppr{border:0;box-shadow:inset 0 0 0 1px var(--rec)}
 /* 5 déc. 2026 (demande) : « La transcription actuelle… sera remplacée » en gros et en gras. */
 p.remplace{font-size:17px;font-weight:700;line-height:1.3;color:var(--ink)}
-@media (max-height:740px){.bas .chips.parts{padding-top:4px}.bas .chips.parts button{min-height:34px}.bas .chips.parts+.player.real{margin:4px 0 2px}.bas .pied p+.valrang{margin-top:6px}.bas .pied .btn+.valrang{margin-top:8px}.retour{padding:6px 20px 8px}.retour .btn{padding:9px}.pied.fixe .valrang,.retour .valrang{margin-top:6px}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}}
-@media (max-height:740px){.bas .consigne .ligne+p{margin-top:3px}.scroll.bas>.fiche{margin-top:6px}.bas .consigne{margin-top:4px}.bas .chips.parts{padding-top:2px}.bas .player.real.ecoute #seek{height:36px}.bas .player.real.ecoute .sousbarre{margin-top:-4px}.bas .headcard{margin-top:4px}.bas .headcard .pic{min-height:60px}.bas .cases button{padding:6px 10px}.bas .cases svg:not(.crayon){width:22px;height:22px}.pied.fixe{padding:6px 20px 8px}.pied.fixe .btn{padding:9px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:6px}.tete .player.real{margin-top:8px;padding:4px 12px}.ctl{padding-bottom:24px}}
+@media (max-height:740px){.bas .pied p+.valrang{margin-top:6px}.bas .pied .btn+.valrang{margin-top:8px}.retour{padding:6px 20px 8px}.retour .btn{padding:9px}.pied.fixe .valrang,.retour .valrang{margin-top:6px}.pied.fixe>.valrang:first-child,.retour>.valrang:first-child{margin-top:0}}
+@media (max-height:740px){.bas .consigne .ligne+p{margin-top:3px}.scroll.bas>.fiche{margin-top:6px}.bas .consigne{margin-top:4px}.bas .player.real.ecoute #seek{height:36px}.bas .player.real.ecoute .sousbarre{margin-top:-4px}.bas .headcard{margin-top:4px}.bas .headcard .pic{min-height:60px}.bas .cases button{padding:6px 10px}.bas .cases svg:not(.crayon){width:22px;height:22px}.pied.fixe{padding:6px 20px 8px}.pied.fixe .btn{padding:9px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:6px}.tete .player.real{margin-top:8px;padding:4px 12px}.ctl{padding-bottom:24px}}
 /* Version 13 (demande) : le nom de l’interview (aide et saisie) a exactement le style du champ Lieu (couleur, police, taille, graisse) ; il est centré et son aide s’efface dès que le curseur y entre. */.scroll>.fiche #m1{text-align:center}.scroll>.fiche #m1:focus::placeholder{color:transparent}
 /* 7 déc. 2026 (demande) : page d’après l’enregistrement, le champ du nom (et celui du lieu, même cadre) 2 fois moins haut : 80 → 40 points. La case Photo, plus haute, ne compte plus quand un champ est ouvert. Le cadre laisse dépasser les zones de ✕ et ✓ (44 points). */
 /* 7 déc. 2026 (demande) : sur l'ordinateur (fenêtre d'au moins 1000 px de large, voir BUREAU), plus de faux iPhone au centre : deux colonnes
@@ -422,7 +429,7 @@ body.bureau{padding:0;background:var(--bg)}body.bureau #stage{display:block;min-
 .gauche .story.choisie{box-shadow:0 0 0 3px var(--acc);border-radius:4px}
 /* Rien d'ouvert : la colonne de droite le dit. */
 .videdroite{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;color:var(--mut);text-align:center}
-.menuopt .duo{display:flex;gap:8px}.menuopt .duo .btn{flex:1;min-width:0;margin:0!important}   /* 8 déc. 2026 : [Exporter en Word] [Envoyer vers votre iPhone] */
+.menuopt .duo{display:flex;gap:8px;align-items:stretch}.menuopt .duo .btn{flex:1;min-width:0;margin:0!important;display:flex;align-items:center;justify-content:center}   /* 8 déc. 2026 : [Exporter en Word] [Envoyer vers votre iPhone] ; 10 déc. : même hauteur (iPhone : texte sur 2 lignes) */
 .videdroite .mark{color:var(--ink);opacity:.9}.videdroite b{font:700 21px/1.2 Georgia,serif;color:var(--ink)}
 .scroll>.fiche .casebox:has(>section.on .field){overflow:visible}.scroll>.fiche .casebox:has(>section.on .field)>section:not(.on){display:none}.scroll>.fiche .casebox .field{min-height:38px;padding:0 14px}.scroll>.fiche .casebox .field.saisie{padding-right:94px}
 /* 7 déc. 2026 (demande) : iPhone tourné en paysage. Une page web ne peut pas bloquer l'orientation sur iPhone ; on affiche donc ce message
@@ -727,9 +734,14 @@ function nommeChap(){ const g=S.chapNeuf; if(!g) return; const c=document.getEle
 const trouve=()=>`<span class="trouve" ${S.find.trim()?'':'hidden'}><button data-act="prev" aria-label="Résultat précédent">‹</button><b id="count" role="status"></b><button data-act="next" aria-label="Résultat suivant">›</button></span>`
 // La liste des interlocuteurs, sous le nom touché. « Interlocuteur 3 » n'y est pas quand on a répondu que deux personnes parlaient (sauf s'il sert).
 const enTrop=(n,i)=>{ const r=DATA[S.cur].rec; return !!(r&&r.combien)&&i>=r.combien&&/^Interlocuteur \d+$/.test(n)&&!S.segs.some(g=>g.s===i) }
+// 9 déc. 2026 (demande) : « ⇄ Inverser les voix à partir d’ici », sous les noms : la même action que le cadre « Les voix ont pu s’inverser ici »
+// (swapVoices, moteur/ecrans.js), à partir du passage touché. Deux voix : un seul bouton ; trois ou plus : un bouton par autre voix
+// (« ⇄ Échanger avec Marie à partir d’ici »), cachés pendant qu’un nom se tape (la liste ne grandit pas). Seules comptent les voix qui parlent dans le texte : un passage écarté (g.hors) n'en ajoute pas.
+const inverseIci=g=>{ const i=S.segs.indexOf(g), autres=[...new Set(S.segs.filter(x=>!x.hors).map(x=>x.s))].filter(s=>s!==g.s&&S.names[s]!==undefined).sort((a,b)=>a-b)
+  return autres.map(s=>`<button class="act inv" data-act="swapVoices" data-i="${i}" data-x="${g.s}" data-y="${s}"><span>⇄ ${autres.length===1?'Inverser les voix à partir d’ici':`Échanger avec ${esc(S.names[s])} à partir d’ici`}</span></button>`).join('') }
 const liste=g=>{ const k=S.qui, champ=(id,act,v,vide,ok)=>`<div class="champ"><input id="${id}" value="${esc(v)}" placeholder="${vide}" aria-label="${vide}" enterkeyhint="done" autocomplete="off" maxlength="60"><button data-act="${act}">${ok}</button></div>`
   return `<div class="liste">${S.names.map((n,i)=>enTrop(n,i)?'':`<button data-act="assign" data-i="${i}"><i style="background:${COL[i%COL.length]}"></i><span>${esc(n)}</span>${g.s===i?'<b>✓</b>':''}</button>`).join('')}
-  ${k.t=='plus'?champ('newvoice','addVoice','','Son nom','Ajouter'):'<button class="act" data-act="quiPlus">＋ Ajouter un interlocuteur</button>'}${k.t=='nom'?champ('nomici','saveName',S.names[g.s],'Nouveau nom','Renommer'):`<button class="act" data-act="quiNom"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg><span>Renommer partout</span></button>`}</div>` }
+  ${k.t?'':inverseIci(g)}${k.t=='plus'?champ('newvoice','addVoice','','Son nom','Ajouter'):'<button class="act" data-act="quiPlus">＋ Ajouter un interlocuteur</button>'}${k.t=='nom'?champ('nomici','saveName',S.names[g.s],'Nouveau nom','Renommer'):`<button class="act" data-act="quiNom"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg><span>Renommer partout</span></button>`}</div>` }
 const montreListe=()=>{ const l=document.querySelector('.liste'); if(l) l.scrollIntoView({block:'nearest'}) }
 const relue = ready => `<button class="relue ${ready?'on':''}" data-act="ready" aria-pressed="${!!ready}" aria-label="${ready?'Transcription relue. Toucher pour annuler':'Transcription relue ? Toucher pour la valider'}">${ready?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.700 2.700L16 9.500"/></svg>Relue':'Relue ?'}</button>`
 // ---------- Replacer une phrase mal placée : la première va au passage d'avant, la dernière au passage d'après ----------
@@ -748,22 +760,22 @@ function setStart(g,sec){ const rec=DATA[S.cur].rec; if(sec===undefined||!rec) r
 // Déplacer (3 déc. 2026, demande) : la première phrase d'un passage peut rejoindre l'interlocuteur d'avant, la dernière celui d'après, et
 // seulement si c'est quelqu'un d'autre. Un passage vidé disparaît (son titre de chapitre passe au suivant). Toujours annulable.
 const glue=(...a)=>a.map(x=>x.trim()).filter(Boolean).join(' ')
-const voisin=(i,dir)=>{ const g=S.segs[i], T=S.segs[i+dir]; return T&&T.s!==g.s?T:null }
+const voisin=(i,dir)=>{ const g=S.segs[i]; let j=i+dir; while(S.segs[j]&&S.segs[j].hors) j+=dir; const T=S.segs[j]; return T&&T.s!==g.s?T:null }   // un passage écarté est sauté
 function movePhrase(dir,at0){ const g=at0===undefined?S.edit&&S.edit.g:S.segs[at0], i=S.segs.indexOf(g), T=i<0?null:voisin(i,dir); if(!T) return
   endEdit(); if(!S.segs.includes(g)) return; const L=S.segs, all=sentences(g.x), one=dir<0?all[0]:all[all.length-1], rest=dir<0?all.slice(1):all.slice(0,-1), n=countWords(one), n0=countWords(rest.join(' '))
   memo()
   const w=g.w&&g.w.length===countWords(g.x)?g.w:null, at=dir<0?(rest.length?wordTime(g,n,i):undefined):wordTime(g,n0,i)   // heure du passage qui commence maintenant ailleurs
   T.x=dir<0?glue(T.x,one):glue(one,T.x); T.w=T.fr=undefined; if(dir>0&&T.part===g.part) setStart(T,at)
-  if(!rest.length){ const nx=L[i+1]; if(g.ch&&nx&&!nx.ch) nx.ch=g.ch; L.splice(i,1) }
+  if(!rest.length){ const nx=L.slice(i+1).find(x=>!x.hors); if(g.ch&&nx&&!nx.ch) nx.ch=g.ch; L.splice(i,1) }
   else { g.x=rest.join(' '); g.fr=undefined; g.w=w?(dir<0?w.slice(n):w.slice(0,n0)):undefined; if(dir<0) setStart(g,at) }
   S.sel=null; draw(); if(window.Reel) Reel.sync(true) }
 // 4 déc. 2026 (demandes) : « Remonter la 1re phrase » au-dessus du texte, « Redescendre la dernière phrase » au-dessous ; plus de « Ajouter un passage ».
 const deplacer=(i,dir)=>!S.modif||solo()||!voisin(i,dir)?'':`<div class="deplacer"><button data-act="edMove" data-dir="${dir}" data-i="${i}" aria-label="${dir<0?'Remonter la première phrase chez l’interlocuteur précédent':'Redescendre la dernière phrase chez l’interlocuteur suivant'}">${dir<0?'↑ Remonter la 1<sup>re</sup> phrase':'↓ Redescendre la dernière phrase'}</button></div>`
 // ---------- Corriger un mot partout : chaque endroit est montré, on remplace, on passe ou on arrête ----------
 const fixRe = () => new RegExp('(?<![\\p{L}\\p{N}])'+S.fix.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','giu')
-function fixCount(){ let n=0; const re=fixRe(); S.segs.forEach((g,i)=>{ if(i<S.fix.i) return; const from=i===S.fix.i?S.fix.at:0; re.lastIndex=0; let m; while((m=re.exec(g.x))){ if(m.index>=from) n++ } }); return n }
+function fixCount(){ let n=0; const re=fixRe(); S.segs.forEach((g,i)=>{ if(i<S.fix.i||g.hors) return; const from=i===S.fix.i?S.fix.at:0; re.lastIndex=0; let m; while((m=re.exec(g.x))){ if(m.index>=from) n++ } }); return n }
 function fixNext(){ const f=S.fix, re=fixRe()
-  for(let i=f.i;i<S.segs.length;i++){ re.lastIndex=i===f.i?f.at:0; const m=re.exec(S.segs[i].x); if(m){ f.i=i; f.at=m.index; f.cur={i,at:m.index,len:m[0].length}; f.seen++; return } }
+  for(let i=f.i;i<S.segs.length;i++){ re.lastIndex=i===f.i?f.at:0; const m=S.segs[i].hors?null:re.exec(S.segs[i].x); if(m){ f.i=i; f.at=m.index; f.cur={i,at:m.index,len:m[0].length}; f.seen++; return } }
   f.cur=null; f.done=true }
 function fixApply(){ const f=S.fix, c=f.cur, g=S.segs[c.i], old=g.x.substr(c.at,c.len)
   // la majuscule du mot remplacé est gardée (début de phrase)
@@ -776,11 +788,14 @@ function fixSheet(){ const f=S.fix
   return `<h2>« ${esc(f.from)} » → « ${esc(f.to)} »</h2><p class="small mut" style="margin-top:4px">${esc(S.names[g.s])} · ${esc(g.t)} · encore ${left} endroit${left>1?'s':''}</p><div class="fixbox">${a?'…':''}${esc(g.x.slice(a,f.cur.at))}<mark>${esc(g.x.substr(f.cur.at,f.cur.len))}</mark>${esc(g.x.slice(f.cur.at+f.cur.len,b))}${b<g.x.length?'…':''}</div><button class="btn" data-act="fixYes">Remplacer</button><button class="btn soft" data-act="fixNo" style="margin-top:8px">Ne pas remplacer ici</button><button class="btn soft" data-act="fixStop" style="margin-top:8px">Ne plus me montrer ce mot</button>${left>1?`<button class="textlink" data-act="fixAll" style="display:block;margin:12px auto 0">Remplacer les ${left} d’un coup</button>`:''}` }
 // 5 déc. 2026 (demande) : sans titre de chapitre, la ligne du haut reste vide (plus de « Transcription ») : elle porte « Modifier ».
 // 3 déc. 2026 (demande) : une seule personne parle : son nom n'est écrit qu'une fois, en haut, sans carré de couleur.
-const solo=()=>S.segs.length>0&&S.segs.every(g=>g.s===S.segs[0].s)
+// 9 déc. 2026 (demande, voix lointaines) : un passage écarté (g.hors) est masqué du texte, de la recherche et des outils ; il reste dans S.segs
+// (liste « Passages écartés » en bas, moteur/voix.js). `vu0` : le premier passage visible.
+let vu0=0
+const solo=()=>{ const L=S.segs.filter(g=>!g.hors); return L.length>0&&L.every(g=>g.s===L[0].s) }
 const segHtml=(g,i,q)=>{ const m=S.modif, ici=S.edit&&S.edit.g===g, qui=S.qui&&S.qui.g===g, nom=esc(S.names[g.s]), av=`style="background:${COL[g.s%COL.length]}"`, seul=solo()&&!m
-  return `<div class="seg" data-act="sel" data-i="${i}" data-t="${esc(g.t)}">${seul?'':m?`<button class="av" data-act="who" data-i="${i}" ${av} aria-label="Qui parle : ${nom}">${esc(ini(S.names[g.s]))}</button>`:`<span class="av" ${av} aria-hidden="true">${esc(ini(S.names[g.s]))}</span>`}<div class="body">${m?`<button class="who-name" data-act="who" data-i="${i}" aria-expanded="${!!qui}" aria-label="Changer d’interlocuteur : ${nom}">${nom} <i>▾</i></button>`:seul&&i?'':`<span class="who-name">${nom}</span>`} <span class="small mut heure">${esc(g.t)}</span>${qui?liste(g):''}${deplacer(i,-1)}${ici?`<p class="ici" contenteditable="plaintext-only" role="textbox" aria-label="Texte du passage" enterkeyhint="done">${esc(S.edit.raw)}</p>`:`<p>${marked(g.x,q)}</p>`}${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}${deplacer(i,1)}</div></div>` }
-function segs(){ const q=norm(S.find.trim())
-  return S.segs.map((g,i)=>`${S.chapNeuf===g?`<div class="chap neuf"><input id="chneuf" placeholder="Nom du nouveau chapitre" aria-label="Nom du nouveau chapitre" maxlength="80" enterkeyhint="done" autocomplete="off"><button data-act="chapOk">OK</button></div>`:g.ch?S.modif?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i?'':'<div class="chap" aria-hidden="true"></div>'}${window.Reel&&Reel.partie?Reel.partie(i):''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview${S.modif?` · ${tchz()} un texte pour le corriger, un nom pour changer qui parle`:''}</p>`
+  return `<div class="seg" data-act="sel" data-i="${i}" data-t="${esc(g.t)}">${seul?'':m?`<button class="av" data-act="who" data-i="${i}" ${av} aria-label="Qui parle : ${nom}">${esc(ini(S.names[g.s]))}</button>`:`<span class="av" ${av} aria-hidden="true">${esc(ini(S.names[g.s]))}</span>`}<div class="body">${m?`<button class="who-name" data-act="who" data-i="${i}" aria-expanded="${!!qui}" aria-label="Changer d’interlocuteur : ${nom}">${nom} <i>▾</i></button>`:seul&&i!==vu0?'':`<span class="who-name">${nom}</span>`} <span class="small mut heure">${esc(g.t)}</span>${qui?liste(g):''}${deplacer(i,-1)}${ici?`<p class="ici" contenteditable="plaintext-only" role="textbox" aria-label="Texte du passage" enterkeyhint="done">${esc(S.edit.raw)}</p>`:`<p>${marked(g.x,q)}</p>`}${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}${deplacer(i,1)}</div></div>` }
+function segs(){ const q=norm(S.find.trim()); vu0=S.segs.findIndex(g=>!g.hors)
+  return S.segs.map((g,i)=>g.hors?'':`${S.chapNeuf===g?`<div class="chap neuf"><input id="chneuf" placeholder="Nom du nouveau chapitre" aria-label="Nom du nouveau chapitre" maxlength="80" enterkeyhint="done" autocomplete="off"><button data-act="chapOk">OK</button></div>`:g.ch?S.modif?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i!==vu0?'':'<div class="chap" aria-hidden="true"></div>'}${i===vu0&&window.Reel&&Reel.loinHaut?Reel.loinHaut():''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview${S.modif?` · ${tchz()} un texte pour le corriger, un nom pour changer qui parle`:''}</p>`+(window.Reel&&Reel.loinBas?Reel.loinBas():'')
 }
 // résultats de la recherche dans l'interview : compteur et passage d'un résultat à l'autre
 function hits(move){ const read=document.getElementById('read'); if(!read) return
@@ -810,7 +825,7 @@ function wireReader(){ const read=document.getElementById('read'), rail=document
 // En bas de la liste, toujours : « Importer un enregistrement ».
 const list = () => rowsList()+(window.Reel&&Reel.importBox?Reel.importBox():'')
 function rowsList(){
-  const said = i => talks[i].map(g=>[g.x,g.fr].filter(Boolean)).flat()
+  const said = i => talks[i].filter(g=>!g.hors).map(g=>[g.x,g.fr].filter(Boolean)).flat()
   let r = DATA.map((d,i)=>[d,i]).filter(([d,i])=>norm([...d.slice(0,6),...said(i)].join(' ')).includes(norm(S.q.trim())) && (S.f=='Toutes'||(S.f=='Favoris'&&d[8])||(S.f=='À relire'&&d[6]=='à relire')))
   if(!DATA.length) return `<div class="center" style="padding-top:48px">${ART.blank}<h2 style="margin-top:16px;font-family:Georgia,serif">Aucune interview</h2><p class="mut small" style="margin-top:28px">${BUREAU()?'Pour commencer, cliquez sur le bouton rouge, en haut de cette colonne. ↑':`Pour commencer, ${tchz()} le bouton rouge<br>ou le logo, en haut à droite. ↑`}</p></div>`   // 8 déc. 2026 (relecture) : sur l'ordinateur (deux colonnes), le bouton rouge est en haut de la colonne de gauche
   if(!r.length) return `<div class="center" style="padding-top:30px">${ART.empty}<h2 style="margin-top:12px">Rien trouvé</h2><p class="mut small">Essayez un nom, un sujet, un lieu ou un mot prononcé.</p></div>`
@@ -871,9 +886,9 @@ function sheet(){
   let h=''
   if(k.t=='meta') h=`<h2>La fiche de l’interview</h2><div style="height:12px"></div>${fiche(DATA[S.cur])}${DATA[S.cur].rec&&DATA[S.cur].rec.timing?`<p class="small mut" style="margin:0 2px 12px">${esc(DATA[S.cur].rec.timing)}</p>`:''}<button class="btn" data-act="saveMeta">Terminé</button>`
   if(k.t=='chap') h=`<h2>Chapitre</h2><label class="search"><input id="chname" value="${esc(S.segs[k.i].ch)}"></label><button class="btn" data-act="saveChap">Enregistrer</button><button class="btn soft" data-act="delChap" style="margin-top:8px">Supprimer ce chapitre</button>`
-  if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite\u00a0?':'Supprimer cet enregistrement\u00a0?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'Vous pourrez le récupérer pendant 3 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
-  // 8 déc. 2026 (relecture) : la phrase dit vrai (corbeille de 3 minutes), comme pour « Supprimer cet enregistrement ? ».
-  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">Vous pourrez la récupérer pendant 3 minutes. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite\u00a0?':'Supprimer cet enregistrement\u00a0?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'Vous pourrez le récupérer pendant 30 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  // 8 déc. 2026 (relecture) : la phrase dit vrai (corbeille de 30 minutes depuis le 9 déc.), comme pour « Supprimer cet enregistrement ? ».
+  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">Vous pourrez la récupérer pendant 30 minutes. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
   if(k.t=='fix') h=fixSheet()
   return fenetre(h)
 }
@@ -903,7 +918,7 @@ document.addEventListener('keydown',e=>{ if(e.target.id!='chneuf'||e.isComposing
 // Tant que ce n'est pas validé, l'ancien texte reste dans g.x : une correction interrompue (appli fermée, téléphone verrouillé) ne supprime rien.
 // Le dernier passage du texte ne s'efface pas ainsi : il reste la poubelle.
 function vide(){ const e=S.edit, L=S.segs, i=e&&!e.raw.trim()&&e.g.x.trim()?L.indexOf(e.g):-1; if(i<0||L.length<2) return false
-  if(!e.pas) memo(); const nx=L[i+1]; if(e.g.ch&&nx&&!nx.ch) nx.ch=e.g.ch; L.splice(i,1); S.sel=null; if(window.Reel) Reel.sync(true); return true }
+  if(!e.pas) memo(); const nx=L.slice(i+1).find(x=>!x.hors); if(e.g.ch&&nx&&!nx.ch) nx.ch=e.g.ch; L.splice(i,1); S.sel=null; if(window.Reel) Reel.sync(true); return true }
 // Correction interrompue alors que tout était effacé : l'ancien texte revient.
 function interrompt(){ const e=S.edit; if(!e) return; if(!e.raw.trim()&&e.g.x.trim()){ e.raw=e.g.x; if(e.pas){ histo().pop(); e.pas=0 } endEdit() } else saveEdit() }
 function saveEdit(){ clearTimeout(editTimer); if(S.edit&&S.edit.raw.trim()){ S.edit.pas=0; S.edit.sur=S.edit.g.x } if(S.edit&&window.Reel) Reel.sync(true) }
@@ -1059,7 +1074,7 @@ document.addEventListener('change',e=>{ if(e.target.id!='pick'||!e.target.files[
 document.addEventListener('input',e=>{ if(e.target.id=='find'){S.find=e.target.value;document.getElementById('read').innerHTML=segs();hits();return} })
 document.addEventListener('input',e=>{ if(e.target.id=='q'){S.q=e.target.value;e.target.closest('.screen').querySelector('#list').innerHTML=list()} })
 // Balayage d'une ligne vers la GAUCHE seulement (vue en lignes) : au tiers de la largeur, la question « Supprimer ? » remplace la ligne. Rien n'est
-// effacé par le geste seul, et une interview supprimée se récupère pendant 3 minutes (Corbeille, moteur/ecrans.js). Le bord gauche est laissé au « retour » de l'iPhone.
+// effacé par le geste seul, et une interview supprimée se récupère pendant 30 minutes (Corbeille, moteur/ecrans.js). Le bord gauche est laissé au « retour » de l'iPhone.
 // 5 déc. 2026 (demande) : seulement dans la liste des interviews ; plus sur le cadre en haut de la page d'une interview.
 let swipe=null, swiped=0, tap={at:0}
 document.addEventListener('touchstart',e=>{ const st=e.target.closest('.mag.rows .story:not(.ask-box)'), t=e.touches[0]
@@ -1124,7 +1139,7 @@ document.addEventListener('click',e=>{
   if(a=='lancer'||a=='combien') S.options=false   // la transcription part : la page revient à [Options] [✓]
   if(['transcribe','bkOne','delHere','suite','wordOne'].includes(a)) S.options=false   // version 16 : un choix du menu Options le referme (7 déc. 2026 (demande) : « Exporter en Word » aussi)
   if(window.Reel&&Reel.action(a,el,i)) return
-  if(a=='photo'||a=='photoAuto'){const d=DATA[S.cur]; d.custom=a=='photo'; d[9]=d.custom?el.dataset.v:pickPhoto(d[1],d[2],talks[S.cur],d.rec?d.rec.id:S.cur,d.rec&&d.rec.placeImg&&d.rec.placeImg.src); if(a=='photoAuto'&&d.rec) d.rec.photo=null
+  if(a=='photo'||a=='photoAuto'){const d=DATA[S.cur]; d.custom=a=='photo'; d[9]=d.custom?el.dataset.v:pickPhoto(d[1],d[2],talks[S.cur].filter(g=>!g.hors),d.rec?d.rec.id:S.cur,d.rec&&d.rec.placeImg&&d.rec.placeImg.src); if(a=='photoAuto'&&d.rec) d.rec.photo=null
     if(window.Reel) Reel.sync(true); return draw()}
   if(a=='dark'){ Reel.settings.dark=document.body.classList.toggle('dark'); remember() }
   if(a=='filter') S.f=el.dataset.v
