@@ -126,7 +126,7 @@ for (const d of DATA) d[3] = d[3].startsWith('Auj') ? '30 nov. 2026' : d[3] === 
 
 // ---------- Lien entre une interview enregistrée et la liste affichée ----------
 // Dernier état écrit sur l’appareil, pour repérer les corrections.
-const written = new WeakMap(), state = rec => JSON.stringify([rec.meta, rec.names, rec.photo, rec.segs]);
+const written = new WeakMap(), state = rec => JSON.stringify([rec.meta, rec.names, rec.photo, rec.segs, rec.journaliste, rec.quiOk]);
 // 3 déc. 2026 (demande) : deux interviews n'ont jamais la même photo tant qu'il en reste une libre. L'ordre : le sujet, le lieu, puis une
 // image quelconque. Le choix est gardé avec l'interview (rec.auto) : il ne change que si le sujet ou le lieu change. Quand toutes les
 // images sont prises, on reprend la moins utilisée, celle dont l'interview est la plus ancienne. Une photo choisie à la main reste.
@@ -640,7 +640,7 @@ async function addSuite(rec, P, n, listened) {
   rec.check = [...(rec.check || []), ...(listened ? parts : parts.slice(0, 1))];
   if (rec.segs.some(g => g.ch)) found[0].ch = 'Suite';
   rec.guessed = rec.guessed || new Set([...rec.segs, ...found].map(g => g.s)).size > 1;
-  rec.segs = [...rec.segs, ...found]; rec.ready = false;
+  rec.segs = [...rec.segs, ...majuscules(found, [...rec.segs].reverse().find(g => typeof g.x === 'string' && g.x.trim()))]; rec.ready = false;
   marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés pendant la suite
   refreshRow(rec);   // avant l'écriture : un appui à cet instant remettrait l'ancien texte
   const i = DATA.findIndex(d => d.rec === rec);
@@ -648,6 +648,14 @@ async function addSuite(rec, P, n, listened) {
   try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
   return true;
 }
+// 10 déc. 2026 (demande : « une transcription n'a pas mis de majuscule à la toute première phrase ») : chaque passage transcrit commence
+// par une majuscule. Seule la première lettre change, et seulement si le mot n'en a pas déjà une ailleurs (« iPhone », « eBay » restent).
+const majuscule = x => x.replace(/^([\s«"“'(¿¡—–-]*)(\p{Ll})(?!\p{L}*\p{Lu})/u, (m, avant, l) => avant + l.toLocaleUpperCase('fr-FR'));
+// Un passage prend la majuscule s’il ouvre la transcription, change de voix, ou suit une phrase finie (. ! ? …, suivis ou non de » " ” ) ' ’) ;
+// pas au milieu d’une phrase. Relecture Fable (10 déc.) : un passage vide ne compte pas, on regarde celui d'avant
+// (avant = le dernier passage non vide du texte déjà là).
+const majuscules = (found, avant) => { let p = avant;
+  found.forEach(g => { if (typeof g.x !== 'string' || !g.x.trim()) return; if (!p || p.s !== g.s || /[.!?…][\s»"”)'’]*$/.test(p.x || '')) g.x = majuscule(g.x); p = g; }); return found; };
 // L'ancienne transcription n'est remplacée qu'une fois la nouvelle complète, et d'un seul coup : la liste et l'écran suivent AVANT l'écriture,
 // sinon un appui à cet instant remettrait l'ancien texte. L'ancien état (passages, voix, noms, chapitres) reste dans le retour en arrière.
 async function remplace(rec, found, change) {
@@ -656,7 +664,7 @@ async function remplace(rec, found, change) {
   const l = HISTO.get(rec.segs) || [], avant = rec.segs;
   if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'langSure', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
   change();
-  rec.segs = found; rec.ready = false; delete rec.joints; delete rec.check;
+  rec.segs = majuscules(found); rec.ready = false; delete rec.joints; delete rec.check;
   reporteChapitres(avant, rec.segs);
   marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés à l'enregistrement, pas encore devenus chapitres
   HISTO.set(rec.segs, l);
@@ -993,8 +1001,8 @@ Reel.pied = rec => { if (Reel.choisit(rec) || S.modif || (Reel.job && Reel.job.i
   // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
   // 7 déc. 2026 (demande) : « Sauvegarder une copie » passe en haut, en bleu ; « Retranscrire » prend sa place et son dessin clair.
   // Version 16 (demande) : les trois choix s'ouvrent en superposition au-dessus de [Options] [✓] (`menuOpt`), qui restent en place.
-  // 7 déc. 2026 (demande) : « Exporter en Word » sous « Sauvegarder une copie », sur l'ordinateur et s'il y a du texte (Sauve.boutonWord) ; 10 déc. 2026 : aussi sur iPhone (Sauve.boutonsTel).
-  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `${PHONE ? Sauve.boutonsTel(rec) : Sauve.boutonsMac(rec)}<button class="btn soft" data-act="transcribe">Retranscrire</button><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };
+  // 10 déc. 2026 (demande) : plus de bouton « Exporter en Word » : le Word est dans la copie (Sauve.build). Bouton : Sauve.bouton (« Exporter »).
+  return `<div class="pied fixe">${motCopie(rec)}${menuOpt(o, `<div class="duo"><button class="btn soft" data-act="transcribe">Retranscrire</button>${Sauve.bouton(rec, 'btn soft copier', 'Exporter')}</div><button class="btn suppr" data-act="delHere">Supprimer</button>`)}</div>`; };   /* 10 déc. 2026 (demande) : iPhone puis Mac, [Retranscrire] [Exporter] en bleu clair ; Exporter = l'ancien « Sauvegarder une copie » */
 V.process = () => {
   const rec = current();
   if (!rec) return demo.process();
@@ -1012,7 +1020,9 @@ V.process = () => {
   // Version 14 : une transcription interrompue avant le premier texte garde « Reprendre la transcription… » visible, au-dessus d'Options.
   // Version 16 : Transcrire, Sauvegarder une copie et Supprimer s'ouvrent en superposition (`menuOpt`) ; rien d'autre ne bouge.
   const o = !!S.options, menu = !redo, reprise = started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : '';
-  const choix = `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier', PHONE ? undefined : 'Envoyer vers votre iPhone')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
+  // 10 déc. 2026 (demande) : sur l'iPhone puis aussi sur le Mac, [Transcrire] [Exporter] côte à côte en bleu clair ; Exporter = l'ancien « Sauvegarder une copie ».
+  const choix = rec.parts.length ? `<div class="duo"><button class="btn soft" data-act="transcribe">${reprise ? 'Reprendre' : 'Transcrire'}</button>${Sauve.bouton(rec, 'btn soft copier', 'Exporter')}</div>${dejaCopie(rec)}<button class="btn suppr" data-act="delHere">Supprimer</button>`
+    : `<button class="btn" data-act="transcribe">${reprise || 'Transcrire'}</button>${rec.parts.length ? `${Sauve.bouton(rec, 'btn soft copier')}${dejaCopie(rec)}` : ''}<button class="btn suppr" data-act="delHere">Supprimer</button>`;
   const fichePage = ici && !(S.sheet && S.sheet.t === 'meta');
   // 9 déc. 2026 (demande : « virer les boutons Partie 1 et Partie 2 partout ») : plus de boutons Partie dans la barre du haut.
   return `${nav(redo ? 'text' : 'home', '')}<div class="scroll ${ici ? 'bas' : ''}"><div class="headrow" style="position:relative"><${tag} class="headcard" ${ici ? '' : 'data-act="meta" aria-label="Modifier les infos de l’interview"'}><span class="pic"><img src="${esc(DATA[S.cur][9])}" alt=""></span><span class="txt"><span class="subject">${esc(DATA[S.cur][1])}</span>${DATA[S.cur][0].startsWith('À préciser') ? '' : `<span class="who">${esc(DATA[S.cur][0])}</span>`}<span class="meta">${DATA[S.cur][3]} · ${DATA[S.cur][4]}${ici ? '' : ' · <b style="color:var(--acc)">✎ Modifier</b>'}</span></span></${tag}></div>
@@ -1024,7 +1034,7 @@ V.process = () => {
     : `${suiteFrom(rec) ? `<button class="btn" data-act="suite">${started(rec, suiteFrom(rec)) ? 'Reprendre la transcription de la suite' : `Transcrire seulement la suite (${suiteTime(rec)})`}</button><p class="small mut" style="margin:6px 0 0">Vos corrections sont gardées : le nouveau texte s’ajoute à la fin.</p>` : ''}
   <button class="btn ${suiteFrom(rec) ? 'soft' : ''}" data-act="transcribe" style="margin-top:${suiteFrom(rec) ? 16 : 0}px">${started(rec, 0) ? 'Reprendre la transcription là où elle s’est arrêtée' : suiteFrom(rec) ? 'Tout retranscrire' : rec.segs.length ? 'Retranscrire' : 'Transcrire'}</button>
   ${rec.segs.length ? REMPLACE(rec) : ''}`}
-  ${!rec.parts.length || ouvre(rec) || menu ? '' : `${Sauve.bouton(rec, 'btn soft copier', PHONE ? undefined : 'Envoyer vers votre iPhone')}${motCopie(rec) || dejaCopie(rec)}`}
+  ${!rec.parts.length || ouvre(rec) || menu ? '' : `${Sauve.bouton(rec, 'btn soft copier')}${motCopie(rec) || dejaCopie(rec)}`}
   ${redo || ouvre(rec) || menu ? '' : `<div class="valrang"><button class="btn suppr" data-act="delHere">Supprimer</button>${coche(o)}</div>`}`}${ici ? '</div>' : ''}</div>${retour(rec)}${tabs('home')}`;
 };
 
@@ -1220,7 +1230,8 @@ sheet = () => {
   // 8 déc. 2026 (demande, ligne 7) : « (compte gratuit possible) ». Fenêtre « Via mon ordinateur » (iPhone) : étape 4 juste, étape 5 ajoutée (relecture).
   if (k && k.t === 'nokey') return wrap(`<h2>Il faut une clé ${ONLINE[k.svc].name}</h2><p class="mut" style="margin:8px 0 16px">C’est un code personnel que ${ONLINE[k.svc].name} donne quand on crée un compte${k.svc === 'groq' ? ' (gratuit)' : ' (compte gratuit possible)'}. L’appli vous guide, et c’est à faire une seule fois. Votre enregistrement est gardé.</p><button class="btn" data-act="keyGo" data-svc="${k.svc}">Ajouter ma clé</button>`);
   if (k && k.t === 'bk' && rec) return wrap(Sauve.sheet(rec));
-  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre ordinateur.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez l’appli sur l’ordinateur</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez</b><br><span class="small mut">Interviews, tout en bas → Importer un enregistrement → les fichiers reçus.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">Options → Transcrire → « Via mon ordinateur (confidentiel) » → Lancer la transcription. Rien ne part sur Internet.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📲</span><span><b>5. Renvoyez l’interview à l’iPhone</b><br><span class="small mut">Sur l’ordinateur : « Sauvegarder une copie » (fichier d’interview). Sur l’iPhone : « Importer un enregistrement ».</span></span></div>${rec && S.screen !== 'settings' ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
+  // 10 déc. 2026 (demande) : étapes 1 à 3 réécrites (Mac, logiciel, Téléchargements) ; étape 5 (renvoyer à l’iPhone) retirée.
+  if (k && k.t === 'later') return wrap(`<h2>Via mon ordinateur</h2><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📤</span><span><b>1. Envoyez le son</b><br><span class="small mut">Bouton ci-dessous, puis AirDrop vers votre Mac. Le son arrive dans Téléchargements.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">💻</span><span><b>2. Ouvrez le logiciel sur le Mac</b><br><span class="small mut">Dans Chrome : <b style="word-break:break-all">${esc(location.host + location.pathname)}</b></span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">📥</span><span><b>3. Importez depuis le logiciel</b><br><span class="small mut">Interviews › Importer un enregistrement › choisissez le son reçu, dans Téléchargements.</span></span></div><div style="display:flex;gap:12px;align-items:flex-start;margin:12px 0"><span style="font-size:22px;line-height:1.2">✍️</span><span><b>4. Transcrivez</b><br><span class="small mut">Options › Transcrire › « Via mon ordinateur (confidentiel) » › Lancer la transcription. Rien ne part sur Internet.</span></span></div>${rec && S.screen !== 'settings' ? `<button class="btn" data-act="file" data-v="audio" style="margin-top:6px">${Reel.audioReady ? 'Le son est prêt : touchez pour l’envoyer' : 'Envoyer la bande audio'}</button>` : '<p class="small mut">Le bouton d’envoi se trouve sur la page de chaque interview.</p>'}`);
   return demoSheet();
 };
 
@@ -1228,7 +1239,7 @@ const entete = rec => [rec.meta[0], rec.meta[2]].filter(v => v && !v.startsWith(
 // « Via mon ordinateur » : le son, à envoyer à l'ordinateur.
 async function exportFile(rec) {
   // 7 déc. 2026 (demande) : même nom que le son d'une copie, <sujet>_<date>_2-son.m4a (ou _2-son-partie-N), pour que
-  // outils-mac/ranger-copies.sh le range aussi et que l'import (importAudio) retrouve le sujet comme titre.
+  // l'import (importAudio) retrouve le sujet comme titre.
   const base = Sauve.base(rec);
   const kept = Reel.audioReady && Reel.audioReady.id === rec.id ? Reel.audioReady.files : null, files = kept || [];
   for (let k = 0; !kept && k < rec.parts.length; k++) {
@@ -1302,7 +1313,10 @@ async function importAny(files) {
     catch (e) { notes.push({ text: PAS_LU(e) ? `« ${f.name} » : ${illisibleTexte()}` : `« ${f.name} » : la reprise a échoué (${e && e.message}).`, ok: false }); }
     finally { Sauve.working = null; }
   }
-  other.forEach(f => notes.push({ text: `« ${f.name} » n’est ni un son, ni une copie faite par À Voix Haute.`, ok: false }));
+  // Relecture Fable (10 déc.) : une copie ouverte (décompressée) donne « Fiche technique.json » (Sauve.FICHE ; « interview.json » avant) :
+  // elle ne se réimporte pas seule, c'est le .zip d'origine qu'il faut choisir.
+  const FICHE_SEULE = /^(fiche technique|interview)( ?\(\d+\)| \d+)?\.json$/i;
+  other.forEach(f => notes.push({ text: FICHE_SEULE.test(f.name) ? 'C’est la fiche technique d’une copie ouverte : choisissez plutôt le fichier .zip d’origine de la copie.' : `« ${f.name} » n’est ni un son, ni une copie faite par À Voix Haute.`, ok: false }));
   Sauve.restoreNote = notes.length ? { text: notes.map(n => n.text).join(' '), ok: notes.some(n => n.ok === false) ? false : notes.every(n => n.ok === true) ? true : null } : null;
   // 7 déc. 2026 (relecture) : les sons de copies faites par l'appli (<sujet>_<date>_2-son…) redeviennent chacun leur interview ;
   // les autres sons choisis ensemble forment une seule interview, comme avant.
@@ -1317,7 +1331,7 @@ Reel.importBox = () => { const n = Sauve.restoreNote;
   // 7 déc. 2026 (demande) : aide courte, deux lignes à tirets, la même sur l'iPhone et l'ordinateur. Les anciens .zip et les Word
   // du 7 déc. se lisent toujours (Sauve.restore, Sauve.fromWord) mais ne sont plus mentionnés.
   // Sous le bouton : la question « Garder celle d'ici / Prendre celle du fichier », ou « Annuler ce changement » (Sauve.importQuestion).
-  return sync + `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<ul class="small mut" id="import-aide" style="list-style:none;margin:0 2px 8px;padding:0"><li>– <b>Un son</b> enregistré ailleurs (Dictaphone, ordinateur…). Plusieurs sons choisis ensemble forment une seule interview.</li><li style="margin-top:4px">– <b>Un fichier d’interview</b> (copie faite par cette appli, sur l’iPhone ou l’ordinateur) : l’interview revient avec son texte, ses voix et ses repères. Ne l’ouvrez pas, choisissez-le ici.</li></ul>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement</span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}${Sauve.importQuestion()}`; };
+  return sync + `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<ul class="small mut" id="import-aide" style="list-style:none;margin:0 2px 8px;padding:0"><li>– <b>Une bande audio</b> enregistrée ailleurs (Dictaphone, ordinateur…) ou reçue de l’iPhone. Plusieurs sons choisis ensemble forment une seule interview.</li><li style="margin-top:4px">– <b>Un zip</b> exporté par cette appli (sur l’iPhone ou l’ordinateur) : l’interview revient avec son texte, ses voix et ses repères. Choisissez le zip lui-même, pas les fichiers qu’il contient.</li></ul>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement <span class="mut">(la bande audio ou le zip)</span></span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}${Sauve.importQuestion()}`; };
 // 8 déc. 2026 (essai de l'utilisateur sur le Mac) : « The requested file could not be read… » (NotReadableError) = le Mac refuse de donner le
 // fichier choisi (déplacé après le choix, par exemple rangé sur le Bureau, ou pas vraiment sur le Mac, resté dans iCloud). Message en français.
 const messageImport = x => PAS_LU(x) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (x && x.message);   // PAS_LU, illisibleTexte : moteur/sauvegarde.js
@@ -1353,7 +1367,8 @@ function demoGeste(a, el) {
   if (a === 'lancer' && k && k.where === 'groq') { S.choix = { ...k, t: 'combien' }; montreChoix(); return true; }
   if (a === 'lancer' || a === 'combien') return fin('Démonstration : il n’y a pas de son à transcrire.');
   if (a === 'bkWay') { Sauve.pick = el.dataset.way; draw(); return true; }
-  if (a === 'bkOne' && PHONE && !el.dataset.way) { S.copie = rec.id; S.choix = null; Sauve.pick = null; Sauve.note = ''; draw(); return true; }
+  if (a === 'bkOne' && el.dataset.valider && !el.dataset.way) { Sauve.note = Sauve.CHOISIR; Sauve.noteId = rec.id; draw(); return true; }   // 10 déc. 2026 : rien de choisi, rien ne part
+  if (a === 'bkOne' && !el.dataset.way) { S.copie = rec.id; S.choix = null; Sauve.pick = Sauve.pick0(rec);   /* 10 déc. 2026 : sur le Mac aussi, la liste ; rien de coché si la sauvegarde automatique est activée */ Sauve.note = ''; draw(); return true; }
   if (a === 'bkOne') return fin('Démonstration : il n’y a rien à sauvegarder.');
   return false;
 }
@@ -1722,4 +1737,75 @@ const logicielDans = root => {
 if (!PHONE && typeof MutationObserver === 'function') {
   const go = () => { logicielDans(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') logicielDans(m.target.parentElement); else m.addedNodes.forEach(x => logicielDans(x.nodeType === 3 ? x.parentElement : x)); } }).observe(document.body, { childList: true, subtree: true, characterData: true }); };
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
+}
+
+// ---------- 10 déc. 2026 (demande, maquette B de maquettes/qui-parle-propositions.html) : « Qui parle ? », puis l'affichage presse ----------
+// Interview transcrite, pas encore validée (rec.quiOk) : sous le lecteur, une carte pour nommer chaque voix et choisir le journaliste.
+// rec.journaliste : l'indice de la voix du journaliste dans rec.names ; -1 = « Personne » ; undefined = pas encore choisi.
+// Après « Valider » (rec.quiOk), en lecture : la carte disparaît et le texte passe en affichage presse (maquettes/affichage-presse-4.html) :
+// questions du journaliste en gras sans nom ; chaque réponse précédée du nom, en couleur de sa voix. « Modifier » ramène la carte.
+const QP_COL = ['#5b4fd6', '#c4513c', '#2f8a4c', '#a86e08', '#2f78b7', '#a8458f'];   // les couleurs des voix (COL), en plus foncé pour le texte
+const QP_VIDE = n => !n || !n.trim() || /^(Interlocuteur( \d+)?|Voix \d+)$/.test(n.trim());
+// Les voix présentes dans le texte (passages visibles), dans l'ordre d'apparition, avec leur premier passage.
+const qpVoix = () => { const L = []; S.segs.forEach((g, i) => { if (!g.hors && !L.some(v => v.s === g.s)) L.push({ s: g.s, i, g }); }); return L; };
+const qpPhrase = x => { const t = (x || '').trim(), m = t.match(/^.{12,}?[.?!…](?=\s|$)/); const p = m ? m[0] : t; return p.length > 110 ? p.slice(0, 107).trimEnd() + '…' : p; };
+const qpRec = () => { const rec = current(); return rec && S.segs === rec.segs && rec.segs.some(g => !g.hors) ? rec : null; };
+Reel.quiVoit = () => { const rec = qpRec(); return !!rec && !Reel.choisit(rec) && !(Reel.job && Reel.job.id === rec.id) && (!rec.quiOk || !!S.modif); };
+Reel.presse = () => { const rec = qpRec(); return !!rec && !!rec.quiOk && !S.modif && rec.journaliste !== undefined; };
+// Ce qui manque encore : la phrase rouge (vide si tout est prêt). « noms » : les noms tels qu'ils sont tapés.
+const qpManque = (rec, noms) => {
+  const V = qpVoix(), sans = V.filter(v => QP_VIDE(noms[v.s])).length, m = [];
+  if (sans) m.push(sans === 1 ? 'un nom' : `${sans} noms`);
+  if (rec.journaliste === undefined) m.push('le journaliste');
+  return m.length ? 'Il manque ' + m.join(' et ') + '.' : '';
+};
+const qpNoms = () => { const N = [...S.names]; document.querySelectorAll('.qp input[data-v]').forEach(f => { N[+f.dataset.v] = f.value.trim() || N[+f.dataset.v]; }); return N; };
+Reel.quiCarte = () => {
+  if (!Reel.quiVoit()) return '';
+  const rec = qpRec(), j = rec.journaliste, manque = qpManque(rec, S.names);
+  return `<div class="qp" role="group" aria-label="Qui parle ?"><h4>Qui parle ?</h4>${qpVoix().map(v => `<div class="qpv"><div class="qpl"><button class="qppl" ${typeof v.g.start === 'number' ? `data-act="loinEcoute" data-i="${v.i}"` : 'disabled'} style="background:${COL[v.s % COL.length]}" aria-label="Écouter la première phrase de cette voix">▶</button><input data-v="${v.s}" value="${QP_VIDE(S.names[v.s]) ? '' : esc(S.names[v.s])}" placeholder="${esc(S.names[v.s] || 'Nom…')}" aria-label="Nom de cette voix" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="qpj${j === v.s ? ' on' : ''}" data-act="qpJ" data-v="${v.s}" aria-pressed="${j === v.s}">Journaliste</button></div><p class="qpx">${esc(qpPhrase(v.g.x))}</p></div>`).join('')}<div class="qpb"><button class="qpj${j === -1 ? ' on' : ''}" data-act="qpJ" data-v="-1" aria-pressed="${j === -1}">Personne n’est journaliste</button><button class="qpok" data-act="qpOk" ${manque ? 'disabled' : ''}>Valider</button></div><p class="qpm" role="status">${manque}</p></div>`;
+};
+// L'affichage presse : passages consécutifs de la même voix réunis ; les chapitres restent des titres.
+Reel.presseHtml = q => {
+  const rec = qpRec(), j = rec.journaliste, mk = typeof marked === 'function' ? x => marked(x, q) : esc;
+  const nomJ = j >= 0 ? S.names[j] : '';
+  const ligne = `<p class="pjl">Journaliste : ${j >= 0 ? esc(nomJ) : 'personne'} · <button data-act="modif">Changer</button></p>`;
+  let h = '', bloc = null, premier = true;   // la ligne du journaliste vient sous la première ligne des chapitres (elle porte « Modifier »)
+  const ferme = () => { if (!bloc) return; h += bloc.s === j ? `<p class="pq">${bloc.x.join(' ')}</p>` : `<p class="pr"><b style="color:${QP_COL[bloc.s % QP_COL.length]}">${esc(S.names[bloc.s] || '')}</b> — ${bloc.x.join(' ')}</p>`; bloc = null; };
+  S.segs.forEach(g => {
+    if (g.hors) return;
+    if (g.ch) { ferme(); h += `<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`; }
+    else if (premier) h += '<div class="chap" aria-hidden="true"></div>';
+    if (premier) { h += ligne; premier = false; }
+    if (bloc && bloc.s !== g.s) ferme();
+    if (!bloc) bloc = { s: g.s, x: [] };
+    bloc.x.push(mk(g.x) + (g.fr ? ` <span class="tr">${mk(g.fr)}</span>` : ''));
+  });
+  ferme();
+  return `<div class="presse">${h}</div><p class="small mut center">Fin de l’interview</p>`;
+};
+// Les noms tapés valent partout dès que le champ est quitté (comme « Renommer cet interlocuteur »).
+const qpGarde = () => {
+  let change = false;
+  document.querySelectorAll('.qp input[data-v]').forEach(f => { const k = +f.dataset.v, v = f.value.trim(); if (v && v !== S.names[k]) { if (!change && typeof memo === 'function') memo(); S.names[k] = v; change = true; } });
+  return change;
+};
+document.addEventListener('input', e => { if (!e.target.closest || !e.target.closest('.qp')) return; const rec = qpRec(); if (!rec) return;
+  const m = qpManque(rec, qpNoms()), b = document.querySelector('.qp .qpok'), t = document.querySelector('.qp .qpm');
+  if (b) b.disabled = !!m; if (t) t.textContent = m; });
+document.addEventListener('change', e => { if (!e.target.closest || !e.target.closest('.qp') || !e.target.dataset.v) return; if (qpGarde()) Reel.sync().catch(fail); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.closest && e.target.closest('.qp input')) { e.preventDefault(); e.target.blur(); } });
+for (const t of ['pointerdown', 'mousedown']) document.addEventListener(t, e => { if (e.target.closest && e.target.closest('.qp button') && document.activeElement && document.activeElement.closest && document.activeElement.closest('.qp')) e.preventDefault(); });   // le champ reste ouvert jusqu'au geste
+{ const avant = Reel.action;
+  Reel.action = (a, el, i) => {
+    if (a !== 'qpJ' && a !== 'qpOk') return avant(a, el, i);
+    if (Onglet.attend || Reel.busy) return true;
+    const rec = qpRec(); if (!rec) return true;
+    qpGarde();
+    if (a === 'qpJ') rec.journaliste = +el.dataset.v;
+    else { if (qpManque(rec, S.names)) { draw(); return true; } rec.quiOk = true; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    Reel.sync().then(() => draw()).catch(fail);
+    return true;
+  };
 }

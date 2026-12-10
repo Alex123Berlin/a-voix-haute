@@ -545,7 +545,9 @@ const Fichiers = {
   // Ainsi un « Pourquoi pas ? » de l'interviewé ou un « Ah bon ? » d'un tiers ne retourne pas le document. Personne : aucun gras.
   // Une prise de parole longue est coupée en paragraphes (~700 signes) et à chaque nouvelle partie d'enregistrement ; les textes vides
   // sont ignorés ; la traduction suit le paragraphe, « […] » à la place d'un morceau non traduit.
-  presse(segs) {
+  // 10 déc. 2026 (demande) : 2e argument = le journaliste choisi par la personne (rec.journaliste) : un numéro de voix ≥ 0 = cette voix ;
+  // -1 = personne ; absent = la voix devinée ci-dessous. Toutes les réponses portent le nom (nommer est toujours vrai).
+  presse(segs, journaliste) {
     segs = segs.filter(g => g && typeof g.x === 'string' && g.x.trim()).map(g => ({ ...g, x: g.x.trim(), fr: typeof g.fr === 'string' ? g.fr.trim() : g.fr }));
     const tours = new Map(), asks = new Map(), q = x => /\?[\s»"”')!?.…]*$/.test(x);   // « ? », « ?! », « ?… »
     for (let i = 0; i < segs.length;) {   // une prise de parole à la fois
@@ -556,7 +558,7 @@ const Fichiers = {
     // Relecture Fable (10 déc., 2e) : d'abord la voix qui a le plus de « ? » (égalité : personne), PUIS les seuils ; sinon un tiers qui
     // dit deux fois « Ah bon ? » passerait devant un journaliste aux longues prises de parole.
     const rang = [...asks.keys()].sort((a, b) => asks.get(b) - asks.get(a)), top = rang[0];
-    const ask = rang.length > 0 && tours.size > 1 && (rang.length < 2 || asks.get(top) > asks.get(rang[1])) && asks.get(top) >= 2 && asks.get(top) * 3 >= tours.get(top) ? top : null;   // la voix 0 n’est pas journaliste par défaut
+    const ask = Number.isInteger(journaliste) ? (journaliste >= 0 ? journaliste : null) : rang.length > 0 && tours.size > 1 && (rang.length < 2 || asks.get(top) > asks.get(rang[1])) && asks.get(top) >= 2 && asks.get(top) * 3 >= tours.get(top) ? top : null;   // la voix 0 n’est pas journaliste par défaut
     const generique = /^(Chapitre \d+|Suite)$/;
     const blocs = [];
     for (const g of segs) {
@@ -568,19 +570,23 @@ const Fichiers = {
       blocs.push({ s: g.s, q: g.s === ask, part: g.part || 0, suite, x: [g.x], fr: [g.fr || ''] });
     }
     const repondent = new Set(segs.filter(g => g.s !== ask).map(g => g.s)).size;
-    return { blocs, nommer: repondent > 1 };
+    return { blocs, nommer: true, plusieurs: repondent > 1 };
   },
-  docx(title, intro, segs, names) {
+  // 10 déc. 2026 (demande) : 5e argument = la date, en haut à droite ; le titre et l'en-tête sont centrés.
+  // 10 déc. 2026 (demande, écran validé maquettes/affichage-presse-4.html) : 6e argument = rec.journaliste (voir presse) ; chaque nouveau
+  // bloc de réponse commence par le nom en gras, puis « — » ; les questions restent en gras, sans nom.
+  docx(title, intro, segs, names, date = '', journaliste) {
     const font = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
     const run = (text, style = '') => `<w:r><w:rPr>${font}${style}</w:rPr><w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
     const p = (avant, apres, ...runs) => `<w:p><w:pPr><w:spacing w:before="${avant}" w:after="${apres}" w:line="300" w:lineRule="auto"/></w:pPr>${runs.join('')}</w:p>`;
-    const { blocs, nommer } = Fichiers.presse(segs);
-    const body = [p(0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
-      ...intro.split('\n').filter(l => l.trim()).map(l => p(0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
+    const pa = (jc, avant, apres, ...runs) => p(avant, apres, ...runs).replace('<w:pPr>', `<w:pPr><w:jc w:val="${jc}"/>`).replace(/<w:jc w:val="(\w+)"\/>(<w:spacing[^>]*\/>)/, '$2<w:jc w:val="$1"/>');
+    const { blocs, nommer } = Fichiers.presse(segs, journaliste);
+    const body = [...(date ? [pa('right', 0, 240, run(date, '<w:color w:val="777777"/><w:sz w:val="20"/>'))] : []), pa('center', 0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
+      ...intro.split('\n').filter(l => l.trim()).map(l => pa('center', 0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
       ...blocs.map(b => b.titre ? p(360, 120, run(b.titre, '<w:b/><w:sz w:val="26"/>'))
         : p(b.q && !b.suite ? 280 : 0, 160,
-          !b.q && nommer && !b.suite ? run(((names || [])[b.s] || `Interlocuteur ${(b.s || 0) + 1}`) + ' : ', '<w:b/><w:sz w:val="22"/>') : '',
-          run(b.x.join(' '), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
+          !b.q && nommer && !b.suite ? run((names || [])[b.s] || `Interlocuteur ${(b.s || 0) + 1}`, '<w:b/><w:sz w:val="22"/>') + run(' — ', '<w:sz w:val="22"/>') : '',
+          run((typeof majuscule === 'function' ? majuscule : x => x)(b.x.join(' ')), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
           b.fr.some(Boolean) ? '<w:r><w:br/></w:r>' + run('Traduction : ' + b.fr.map(t => t || '[…]').join(' '), '<w:i/><w:color w:val="555555"/><w:sz w:val="22"/>') : ''))].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     return new Blob(Fichiers.zip([

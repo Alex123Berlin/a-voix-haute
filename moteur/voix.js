@@ -499,7 +499,7 @@ Voix.mesure = async rec => {
 // La case, sous le nombre de personnes (moteur/ecrans.js, choixIci). Elle reprend le choix déjà fait pour cette interview.
 const caseOn = rec => { const k = S.choix; return k && k.loin !== undefined ? !!k.loin : !!(rec && rec.lointaines); };
 Reel.caseLoin = rec => { const on = caseOn(rec);
-  return `<button class="caseloin" data-act="loinCase" role="checkbox" aria-checked="${on}"><i aria-hidden="true">${on ? '✓' : ''}</i><span><b>Ignorer les voix lointaines</b><span class="dit">Après la transcription, l’appli vous propose les phrases nettement moins fortes que vos voix, par exemple les tables voisines. Rien n’est retiré sans vous.</span></span></button>`; };
+  /* 10 déc. 2026 (demande) : texte d’aide de l’utilisateur */ return `<button class="caseloin" data-act="loinCase" role="checkbox" aria-checked="${on}"><i aria-hidden="true">${on ? '✓' : ''}</i><span><b>Ignorer les voix lointaines</b><span class="dit">${selon('L’application', 'Le logiciel')} vous indique les phrases qui semblent venir d’un bruit de fond, par exemple des tables voisines, et vous décidez si vous souhaitez les retirer.</span></span></button>`; };
 // Au lancement : le choix est gardé avec l'interview (pour « Tout retranscrire »).
 Reel.loinChoisi = rec => { if (caseOn(rec)) rec.lointaines = true; else { delete rec.lointaines; delete rec.loinAttente; } };
 let extrait = null;   // le passage en cours d'écoute : { g, key, fin }
