@@ -451,6 +451,14 @@ body.bureau{padding:0;background:var(--bg)}body.bureau #stage{display:block;min-
 }
 @keyframes tourner{0%,20%{transform:rotate(-90deg)}55%,100%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){#tourner svg{animation:none}}
+/* 11 déc. 2026 (demande) : « La fiche de l’interview », l’aide « Saisir le nom de l’interview » apparaît 1 s, disparaît 1 s, en boucle.
+   Le champ n’a ni fond ni bord : quand il est vide, faire clignoter le champ lui-même ne fait clignoter que l’aide (l’opacité d’un champ
+   s’anime partout, Safari iPhone compris ; l’animation de ::placeholder, elle, n’est pas garantie partout). Curseur dans le champ : l’aide disparaît et ne clignote plus. Texte tapé : rien ne clignote.
+   Réglage « Réduire les animations » (prefers-reduced-motion) : l’aide reste fixe. */
+.sheet #m1:placeholder-shown:not(:focus){animation:aideClignote 2s step-end infinite}
+.sheet #m1:focus::placeholder{color:transparent}
+@keyframes aideClignote{0%{opacity:1}50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet #m1:placeholder-shown:not(:focus){animation:none}}
 
 /* 10 déc. 2026 (demande) : carte « Qui parle ? » collée sous le lecteur, puis l'affichage presse (moteur/ecrans.js, Reel.quiCarte, Reel.presseHtml) */
 .qp{background:var(--card,#fff);border-radius:14px;padding:8px 12px 6px;margin:8px 0 4px;box-shadow:0 1px 3px #0001}.qp h4{margin:0 0 4px;font-size:15px}#read>.qp{margin:4px 0 10px}   /* 10 déc. 2026 (essais) : la carte est en tête du texte et défile avec lui : sur un petit écran, le texte garde sa place */
@@ -903,7 +911,7 @@ function rowsList(){
   const groups = {}; r.forEach(x=>{(groups[x[0][5]]??=[]).push(x)})
   const card = ([d,i],lead) => S.del===i
     ? `<div class="story ask-box"><p tabindex="-1" style="outline:0">Supprimer cette interview ?</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
-    : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic">${vignette(d)}${d.rec?'':'<span class="tag demo">Démo</span>'}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta"><span class="d">${d[3]} · ${d[4]}</span>${etatPetit(d)}</span>${cloud(d)}${excerpt(d,said(i))}</span></button><button class="vo" data-act="del" data-i="${i}">Supprimer « ${esc(d[1])} »</button></article>`
+    : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic">${vignette(d)}${d.rec?'':'<span class="tag demo">Démo</span>'}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${esc(window.P16R&&P16R.qui?P16R.qui(d):d[0].startsWith('À préciser')?'':d[0])}</span><span class="meta"><span class="d">${d[3]} · ${d[4]}</span>${etatPetit(d)}</span>${cloud(d)}${excerpt(d,said(i))}</span></button><button class="vo" data-act="del" data-i="${i}">Supprimer « ${esc(d[1])} »</button></article>`
   return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
 }
 const V = {

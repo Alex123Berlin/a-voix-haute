@@ -140,7 +140,7 @@
     const nomT = ONLINE[t] ? NOM_T[t] : NOM_T[t], nomR = NOM_R[r] || r;
     const etape = e2 ? (Resume.enCours && Resume.enCours.etape) || 'Résumé en cours…' : Reel.job ? Reel.job.step : '';
     const fait = rec.partial && rec.parts.length ? Math.min(1, (rec.partial.part || 0) / rec.parts.length) : 0, pc = e2 ? 75 : Math.round(8 + fait * 42);
-    return `${nav('home', '')}<div class="tete p16tete"><div class="headcard"><span class="pic">${ILLU}</span><span class="txt"><span class="subject">${esc(d[1])}</span>${d[0].startsWith('À préciser') ? '' : `<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></div></div>
+    return `${nav('home', '')}<div class="tete p16tete"><div class="headcard"><span class="pic">${ILLU}</span><span class="txt"><span class="subject">${esc(d[1])}</span>${(() => { const q = window.P16R && P16R.qui ? P16R.qui(d) : d[0].startsWith('À préciser') ? '' : d[0]; return q ? `<span class="who">${esc(q)}</span>` : ''; })()}<span class="meta">${d[3]} · ${d[4]}</span></span></div></div>
     <div class="scroll p16attente"><div class="card p16etat">
       <p class="etat">${e2 ? 'Le résumé se prépare…' : 'Le texte s’écrit…'}</p>
       <div class="steps">

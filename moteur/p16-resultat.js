@@ -140,8 +140,16 @@
   // 11 déc. 2026 (demande) : le nom de l'interview en grand (2 lignes au plus) ; noms, date et durée sur une petite ligne dessous. Dans la
   // place libérée, le lecteur de « Prêt pour la transcription » (moteur/p16.js, P16.lecteur) : onde, ▶︎/⏸ et curseur à glisser, sur toutes
   // les parties. Il remplace l'ancienne icône ▶︎. Posé à côté du bouton de la fiche (pas dedans) : le toucher n'ouvre pas le renommage.
+  // 11 déc. 2026 (demande) : sur cette petite ligne (et dans la liste, et sur l'écran « en cours »), jamais le nom du journaliste : seulement
+  // les autres interlocuteurs. Aucun autre nom : la ligne ne garde que la date et la durée. Les noms par défaut (« Interlocuteur 2 »…) restent cachés.
+  const autres = rec => { const J = journaliste(rec), D = /^(Interlocuteur( \d+)?|Vous|Voix \d+)$/;
+    return (rec.names || []).map((n, s) => s === J ? '' : String(n || '').trim()).filter(n => n && !D.test(n)).join(' · '); };
+  P.qui = d => d && d.rec ? autres(d.rec) : d && d[0] && !d[0].startsWith('À préciser') ? d[0] : '';
+  // 11 déc. 2026 (demande) : sur le Mac, cette petite ligne passe à droite du titre, sur la même ligne (CSS .bureau plus bas) ; le titre
+  // garde sa place à gauche (2 lignes au plus, puis « … »). Les noms se coupent avec « … » avant la date et la durée, qui restent entières.
   const tete = d => { const rec = rec0(), lec = rec && rec.parts && rec.parts.length && window.P16 && P16.lecteur ? P16.lecteur(rec) : '';
-    const info = [d[0].startsWith('À préciser') ? '' : d[0], d[3], d[4]].filter(Boolean).map(esc).join(' · ');
+    const qui = P.qui(d), dd = [d[3], d[4]].filter(Boolean).join(' · ');
+    const info = `${qui ? `<span class="n">${esc(qui)}</span><span class="dd">${dd ? ' · ' : ''}` : '<span class="dd">'}${esc(dd)}</span>`;
     return `<div class="p16r-tete${lec ? ' avec-lec' : ''}"><button class="p16r-head" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="meta">${info}</span></span></button>${lec ? `<div class="p16r-lec">${lec}</div>` : ''}</div>`; };
   const toast = () => P.toast && P.toast.until > Date.now() ? `<div class="p16r-toast" role="status">${P.toast.ok ? ICS.ok : ''}${esc(P.toast.t)}</div>` : '';
   const dit = (t, ok = true, ms = 3500) => { P.toast = { t, ok, until: Date.now() + ms }; draw(); clearTimeout(dit.f); dit.f = setTimeout(() => { P.toast = null; draw(); }, ms + 30); };
@@ -447,6 +455,12 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-head .subject{font:800 15px/1.2 var(--ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif);text-transform:uppercase;letter-spacing:.1px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .p16r-head .meta{font-size:12px;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p16r-tete.avec-lec .p16r-head .txt{justify-content:flex-start;padding-bottom:44px}
+/* 11 déc. 2026 (demande) : Mac seulement, noms · date · durée à droite du titre, sur sa première ligne (même ligne de base) ; jamais dessous */
+.bureau .p16r-head .txt{align-self:stretch;flex-direction:row;flex-wrap:wrap;align-items:baseline;align-content:center;gap:16px}
+.bureau .p16r-tete.avec-lec .p16r-head .txt{align-content:flex-start}
+.bureau .p16r-head .subject{flex:1 1 0;min-width:0}
+.bureau .p16r-head .meta{flex:0 1 auto;max-width:48%;display:flex;justify-content:flex-end;min-width:0;text-align:right}
+.bureau .p16r-head .meta .n{min-width:0;overflow:hidden;text-overflow:ellipsis}.bureau .p16r-head .meta .dd{flex:none;white-space:pre}
 .p16r-lec{position:absolute;left:calc(20px + 86px + 11px);right:calc(20px + 11px);bottom:8px}
 .p16r-lec .ondelec{display:flex;align-items:center;gap:8px}
 .p16r-lec .p16lire{flex:none;width:28px;height:28px;min-height:0;padding:0;border:0;box-shadow:none;border-radius:50%;background:var(--rouge-doux,#F3E3DF);color:var(--rouge,#B0432B);display:grid;place-items:center}
