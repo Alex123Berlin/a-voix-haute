@@ -1006,6 +1006,8 @@ function ouvrePremiere(){ if(OUVERTURE_BUREAU!='premiere'||!BUREAU()||S.droite||
 // 8 déc. 2026 (demande : « adapter le message au menu ») : Accueil et Réglages (et ses pages) ont leur propre message ; textes proposés, à valider.
 const VIDE_DROITE = () => { const v=(t,u)=>`<div class="videdroite">${mark(44)}<b>${t}</b><span>${u}</span></div>`
   if(S.gauche=='welcome') return v('Bienvenue','Cliquez sur le bouton rouge à gauche pour enregistrer une interview.')   // 8 déc. 2026, soir (demande)
+  // 11 déc. 2026 (demande) : « Enregistrer une interview », d'où qu'on vienne : la droite dit que l'on est prêt ; une fois démarré, qu'on enregistre.
+  if(S.gauche=='record') return S.live?v('Enregistrement en cours','Appuyez sur Sauvegarder pour terminer.'):v('Prêt pour l’enregistrement','Appuyez sur le bouton lecture pour démarrer')
   if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Vous pouvez notamment effectuer les mises à jour du logiciel.')   // 8 déc. 2026, soir (demande)
   return DATA.length?v('Choisissez une interview dans la liste','Vous pourrez la lire, la retravailler et l’exporter.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
 // Les deux colonnes. Chaque page est dessinée avec S.screen = sa page (le temps du dessin), pour qu'elle s'affiche comme sur l'iPhone.
@@ -1162,7 +1164,7 @@ document.addEventListener('click',e=>{
   if(a=='dark'){ Reel.settings.dark=document.body.classList.toggle('dark'); remember() }
   // 11 déc. 2026 (demande) : plus de filtres, de choix carrés / lignes, de tri ni de favoris (gestes filter, view, sort, favAt retirés).
   if(a=='open'){S.options=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
-  if(a=='consent'){S.sheet=null;if(!BUREAU()||el.closest('.droite')){S.choix=null;S.copie=0}if(BUREAU()&&S.droite&&el.closest('.gauche')){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.options=false;S.copie=0;S.droite=S.droiteK=null}S.back=S.screen;S.screen='record'}   // 11 déc. 2026 (demande) : sur le Mac, le rond rouge de gauche referme l'interview de droite : même page que « Enregistrer une interview » depuis l'Accueil   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
+  if(a=='consent'){S.sheet=null;if(!BUREAU()||el.closest('.droite')){S.choix=null;S.copie=0}if(BUREAU()&&S.droite&&!S.live){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.options=false;S.copie=0;S.droite=S.droiteK=null}S.back=S.screen;S.screen='record'}   // 11 déc. 2026 (demande) : sur le Mac, le rond rouge de gauche referme l'interview de droite : même page que « Enregistrer une interview » depuis l'Accueil ; 11 déc. 2026, soir (demande) : le rond rouge d'une interview ouverte à droite la referme aussi (la droite dit « Prêt pour l’enregistrement »)   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
   if(a=='ok') S.ok=!S.ok
   if(a=='plane') S.plane=!S.plane
   // Enregistrer, arrêter, terminer : uniquement dans moteur/ecrans.js (aucun geste simulé ici).

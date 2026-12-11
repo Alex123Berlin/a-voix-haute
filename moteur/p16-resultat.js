@@ -45,7 +45,7 @@
   const lignesNoms = (rec, pre) => {
     const J = journaliste(rec), L = voix(rec), V = vus(rec);
     return L.map((s, k) => { const g = V.find(x => x.s === s), t = majuscule(nu(g)), court = t.length > 46 ? t.slice(0, 44).replace(/[\s,.;:]+\S*$/, '') + '…' : t, n = S.names[s] || '';
-      return `<div class="p16r-vrow"><span class="p16r-av v${k % 4 + 1}" aria-hidden="true">${esc(initiales(n.trim() || '?'))}</span><div class="p16r-vcol"><q>${esc(court)}</q><div class="p16r-champj"><input id="${pre}-${s}" data-p16v="${s}" class="${n.trim() ? '' : 'vide'}" value="${esc(n)}" placeholder="Nom de la voix ${k + 1}" aria-label="Nom de la voix ${k + 1}" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="p16r-jcase ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="bx">${J === s ? '✓' : ''}</span>Journaliste</button></div></div></div>`; }).join('');
+      return `<div class="p16r-vrow"><span class="p16r-av v${k % 4 + 1}" aria-hidden="true">${esc(initiales(n.trim() || '?'))}</span><div class="p16r-vcol"><div class="p16r-qrow"><q>${esc(court)}</q>${ecouteVoix(rec, g)}</div><div class="p16r-champj"><input id="${pre}-${s}" data-p16v="${s}" class="${n.trim() ? '' : 'vide'}" value="${esc(n)}" placeholder="Nom de la voix ${k + 1}" aria-label="Nom de la voix ${k + 1}" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="p16r-jcase ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="bx">${J === s ? '✓' : ''}</span>Journaliste</button></div></div></div>`; }).join('');
   };
 
   // ---------- Onglet « Transcription » ----------
@@ -94,7 +94,9 @@
     return `<article class="p16r-doc">${err}${corps}${bloc}<p class="p16r-hint">Résumé fait par ${par} à partir du texte.${heures ? ` Les citations sont recopiées mot pour mot ; ${tchz()} l’heure pour les réécouter.` : ''}</p></article>`;
   };
 
-  const onglet = rec => P.onglet.get(rec.id) || (resume(rec) || enResume(rec) ? 'r' : 't');
+  // 11 déc. 2026, soir (demande : « par défaut, après transcription et résumé, ce soit l'onglet Transcription ») : Transcription d'abord ;
+  // le choix fait à la main ne vaut que tant que l'interview reste ouverte (voir « ouverte » plus bas).
+  const onglet = rec => P.onglet.get(rec.id) || 't';
   // Le contenu qui défile (id « read » : la recherche de l'appli, prototype.html, le redessine et y cherche ses résultats).
   const contenu = q => { const rec = rec0(); if (!rec) return ''; const o = onglet(rec);
     return `${cadreNoms(rec)}<div class="p16r-ongrow"><div class="p16r-onglets" role="tablist"><button class="${o === 't' ? 'on' : ''}" data-act="p16Onglet" data-v="t" role="tab" aria-selected="${o === 't'}">Transcription</button><button class="${o === 'r' ? 'on' : ''}" data-act="p16Onglet" data-v="r" role="tab" aria-selected="${o === 'r'}">Résumé</button></div>${boutonsAa()}</div>${o === 'r' ? resumeHtml(rec, q) : transcription(rec, q)}`; };
@@ -295,7 +297,7 @@
     if (rec.segs === k.segs || !rec.segs.length) { P.auto = null; return; }
     if (rec.quiOk) { delete rec.quiOk; Base.save(rec).catch(() => {}); }   // relecture Fable (11 déc.) : nouveau texte, donc noms à revalider
     if (rec0() !== rec || Resume.enCours) return;
-    P.auto = null; P.onglet.set(rec.id, 'r'); setTimeout(() => { if (rec0() !== rec || Resume.enCours) return; Resume.mode = suggereR(); Resume.erreur = ''; Reel.action('resValide', null, S.cur); }, 0); };
+    P.auto = null; P.onglet.delete(rec.id); setTimeout(() => { if (rec0() !== rec || Resume.enCours) return; Resume.mode = suggereR(); Resume.erreur = ''; Reel.action('resValide', null, S.cur); }, 0); };
   // Un résumé qui échoue est noté dans l'interview (rec.resumeEchec) ; un résumé réussi efface la note.
   let enCoursId = null;
   const suitResume = () => { const id = Resume.enCours ? Resume.enCours.id : null; if (id === enCoursId) return; const fini = enCoursId; enCoursId = id; if (!fini) return;
@@ -303,7 +305,65 @@
     P.errId = Resume.erreur ? rec.id : null;   // le message d’échec ne s’affiche que pour cette interview
     const echec = !resume(rec) && !!Resume.erreur; if (!!rec.resumeEchec === echec) return;
     if (echec) { rec.resumeEchec = true; P.onglet.set(rec.id, 't'); } else delete rec.resumeEchec; Base.save(rec).catch(() => {}); };   // échec : la transcription seule
-  { const avant = draw; draw = (...a) => { suitResume(); auto(); return avant(...a); }; }
+  // L'interview s'ouvre (iPhone : la page du texte ; Mac : la colonne de droite) : l'onglet revient à Transcription.
+  let ouverte = null;
+  const vueOuverte = () => { const rec = rec0(); return rec && (S.screen === 'text' || (typeof BUREAU === 'function' && BUREAU() && S.droite === 'text')) ? rec.id : null; };
+  { const avant = draw; draw = (...a) => { suitResume(); auto(); const id = vueOuverte(); if (id !== ouverte) { ouverte = id; if (id !== null) P.onglet.delete(id); } return avant(...a); }; }
+
+  // ---------- « Écouter la voix » (11 déc. 2026, soir, demande) ----------
+  // Dans « Indiquer le nom des interlocuteurs » et dans « Noms des interlocuteurs » (fiche du haut) : un petit ▶︎ à côté de chaque passage
+  // cité. Il joue le son de l'interview à partir du début de CE passage (horodatage du morceau, comme les heures des citations), pendant
+  // VOIX_S secondes au plus ou jusqu'à la fin du morceau, puis s'arrête. Le toucher de nouveau arrête. Un seul lecteur (Lecteur, moteur.js) :
+  // une seule lecture à la fois ; pendant l'extrait, le lecteur de la fiche du haut se montre en pause. Sans son : pas de bouton.
+  const VOIX_S = 6;
+  P.voix = null; P.voixTour = 0;   // P.voix : { i, key, debut, fin } pendant l'écoute d'une voix
+  const voixJoue = i => { const v = P.voix, a = Lecteur.audio; return !!v && v.i === i && !!a && !a.paused && Lecteur.key === v.key; };
+  const ecouteVoix = (rec, g) => { const i = S.segs.indexOf(g); if (i < 0 || typeof g.start !== 'number' || !rec.parts || !rec.parts.length) return '';
+    const on = voixJoue(i); return `<button class="p16r-ecoute${on ? ' on' : ''}" data-act="p16Voix" data-i="${i}" aria-label="${on ? 'Arrêter l’écoute' : 'Écouter la voix'}" title="${on ? 'Arrêter l’écoute' : 'Écouter la voix'}">${on ? ic.pause : ic.play}</button>`; };
+  // Sans redessiner la page (un nom peut être en cours de saisie) : les boutons ▶︎/⏸ et celui du lecteur du haut suivent.
+  const majVoix = () => { document.querySelectorAll('.p16r-ecoute').forEach(b => { const on = voixJoue(+b.dataset.i), t = on ? 'Arrêter l’écoute' : 'Écouter la voix';
+      if (b.classList.contains('on') === on) return; b.classList.toggle('on', on); b.innerHTML = on ? ic.pause : ic.play; b.setAttribute('aria-label', t); b.title = t; });
+    const h = document.querySelector('.p16r-tete .p16lire'); if (h && P.voix) { h.innerHTML = ic.play; h.setAttribute('aria-label', 'Écouter l’enregistrement'); } };
+  const arreteVoix = () => { const v = P.voix, a = Lecteur.audio; P.voix = null; P.voixTour++; if (v && a && Lecteur.key === v.key && !a.paused) a.pause(); majVoix(); };
+  P.voixJoue = () => !!P.voix && !!Lecteur.audio && !Lecteur.audio.paused && Lecteur.key === P.voix.key;   // pour le lecteur du haut (moteur/p16.js)
+  const ecouteLaVoix = async i => { const rec = rec0(), g = S.segs[i];
+    if (!rec || !g || typeof g.start !== 'number' || !rec.parts.length) return;
+    if (voixJoue(i)) return arreteVoix();
+    if (Micro.r && !Micro.r.closed) { Reel.warn = 'Terminez l’enregistrement en cours avant d’écouter.'; return draw(); }   // même garde que « Écouter »
+    const k = Math.min(g.part || 0, rec.parts.length - 1), key = rec.id + '/' + k;
+    const nx = S.segs.slice(i + 1).find(x => (x.part || 0) === (g.part || 0) && typeof x.start === 'number' && x.start > g.start);
+    const finMorceau = g.e > g.start ? g.e : nx ? nx.start : Infinity, debut = Math.max(0, g.start - 0.2), fin = Math.min(g.start + VOIX_S, finMorceau + 0.3);
+    if (typeof extrait !== 'undefined') extrait = null;   // l'écoute d'un passage de moteur/voix.js (heures des citations) laisse la place
+    P.voix = null; const tour = ++P.voixTour; Reel.part = { id: rec.id, k };
+    P.voixLance = true; const lance = Lecteur.play(rec, k, debut); P.voixLance = false;
+    try { await lance; } catch (e) { if (tour === P.voixTour) fail(e); return; }
+    if (tour !== P.voixTour) return;
+    if (Lecteur.key === key && Lecteur.audio && !Lecteur.audio.paused) P.voix = { i, key, debut, fin };
+    majVoix(); };
+  // Toute autre lecture (heure d'une citation, lecteur du haut, curseur) reprend la main : l'extrait est oublié, sans couper le son.
+  { const avant = Lecteur.play; Lecteur.play = function (...x) { if (!P.voixLance && P.voix) { P.voix = null; P.voixTour++; setTimeout(majVoix, 0); } return avant.apply(this, x); }; }
+  { const avant = Lecteur.onChange; Lecteur.onChange = (...x) => { avant(...x); const v = P.voix, a = Lecteur.audio; if (!v) return;
+    if (!a || Lecteur.key !== v.key || a.paused) { P.voix = null; return majVoix(); }
+    if (a.currentTime >= v.fin || a.currentTime < v.debut - 1) { if (a.currentTime >= v.fin) arreteVoix(); else { P.voix = null; majVoix(); } return; }
+    majVoix(); }; }
+  // L'extrait va jusqu'au bout du son d'une partie : pas d'enchaînement sur la partie suivante.
+  { const avant = Lecteur.onEnd; Lecteur.onEnd = (r, k) => { if (P.voix && P.voix.key === r.id + '/' + k) { P.voix = null; return majVoix(); } return avant(r, k); }; }
+  { const avant = Reel.action; Reel.action = (a, el, i) => {
+    if (a === 'p16Voix') { ecouteLaVoix(+el.dataset.i).catch(fail); return true; }
+    // ▶︎ du haut pendant un extrait : la lecture continue, normalement (le bouton du haut repasse en ⏸).
+    if (a === 'play' && P.voixJoue()) { P.voix = null; P.voixTour++; majVoix(); const h = document.querySelector('.p16r-tete .p16lire'); if (h) { h.innerHTML = ic.pause; h.setAttribute('aria-label', 'Mettre en pause'); } return true; }
+    return avant(a, el, i); }; }
+  document.head.insertAdjacentHTML('beforeend', `<style id="p16-voix">
+/* « Écouter la voix » : 32 px au toucher, sans grandir la ligne (marges négatives) */
+.p16r-qrow{display:flex;align-items:center;gap:2px;margin-bottom:3px;min-width:0}
+.p16r-vrow .p16r-qrow q{margin-bottom:0;flex:0 1 auto;min-width:0}
+.p16r-ecoute{flex:none;width:32px;height:32px;margin:-8px 0;border-radius:50%;display:grid;place-items:center;color:var(--rouge,#B0432B);background:transparent;cursor:pointer}
+.p16r-ecoute .ic{width:15px;height:15px;fill:currentColor;stroke:currentColor}
+.p16r-ecoute:hover{background:#0000000d}.p16r-ecoute.on{background:var(--rouge-doux,#F3E0DB)}
+/* 11 déc. 2026, soir (demande) : toute rangée du bas avec « ⋯ » : 3/4 pour le grand bouton, 1/4 pour « ⋯ » ; même écart (8 px) */
+div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .p16r-more{width:auto}
+.p16pied .plusrang{display:grid;grid-template-columns:3fr 1fr;gap:8px}.p16pied .plusrang .more{width:auto}
+</style>`);
   // Le résumé avance (moteur/resume.js écrit l'étape dans #res-etape) ; fini, l'onglet Résumé se redessine de lui-même (resume.js appelle draw).
 
   document.head.insertAdjacentHTML('beforeend', `<style id="p16-resultat">

@@ -12,8 +12,14 @@
   // rec.combien : nombre de personnes ; rec.p16t / rec.p16r : un choix fait à la main dans « ⋯ » (absent = la règle).
   // 11 déc. 2026 (demande) : le choix par défaut se fait dans les Réglages (Reel.settings.voice : scribe, groq ou auto ;
   // Reel.settings.resume : groq ou local). « auto » = l'ancienne règle (2 personnes : Groq ; 3 et plus : ElevenLabs).
-  P.defT = () => Reel.settings.voice === 'auto' || (MODELS.voice.some(m => m[0] === Reel.settings.voice) && !P.bientot(Reel.settings.voice)) ? Reel.settings.voice : 'scribe';
-  P.defR = () => Resume.MODES.some(m => m[0] === Reel.settings.resume) ? Reel.settings.resume : 'groq';
+  // 11 déc. 2026, soir (décision de l'utilisateur) : plus de « Transcription par défaut » dans les Réglages : la règle s'applique toujours
+  // (2 personnes : Groq ; 3 et plus : ElevenLabs). Un ancien choix gardé (localStorage) ne compte plus ; le « ⋯ » force encore un service pour une interview.
+  Reel.settings.voice = 'auto';
+  P.defT = () => 'auto';
+  // 11 déc. 2026, soir (décision de l'utilisateur) : plus de « Résumé par défaut » non plus : toujours Groq, sauf choix dans le « ⋯ » ou sur
+  // « Obtenir un nouveau résumé ». Un ancien réglage gardé ne compte plus.
+  Reel.settings.resume = 'groq';
+  P.defR = () => 'groq';
   P.suggereT = n => P.defT() === 'auto' ? ((n || 2) <= 2 ? 'groq' : 'scribe') : P.defT();
   P.suggereR = () => P.defR();
   // 11 déc. 2026 (décision) : « Via mon ordinateur » est grisé, avec « bientôt », partout où il apparaît (iPhone : computer ; Mac : local).
@@ -27,7 +33,7 @@
   // Lignes vertes de P16 (sous le choix suggéré)
   // 11 déc. 2026 (demande) : la ligne verte suit le réglage ; en mode Automatique, les phrases de la règle restent.
   const POURQUOI_AUTO = { groq: 'Suggéré avec 2 personnes : gratuit et rapide.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' };
-  P.DEFAUT = 'Votre choix par défaut (Réglages).';
+  P.DEFAUT = 'Suggéré : gratuit et rapide.';   // 11 déc. 2026, soir : plus de choix par défaut dans les Réglages
   P.pourquoiT = id => P.defT() === 'auto' ? POURQUOI_AUTO[id] || '' : P.DEFAUT;
   P.pourquoiR = () => P.DEFAUT;
 
@@ -74,12 +80,12 @@
   const totalDe = rec => rec.parts.reduce((s, p) => s + (p.ms || 0), 0) / 1000;
   const onde = rec => { const b = barres(P.onde[rec.id]);
     const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0, off = Reel.debut(rec, part), tot = totalDe(rec);
-    const a = Lecteur.key === rec.id + '/' + part ? Lecteur.audio : null, at = Math.min(tot, (a ? a.currentTime : 0) + off), joue = !!a && !a.paused;
+    const a = Lecteur.key === rec.id + '/' + part ? Lecteur.audio : null, at = Math.min(tot, (a ? a.currentTime : 0) + off), joue = !!a && !a.paused && !(window.P16R && P16R.voixJoue && P16R.voixJoue());   // pendant « Écouter la voix » (p16-resultat.js) : montré en pause
     const pc = tot ? at / tot * 100 : 0, lit = rec.parts && rec.parts.length;
     return `<div class="ondelec" data-id="${rec.id}" style="--p:${pc.toFixed(2)}%">${lit ? `<button class="p16lire" data-act="play" aria-label="${joue ? 'Mettre en pause' : 'Écouter l’enregistrement'}">${joue ? ic.pause : ic.play}</button>` : ''}<div class="ondezone"${lit ? ` role="slider" tabindex="0" aria-label="Position dans l’enregistrement" aria-valuemin="0" aria-valuemax="${Math.round(tot)}" aria-valuenow="${Math.round(at)}" aria-valuetext="${mmss(at)} sur ${mmss(tot)}"` : ''}><svg class="onde" viewBox="0 0 360 24" preserveAspectRatio="none" role="img" aria-label="Variations sonores de l’interview">${b}</svg><svg class="onde jouee" viewBox="0 0 360 24" preserveAspectRatio="none" aria-hidden="true">${b}</svg>${lit ? '<i class="curseur" aria-hidden="true"></i>' : ''}</div>${lit ? `<input id="seek" type="range" hidden min="0" max="${tot.toFixed(1)}" step="0.1" value="${at}" data-off="${off}" tabindex="-1" aria-hidden="true"><span id="pos" hidden></span>` : ''}</div>`; };
   // Pendant la lecture : la partie jouée, le curseur et le bouton suivent (Lecteur.onChange, appelé par le son).
   const majOnde = () => { const z = document.querySelector(':is(.p16apres,.p16r-tete) .ondelec'), seek = document.getElementById('seek'); if (!z || !seek) return;
-    const tot = +seek.max, at = Math.min(tot, +seek.value), b = z.querySelector('.p16lire'), r = z.querySelector('.ondezone'), a = Lecteur.audio, joue = !!a && !a.paused && Lecteur.key.startsWith(z.dataset.id + '/');
+    const tot = +seek.max, at = Math.min(tot, +seek.value), b = z.querySelector('.p16lire'), r = z.querySelector('.ondezone'), a = Lecteur.audio, joue = !!a && !a.paused && Lecteur.key.startsWith(z.dataset.id + '/') && !(window.P16R && P16R.voixJoue && P16R.voixJoue());
     z.style.setProperty('--p', (tot ? at / tot * 100 : 0).toFixed(2) + '%');
     if (r) { r.setAttribute('aria-valuenow', Math.round(at)); r.setAttribute('aria-valuetext', `${mmss(at)} sur ${mmss(tot)}`); }
     if (b) b.setAttribute('aria-label', joue ? 'Mettre en pause' : 'Écouter l’enregistrement'); };
@@ -158,20 +164,10 @@
     return avantProcess();   // interview déjà transcrite (Retranscrire) ou copie en cours : pages de l'app, inchangées
   };
 
-  // ---------- Réglages : « Transcription par défaut » et « Résumé par défaut » (11 déc. 2026, demande) ----------
-  // Même dessin que la fenêtre « ⋯ » (rond rouge = choisi). Le « ⋯ » d'une interview peut toujours changer pour elle seule.
-  P.reglages = () => {
-    const rang = (act, id, titre, desc, choisi) => act === 'p16defT' && P.bientot(id)
-      ? `<button class="row bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${titre}</b>${P.BIENTOT}<span class="d">${desc}</span></span></button>`
-      : `<button class="row ${choisi === id ? 'sel' : ''}" data-act="${act}" data-v="${id}" aria-pressed="${choisi === id}"><span class="radio"></span><span style="flex:1"><b>${titre}</b><span class="d">${desc}</span></span></button>`;
-    const T = [['scribe', 'ElevenLabs', 'Plus précis, reconnaît qui parle. 4 h 30 par mois.'], ['groq', 'Groq', 'Gratuit et rapide, distingue mal les voix.'],
-      ['auto', 'Automatique (2 personnes : Groq ; 3 et plus : ElevenLabs)', 'L’appli choisit selon le nombre de personnes.'],
-      [PHONE ? 'computer' : 'local', 'Via mon ordinateur (confidentiel)', 'Rien ne part sur Internet.']];
-    const R = [['groq', 'Groq', 'Gratuit et rapide, avec la même clé Groq.'], ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil ; plus lent, résumé plus simple.']];
-    return `<h3 class="section">Transcription par défaut</h3><div class="acc p16defaut"><div class="alt">${T.map(m => rang('p16defT', m[0], m[1], m[2], P.defT())).join('')}</div></div>
-  <h3 class="section">Résumé par défaut</h3><div class="acc p16defaut"><div class="alt">${R.map(m => rang('p16defR', m[0], m[1], m[2], P.defR())).join('')}</div></div>
-  <p class="small mut" style="margin:6px 20px 0">Proposé pour chaque nouvelle interview ; le bouton « ⋯ » permet de changer pour une seule.</p>`;
-  };
+  // ---------- Réglages ----------
+  // 11 déc. 2026, soir (décision de l'utilisateur) : « Transcription par défaut » et « Résumé par défaut » sont retirés des Réglages.
+  // La règle s'applique d'office (transcription : 2 personnes → Groq, 3 et plus → ElevenLabs ; résumé : Groq) ; le « ⋯ » change pour une interview.
+  P.reglages = () => '';
 
   // ---------- La fenêtre « ⋯ » des modèles, en accordéon ----------
   const ligne = (kind, id, titre, desc, choisi, suggere) => {
@@ -216,7 +212,7 @@
     }
   };
   const fini = rec => { if (!P.attente[rec.id]) return; delete P.attente[rec.id];
-    if (current() === rec && (S.screen === 'process' || S.droite === 'process')) { if (S.screen === 'process') S.screen = 'text'; if (S.droite === 'process') S.droite = 'text'; if (window.P16C && P16C.onglet) P16C.onglet('r'); }
+    if (current() === rec && (S.screen === 'process' || S.droite === 'process')) { if (S.screen === 'process') S.screen = 'text'; if (S.droite === 'process') S.droite = 'text'; if (window.P16R && P16R.onglet) P16R.onglet.delete(rec.id); }   // 11 déc. 2026, soir (demande) : fini, l'onglet Transcription s'affiche d'abord
     draw(); };
   { const avant = draw; draw = (...a) => {
     // Pendant « Transcrire et résumer », l’interview reste sur l’écran d’attente jusqu’au résumé (le moteur rouvre sinon la page du texte).
@@ -228,7 +224,7 @@
   { const avant = Reel.action;
     Reel.action = (a, el, i) => {
       if ((a === 'where' || a === 'model' || a === 'p16t' || a === 'p16defT') && el && el.dataset && P.bientot(el.dataset.v)) return true;   // « bientôt » : rien ne se passe
-      if (a === 'p16defT' || a === 'p16defR') { Reel.settings[a === 'p16defT' ? 'voice' : 'resume'] = el.dataset.v; remember(); draw(); return true; }   // Réglages : gardé dans localStorage
+      if (a === 'p16defT' || a === 'p16defR') return true;   // plus de choix par défaut dans les Réglages (11 déc. 2026, soir)
       if (!/^p16[a-z]/.test(a)) return avant(a, el, i);
       const rec = current(); if (!rec) return true;
       const v = el.dataset.v;
