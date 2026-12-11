@@ -460,7 +460,7 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-mac .p16r-duo{display:flex;align-items:stretch;margin-right:-14px}
 .p16r-mac .p16r-duo-g{flex:none;min-width:0}
 .p16r-mac .p16r-duo-d{flex:1 1 0;min-width:0;display:flex;justify-content:center;padding-top:8px}
-.p16r-btn.sage.p16r-valide{flex:none;width:112px;max-width:calc(100% - 16px);height:auto;min-height:0;margin:0;padding:6px 8px;border-radius:12px;font-size:15px;line-height:1.25;white-space:normal;text-align:center}
+.p16r-btn.sage.p16r-valide{flex:none;width:112px;max-width:calc(100% - 16px);height:auto;min-height:0;margin:0;padding:24px 8px;align-self:center;border-radius:12px;font-size:15px;line-height:1.25;white-space:normal;text-align:center}
 /* les citations ne décident pas de la largeur : elles s'arrêtent au bout de « Journaliste » (points de suspension) */
 .p16r-mac .p16r-duo .p16r-qrow{width:0;min-width:100%}
 .p16r-mac .p16r-champj input{flex:0 1 230px;width:230px}
