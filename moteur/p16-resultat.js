@@ -29,6 +29,7 @@
   const nomDe = s => (S.names[s] || '').trim() || `Interlocuteur ${s + 1}`;
   const initiales = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
   const tps = (g, i) => typeof g.start === 'number' ? `<button class="p16r-tps" data-act="loinEcoute" data-i="${i}" aria-label="Réécouter à ${esc(g.t)}">${esc(g.t)}</button>` : '';
+  const nu = g => (Fichiers.repliques([g]).find(r => r.x) || { x: g.x.trim() }).x;   // le texte d'un morceau sans tiret de dialogue en tête
   const sansPuce = t => String(t).replace(/^\s*(?:[-•*·–—]|\d+[.)])\s+/, '');
 
   // ---------- Cadre « Indiquer le nom des interlocuteurs » ----------
@@ -38,10 +39,13 @@
     // 11 déc. 2026 (décision de l'utilisateur) : le cadre vient quand le texte est prêt ET que le résumé est prêt OU a échoué (rec.resumeEchec) ;
     // pendant le calcul du résumé, rien ne change.
     if (rec.quiOk || enResume(rec) || (window.P16 && P16.attend && P16.attend(rec))) return '';   // relecture Fable (11 déc.) : aussi quand le résumé a été arrêté ou interrompu (app fermée)
+    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs"><b class="p16r-nt">Indiquer le nom des interlocuteurs</b>${lignesNoms(rec, 'p16nom')}<button class="p16r-btn sage" data-act="p16Noms">Valider les noms</button></div>`;
+  };
+  // Une ligne par voix : avatar, première phrase, nom, case « Journaliste » (aussi dans la fiche du haut, prefixe différent pour les id).
+  const lignesNoms = (rec, pre) => {
     const J = journaliste(rec), L = voix(rec), V = vus(rec);
-    const lignes = L.map((s, k) => { const g = V.find(x => x.s === s), t = majuscule(g.x.trim()), court = t.length > 46 ? t.slice(0, 44).replace(/[\s,.;:]+\S*$/, '') + '…' : t, n = S.names[s] || '';
-      return `<div class="p16r-vrow"><span class="p16r-av v${k % 4 + 1}" aria-hidden="true">${esc(initiales(n.trim() || '?'))}</span><div class="p16r-vcol"><q>${esc(court)}</q><div class="p16r-champj"><input id="p16nom-${s}" data-p16v="${s}" class="${n.trim() ? '' : 'vide'}" value="${esc(n)}" placeholder="Nom de la voix ${k + 1}" aria-label="Nom de la voix ${k + 1}" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="p16r-jcase ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="bx">${J === s ? '✓' : ''}</span>Journaliste</button></div></div></div>`; }).join('');
-    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs"><b class="p16r-nt">Indiquer le nom des interlocuteurs</b>${lignes}<button class="p16r-btn sage" data-act="p16Noms">Valider les noms</button></div>`;
+    return L.map((s, k) => { const g = V.find(x => x.s === s), t = majuscule(nu(g)), court = t.length > 46 ? t.slice(0, 44).replace(/[\s,.;:]+\S*$/, '') + '…' : t, n = S.names[s] || '';
+      return `<div class="p16r-vrow"><span class="p16r-av v${k % 4 + 1}" aria-hidden="true">${esc(initiales(n.trim() || '?'))}</span><div class="p16r-vcol"><q>${esc(court)}</q><div class="p16r-champj"><input id="${pre}-${s}" data-p16v="${s}" class="${n.trim() ? '' : 'vide'}" value="${esc(n)}" placeholder="Nom de la voix ${k + 1}" aria-label="Nom de la voix ${k + 1}" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="p16r-jcase ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="bx">${J === s ? '✓' : ''}</span>Journaliste</button></div></div></div>`; }).join('');
   };
 
   // ---------- Onglet « Transcription » ----------
@@ -53,13 +57,15 @@
     // sur l'iPhone) sur un passage, à tout moment. Passage en gras → plus personne en gras ; passage d'une autre voix → cette voix devient le journaliste.
     const verif = '';
     let h = '', bloc = null;
-    const ferme = () => { if (!bloc) return; const gras = bloc.s === J, nom = !gras && n >= 3;   // 11 déc. : 2 personnes = aucun nom, même sans journaliste
+    const ferme = () => { if (!bloc) return; const gras = bloc.s === J, nom = !gras && n >= 3 && !bloc.suite;   // 11 déc. : 2 personnes = aucun nom, même sans journaliste
       h += `<p class="${gras ? 'jq' : 'ra'}" data-p16s="${bloc.s}">${nom ? `<span class="nm">${esc(nomDe(bloc.s))} : </span>` : ''}${bloc.x.join(' ')}</p>`; bloc = null; };
     S.segs.forEach((g, i) => { if (g.hors || typeof g.x !== 'string' || !g.x.trim()) return;
       if (g.ch) { ferme(); h += `<h4>${esc(g.ch)}</h4>`; }
-      if (bloc && bloc.s !== g.s) ferme();
-      if (!bloc) bloc = { s: g.s, x: [] };
-      bloc.x.push(mk(ouvreParole(S.segs, i) ? majuscule(g.x.trim()) : g.x.trim()) + (g.fr ? ` <span class="tr">${mk(g.fr)}</span>` : '')); });
+      // 11 déc. 2026 (demande) : sans les tirets de dialogue du service ; chaque réplique qu'ils marquaient ouvre un paragraphe (Fichiers.repliques).
+      Fichiers.repliques([g]).forEach((r, k) => { if (!r.x) return;
+        let suite = false; if (bloc && (bloc.s !== g.s || r.tiret)) { suite = bloc.s === g.s; ferme(); }
+        if (!bloc) bloc = { s: g.s, x: [], suite };
+        bloc.x.push(mk(r.tiret || (!k && ouvreParole(S.segs, i)) ? majuscule(r.x) : r.x) + (r.fr ? ` <span class="tr">${mk(r.fr)}</span>` : '')); }); });
     ferme();
     return `<article class="p16r-doc">${verif}<div class="p16r-art">${h}</div></article>`;
   };
@@ -91,7 +97,7 @@
   const onglet = rec => P.onglet.get(rec.id) || (resume(rec) || enResume(rec) ? 'r' : 't');
   // Le contenu qui défile (id « read » : la recherche de l'appli, prototype.html, le redessine et y cherche ses résultats).
   const contenu = q => { const rec = rec0(); if (!rec) return ''; const o = onglet(rec);
-    return `${cadreNoms(rec)}<div class="p16r-onglets" role="tablist"><button class="${o === 't' ? 'on' : ''}" data-act="p16Onglet" data-v="t" role="tab" aria-selected="${o === 't'}">Transcription</button><button class="${o === 'r' ? 'on' : ''}" data-act="p16Onglet" data-v="r" role="tab" aria-selected="${o === 'r'}">Résumé</button></div>${o === 'r' ? resumeHtml(rec, q) : transcription(rec, q)}`; };
+    return `${cadreNoms(rec)}<div class="p16r-ongrow"><div class="p16r-onglets" role="tablist"><button class="${o === 't' ? 'on' : ''}" data-act="p16Onglet" data-v="t" role="tab" aria-selected="${o === 't'}">Transcription</button><button class="${o === 'r' ? 'on' : ''}" data-act="p16Onglet" data-v="r" role="tab" aria-selected="${o === 'r'}">Résumé</button></div>${boutonsAa()}</div>${o === 'r' ? resumeHtml(rec, q) : transcription(rec, q)}`; };
 
   // 11 déc. 2026 (demande) : le nom de l'interview en grand (2 lignes au plus) ; noms, date et durée sur une petite ligne dessous. Dans la
   // place libérée, le lecteur de « Prêt pour la transcription » (moteur/p16.js, P16.lecteur) : onde, ▶︎/⏸ et curseur à glisser, sur toutes
@@ -122,6 +128,15 @@
       : `<p class="p16r-petit" style="margin-top:8px">En utilisant d’autres modèles pour obtenir de meilleurs résultats.</p><p class="q2">Choisissez le mode de résumé</p><div class="alt">${MODES_R().map(m => ligne(m, choix, suggereR(), POURQUOI_R)).join('')}</div>
         <p class="p16r-petit">Le nouveau résumé remplace l’ancien. Le texte ne change pas.</p>`}
       <div class="findepage"><button class="p16r-btn" data-act="p16RfGo">${t ? 'Retranscrire mon interview' : 'Obtenir un nouveau résumé'}</button><button class="p16r-btn soft" data-act="p16RfNon" style="margin-top:10px">Annuler</button></div></div>${tabs('home')}`; };
+
+  // ---------- Taille du texte (A− / A+) ----------
+  // 11 déc. 2026 (demande : « remets des boutons pour grossir le texte de 14 à 19, avec 14 par défaut ») : transcription et résumé,
+  // de 1 px en 1 px ; le choix est gardé sur l'appareil (localStorage « avh-taille-texte » ; l'ancien A− A+ du Mac ne gardait rien).
+  const TXT_MIN = 14, TXT_MAX = 19, TXT_CLE = 'avh-taille-texte';
+  const taille = () => { let n = 14; try { n = parseInt(localStorage.getItem(TXT_CLE), 10); } catch (e) { /* rien */ } return n >= TXT_MIN && n <= TXT_MAX ? n : 14; };
+  const poseTaille = n => { document.documentElement.style.setProperty('--p16t', n + 'px'); };
+  poseTaille(taille());
+  const boutonsAa = () => { const n = taille(); return `<span class="p16r-aa" role="group" aria-label="Taille du texte : ${n} points"><button data-act="p16TxtMoins" aria-label="Texte plus petit" ${n > TXT_MIN ? '' : 'disabled'}>A−</button><i></i><button data-act="p16TxtPlus" aria-label="Texte plus grand" ${n < TXT_MAX ? '' : 'disabled'}>A+</button></span>`; };
 
   // ---------- L'écran ----------
   const ancienText = V.text;
@@ -161,10 +176,17 @@
       <div class="p16r-rangee deux"><button class="p16r-btn soft" data-act="close2">Annuler</button><button class="p16r-btn" data-act="p16WordGo">${ICS.share}Envoyer le Word</button></div>`, 'Aperçu du Word', true); },
     p16jour: () => { const rec = rec0(); if (!rec) return ''; const J = journaliste(rec), V = vus(rec);
       return fen(`<h2>Qui pose les questions ?</h2><p class="p16r-petit" style="margin:0 4px 6px">Ses phrases sont en gras, dans le texte et dans le Word.</p>
-      ${voix(rec).map(s => { const t = majuscule(V.find(x => x.s === s).x.trim()); return `<button class="p16r-choix ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="coche">${J === s ? ICS.ok : ''}</span><span><b>${esc(nomDe(s))}</b><span class="d">« ${esc(t.length > 60 ? t.slice(0, 58).replace(/[\s,.;:]+\S*$/, '') + '…' : t)} »</span></span></button>`; }).join('')}
+      ${voix(rec).map(s => { const t = majuscule(nu(V.find(x => x.s === s))); return `<button class="p16r-choix ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="coche">${J === s ? ICS.ok : ''}</span><span><b>${esc(nomDe(s))}</b><span class="d">« ${esc(t.length > 60 ? t.slice(0, 58).replace(/[\s,.;:]+\S*$/, '') + '…' : t)} »</span></span></button>`; }).join('')}
       <button class="p16r-btn" data-act="close2" style="margin-top:14px">Valider</button>`, 'Qui pose les questions ?'); },
   };
-  { const avant = sheet; sheet = function () { const k = S.sheet; return k && fenetres[k.t] ? fenetres[k.t]() : avant(); }; }
+  // 11 déc. 2026 (demande : « quand je clique sur la fiche de l'interview en haut, je dois pouvoir changer les noms des interlocuteurs ») :
+  // la fenêtre de la fiche (titre, lieu… : prototype.html) montre aussi, au-dessus de « Terminé », les noms de chaque voix et la case
+  // « Journaliste », à tout moment (même après « Valider les noms »). Mêmes champs que le cadre de la page : gardeNoms, p16J, majCitations.
+  const nomsFiche = () => { const rec = rec0(); if (!rec || !notre(rec) || P.refaire) return '';
+    return `<div class="p16r-noms p16r-noms-fiche" role="group" aria-label="Noms des interlocuteurs"><b class="p16r-nt">Noms des interlocuteurs</b>${lignesNoms(rec, 'p16fnom')}</div>`; };
+  { const avant = sheet; sheet = function () { const k = S.sheet; if (k && fenetres[k.t]) return fenetres[k.t]();
+    const h = avant(); if (!k || k.t !== 'meta') return h; const n = nomsFiche(), b = '<button class="btn" data-act="saveMeta">';
+    return n && h.includes(b) ? h.replace(b, n + b) : h; }; }
 
   // ---------- Exports : le Word, le fichier d'interview ; le nuage de la liste ----------
   // Dès qu'un Word ou le fichier d'interview est remis, l'interview est notée « exportée » (rec.exporte) et la liste est prévenue
@@ -210,9 +232,13 @@
   { const avant = Reel.action;
     Reel.action = (a, el, i) => {
       if (MODIFIER.includes(a) && pageDroite() === 'text' && notre(rec0())) return true;   // rien ne modifie le texte sur cet écran
+      if (a === 'saveMeta' && S.sheet && S.sheet.t === 'meta' && notre(rec0())) { const r = rec0(); gardeNoms();   // les noms tapés (déjà gardés si le champ a été quitté) ; les citations suivent
+        const fini = avant(a, el, i); Reel.sync(true).catch(fail).then(() => majCitations(r)); return fini; }
       if (!/^p16[A-Z]/.test(a)) return avant(a, el, i);
       const rec = rec0(); if (!rec) return true;
       const v = el && el.dataset ? el.dataset.v : undefined;
+      if (a === 'p16TxtMoins' || a === 'p16TxtPlus') { const n = Math.min(TXT_MAX, Math.max(TXT_MIN, taille() + (a === 'p16TxtPlus' ? 1 : -1)));
+        try { localStorage.setItem(TXT_CLE, String(n)); } catch (e) { /* rien */ } poseTaille(n); draw(); return true; }
       if (a === 'p16Onglet') { P.onglet.set(rec.id, v); draw(); document.getElementById('read') && hits(); return true; }
       if (a === 'p16J') { gardeNoms(); const J = journaliste(rec); rec.journaliste = J === +v ? -1 : +v; Reel.sync().catch(fail); draw(); return true; }   // P11 : toucher la case cochée la décoche
       if (a === 'p16Noms') { gardeNoms(); rec.journaliste = journaliste(rec); rec.quiOk = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -290,7 +316,7 @@
 .p16r-head .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .p16r-head .txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:9px 11px}
 /* 11 déc. 2026 (demande) : titre en grand (2 lignes au plus), une petite ligne dessous ; le lecteur de p16.js en bas de la fiche, posé par-dessus */
-.p16r-head .subject{font:800 17px/1.2 var(--ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif);text-transform:uppercase;letter-spacing:.1px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.p16r-head .subject{font:800 15px/1.2 var(--ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif);text-transform:uppercase;letter-spacing:.1px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .p16r-head .meta{font-size:12px;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p16r-tete.avec-lec .p16r-head .txt{justify-content:flex-start;padding-bottom:44px}
 .p16r-lec{position:absolute;left:calc(20px + 86px + 11px);right:calc(20px + 11px);bottom:8px}
@@ -304,29 +330,30 @@
 .p16r-lec .curseur{position:absolute;top:1px;bottom:1px;left:var(--p,0%);width:2px;margin-left:-1px;border-radius:1px;background:var(--rouge,#B0432B);pointer-events:none}
 .p16r-lec .curseur::before{content:"";position:absolute;left:50%;top:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--rouge,#B0432B)}
 #read.p16r-scroll,.droite .screen>#read.p16r-scroll{flex:1;overflow-y:auto;padding:0 20px 20px;min-height:0;margin:0 auto;width:100%;box-sizing:border-box}
-.p16r-onglets{display:flex;margin:14px 0;background:#EFE7DD;border-radius:14px;padding:4px}
-.p16r-noms+.p16r-onglets{margin-top:14px}
-.p16r-onglets button{flex:1;min-height:44px;border-radius:11px;font-size:16px;font-weight:650;color:var(--mut)}
+.p16r-ongrow{display:flex;align-items:center;gap:8px;margin:14px 0}
+.p16r-onglets{flex:1;min-width:0;display:flex;background:#EFE7DD;border-radius:14px;padding:4px}
+.p16r-onglets button{flex:1;min-height:44px;border-radius:11px;font-size:15px;font-weight:650;color:var(--mut)}
 .p16r-onglets button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .p16r-doc{background:#fff;border-radius:18px;padding:22px 18px 26px;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(80,50,20,.07);color:#2b2420}
-.p16r-doc h4{font:700 21px/1.25 var(--serif,"New York",ui-serif,Georgia,serif);margin:22px 0 10px;color:var(--ink)}
+.p16r-doc h4{font:700 calc(var(--p16t,14px) + 2px)/1.3 var(--serif,"New York",ui-serif,Georgia,serif);margin:22px 0 10px;color:var(--ink)}
 .p16r-doc h4:first-child{margin-top:0}
-.p16r-doc p{font-family:var(--serif,"New York",ui-serif,Georgia,serif);font-size:17.5px;line-height:1.6;margin:0 0 12px}
+.p16r-doc p{font-family:var(--serif,"New York",ui-serif,Georgia,serif);font-size:var(--p16t,14px);line-height:1.55;margin:0 0 12px}
 .p16r-doc p.cit{font-style:italic}
 .p16r-art p{margin-bottom:14px}.p16r-art p.jq{font-weight:700;color:var(--ink)}
 .p16r-art .nm{font-variant:small-caps;letter-spacing:.3px;color:var(--rouge,#B0432B);margin-right:2px}
 .p16r-art .tr{display:block;font-style:italic;color:var(--mut);font-size:.92em}
-.p16r-art p.chapo{font-style:italic;color:var(--mut);font-size:16px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+.p16r-art p.chapo{font-style:italic;color:var(--mut);font-size:var(--p16t,14px);border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
 .p16r-tps{font:inherit;color:var(--rouge,#B0432B);text-decoration:underline;text-underline-offset:3px;padding:0 2px;background:none;border:0;min-height:0;position:relative}
 .p16r-tps::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
 .p16r-verif{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--bg);border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:18px;font-size:14px;line-height:1.35;color:var(--mut)}
 .p16r-verif b{color:var(--ink)}
 .p16r-verif button{min-height:44px;padding:0 14px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:650;color:var(--rouge,#B0432B);flex:none}
-.p16r-doc .p16r-hint,.p16r-hint{font:italic 13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin-top:18px}
-.p16r-doc .p16r-petit,.p16r-petit{font:14px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin:10px 2px}
-.p16r-doc .p16r-err{font:14px/1.4 var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
+.p16r-doc .p16r-hint,.p16r-hint{font:italic 12px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin-top:18px}
+.p16r-doc .p16r-petit,.p16r-petit{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin:10px 2px}
+.p16r-doc .p16r-err{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
 .p16r-noms{background:var(--card);padding:10px 14px 12px;margin:10px 0;border-radius:16px;box-shadow:0 0 0 2px var(--gold-soft,#F8EDD3),0 8px 24px rgba(80,50,20,.06)}
 .p16r-nt{font-size:15px;color:var(--ink)}
+.p16r-noms-fiche{margin:4px 0 14px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .p16r-vrow{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
 .p16r-vcol{flex:1;min-width:0}
 .p16r-av{width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex:none;margin-top:1px}
@@ -340,13 +367,13 @@
 .p16r-jcase::before{content:"";position:absolute;inset:-6px -4px}
 .p16r-jcase .bx{width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1.5px #b9aa9b;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
 .p16r-jcase.on{color:var(--ink);font-weight:600}.p16r-jcase.on .bx{background:var(--ink);box-shadow:none}
-.p16r-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:47px;border-radius:16px;background:var(--rouge,#B0432B);color:#fff;font-size:16px;font-weight:650;box-shadow:0 6px 16px color-mix(in srgb,var(--rouge,#B0432B) 28%,transparent);padding:0 12px;white-space:nowrap;border:0}
+.p16r-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:14px;background:var(--rouge,#B0432B);color:#fff;font-size:15px;font-weight:650;box-shadow:0 6px 16px color-mix(in srgb,var(--rouge,#B0432B) 28%,transparent);padding:0 12px;white-space:nowrap;border:0}
 .p16r-btn:active{background:color-mix(in srgb,var(--rouge,#B0432B) 85%,#000)}
 .p16r-btn.soft{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
-.p16r-btn.sage{background:var(--sage,#2C6A4D);box-shadow:0 6px 16px rgba(44,106,77,.28);min-height:44px;border-radius:14px;font-size:16px;margin-top:10px}
+.p16r-btn.sage{background:var(--sage,#2C6A4D);box-shadow:0 6px 16px rgba(44,106,77,.28);min-height:44px;border-radius:14px;font-size:15px;margin-top:10px}
 .p16r-pied{flex:none;display:flex;gap:8px;padding:10px 20px 22px;position:relative;z-index:2}
-.p16r-more{width:52px;min-height:47px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center;flex:none;color:var(--ink)}
-.p16r-toast{position:absolute;left:50%;top:-4px;transform:translateX(-50%);background:var(--sage,#2C6A4D);color:#fff;padding:12px 18px;border-radius:16px;font-weight:650;font-size:16px;display:flex;gap:10px;align-items:center;z-index:45;max-width:calc(100% - 40px);box-shadow:0 10px 24px rgba(44,106,77,.35);animation:p16rDrop .35s cubic-bezier(.2,.9,.3,1)}
+.p16r-more{width:48px;min-height:44px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center;flex:none;color:var(--ink)}
+.p16r-toast{position:absolute;left:50%;top:-4px;transform:translateX(-50%);background:var(--sage,#2C6A4D);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;display:flex;gap:10px;align-items:center;z-index:45;max-width:calc(100% - 40px);box-shadow:0 10px 24px rgba(44,106,77,.35);animation:p16rDrop .35s cubic-bezier(.2,.9,.3,1)}
 .p16r-toast:not(:has(svg)){background:var(--ink);font-size:14px;font-weight:600}
 .droite .p16r-toast{top:2px}.screen>.p16r-toast{width:max-content!important;max-width:calc(100% - 40px)!important;margin:0!important}
 @keyframes p16rDrop{from{transform:translate(-50%,-30px);opacity:0}}
@@ -354,15 +381,15 @@
 .sheet.p16r-sheet{background:rgba(30,20,15,.35)}
 .sheet.p16r-sheet>div{background:#F4F1EE;border-radius:22px 22px 0 0;padding:10px 16px 30px;max-height:92%}
 .sheet.p16r-sheet .grab{width:40px;height:5px;border-radius:3px;background:#cfc6bd;margin:0 auto 12px}
-.sheet.p16r-sheet h2{font:700 22px/1.2 var(--serif,"New York",ui-serif,Georgia,serif);margin:2px 4px 4px;padding:0}
+.sheet.p16r-sheet h2{font:700 18px/1.25 var(--serif,"New York",ui-serif,Georgia,serif);margin:2px 4px 4px;padding:0}
 .bureau .sheet.p16r-sheet{align-items:flex-start}
 .bureau .sheet.p16r-sheet>div{width:520px;max-width:calc(100% - 40px);margin:60px auto 0;border-radius:22px;padding:22px 22px 20px;max-height:calc(100% - 90px);box-shadow:0 30px 80px rgba(40,25,15,.35)}
 .bureau .sheet.p16r-sheet>div.large{width:600px}
 .bureau .sheet.p16r-sheet .grab{display:none}
-.p16r-choix{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#fff;border-radius:16px;padding:14px;margin-top:10px;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
+.p16r-choix{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:44px;box-sizing:border-box;text-align:left;background:#fff;border-radius:14px;padding:12px 14px;margin-top:10px;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
 .p16r-choix>span:first-child,.p16r-choix>span:last-child:not(.chev){flex:1;min-width:0}
-.p16r-choix b{font-size:17px;display:block}
-.p16r-choix .d{font-size:14px;color:var(--mut);line-height:1.38;display:block;margin-top:2px}
+.p16r-choix b{font-size:15px;display:block}
+.p16r-choix .d{font-size:13px;color:var(--mut);line-height:1.38;display:block;margin-top:2px}
 .p16r-choix .chev{flex:none;color:var(--mut);font-size:22px;line-height:1;margin-top:1px}
 .p16r-choix.rouge{justify-content:center}.p16r-choix.rouge b{color:var(--rouge,#B0432B)}
 .p16r-choix.on{box-shadow:inset 0 0 0 2px var(--rouge,#B0432B)}
@@ -370,7 +397,7 @@
 .p16r-choix.on .coche{background:var(--rouge,#B0432B);border-color:var(--rouge,#B0432B)}
 .p16r-sep{height:1px;background:#e2d8cd;margin:16px 4px 6px}
 .p16r-rangee{display:flex;gap:10px;margin-top:10px}.p16r-rangee>*{flex:1;margin:0!important}
-.p16r-rangee>.p16r-btn.soft{min-height:50px;font-size:16px}
+.p16r-rangee>.p16r-btn.soft{min-height:44px;font-size:15px}
 .p16r-rangee.deux{margin-top:14px}.p16r-rangee.deux>:last-child{flex:2}
 .p16r-word{background:#E6E6E6;border-radius:14px;padding:14px 10px;margin-top:6px}
 .p16r-word .wpage{background:#fff;padding:26px 22px 30px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-family:Georgia,serif;color:#000}
@@ -382,8 +409,8 @@
 .p16r-word hr{border:0;border-top:1px solid #999;margin:12px 0}
 .p16r-word p{font-size:11.5px;line-height:1.5;margin-bottom:8px}.p16r-word p.jq{font-weight:700}
 /* Page « Retranscrire mon interview » / « Obtenir un nouveau résumé » */
-.p16r-rf .p16r-titre{font:700 25px/1.2 var(--serif,"New York",ui-serif,Georgia,serif);margin:6px 0 4px;letter-spacing:-.4px;white-space:nowrap;color:var(--ink)}
-.p16r-rf .q2{font:700 19px/1.25 var(--serif,"New York",ui-serif,Georgia,serif);margin:22px 0 4px;color:var(--ink)}
+.p16r-rf .p16r-titre{font:700 20px/1.2 var(--serif,"New York",ui-serif,Georgia,serif);margin:6px 0 4px;letter-spacing:-.4px;white-space:nowrap;color:var(--ink)}
+.p16r-rf .q2{font:700 16px/1.3 var(--serif,"New York",ui-serif,Georgia,serif);margin:22px 0 4px;color:var(--ink)}
 .p16r-combien{display:flex;gap:6px;margin:8px 0 16px}
 .p16r-combien button{flex:none;min-height:30px;min-width:44px;padding:0 10px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-size:14px;font-weight:700;color:var(--ink);position:relative}
 .p16r-combien button::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
@@ -392,16 +419,21 @@
 .p16r-rf .alt .row{border-radius:0;box-shadow:none;background:none;margin:0;border:0;border-top:1px solid var(--line);display:flex;gap:12px;padding:14px 16px;border-top:1px solid var(--line);width:100%;text-align:left;min-height:0;align-items:flex-start;justify-content:flex-start;color:var(--ink)}
 .p16r-rf .alt .row:first-child{border-top:0}
 .p16r-rf .alt .row::before,.p16r-rf .alt .row::after{display:none}
-.p16r-rf .alt .row b{font-size:16px;display:inline}
-.p16r-rf .alt .row .d{font-size:14px;color:var(--mut);line-height:1.38;display:block;margin-top:3px}
+.p16r-rf .alt .row b{font-size:15px;display:inline}
+.p16r-rf .alt .row .d{font-size:13px;color:var(--mut);line-height:1.38;display:block;margin-top:3px}
 .p16r-rf .alt .row.sel{background:#FFFBF7}
 .p16r-rf .radio{width:24px;height:24px;border-radius:12px;border:2px solid #cbbcae;flex:none;margin-top:1px;display:flex;align-items:center;justify-content:center}
 .p16r-rf .row.sel .radio{border-color:var(--rouge,#B0432B)}.p16r-rf .row.sel .radio::after{content:"";width:12px;height:12px;border-radius:6px;background:var(--rouge,#B0432B)}
-.p16r-rf .pourquoi{display:block;margin-top:6px;font-size:13.5px;line-height:1.35;color:var(--sage,#2C6A4D);font-weight:600}
+.p16r-rf .pourquoi{display:block;margin-top:6px;font-size:13px;line-height:1.35;color:var(--sage,#2C6A4D);font-weight:600}
 .p16r-rf .findepage{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 .scroll.p16r-rf{padding:0 20px 20px}
 .droite .p16r-rfnav .round{visibility:hidden}
-.p16r-rf .findepage .p16r-btn{min-height:56px;border-radius:18px;font-size:18px}
+.p16r-rf .findepage .p16r-btn{min-height:48px;border-radius:14px;font-size:16px}
+/* 11 déc. 2026 (demande) : A− A+ discrets à droite des onglets ; 30 px dessinés, 44 px au toucher */
+.p16r-aa{flex:none;display:inline-flex;align-items:center;gap:2px;background:var(--card,#fff);border-radius:999px;box-shadow:0 1px 3px #0002;padding:2px}
+.p16r-aa button{position:relative;min-width:34px;height:30px;min-height:0;padding:0 6px;border:0;border-radius:999px;background:none;font:600 13px var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
+.p16r-aa button+i+button{font-size:16px}.p16r-aa button:disabled{opacity:.35;cursor:default}.p16r-aa i{width:1px;height:18px;background:#0002}
+.p16r-aa button::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
 </style>`);
 }
 

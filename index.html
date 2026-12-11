@@ -788,7 +788,13 @@ function hello(){ const now=new Date(), day=now.toDateString(); if(day===HELLO_D
 hello()
 // L'iPhone garde souvent l'appli ouverte d'un jour à l'autre : y revenir un nouveau jour, sur l'accueil, compte comme une ouverture.
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState=='visible'&&S.screen=='welcome'&&!S.sheet&&hello()) draw() })
-function nextQuote(){ HELLO=''; if(NEXT){ QUOTE=NEXT.q; FACE=NEXT.src } prepareNext() }
+// 11 déc. 2026 (demande) : la phrase de l'accueil ne change plus à chaque retour, mais au plus une fois toutes les 30 min (même appli fermée).
+const CIT_KEY='avh.citation.actuelle', CIT_MS=30*60e3
+try{ const c=JSON.parse(localStorage.getItem(CIT_KEY)||'null'), q=c&&QUOTES.find(x=>x[0]===c.q); if(q&&Date.now()-c.t<CIT_MS){ QUOTE=q; FACE=c.src||faceOf(q) } }catch(e){}
+function nextQuote(){ HELLO=''; let c=null; try{ c=JSON.parse(localStorage.getItem(CIT_KEY)||'null') }catch(e){}
+  if(c&&c.q===QUOTE[0]&&Date.now()-c.t<CIT_MS) return
+  if(c&&c.q===QUOTE[0]&&NEXT){ QUOTE=NEXT.q; FACE=NEXT.src; prepareNext() }
+  try{ localStorage.setItem(CIT_KEY,JSON.stringify({q:QUOTE[0],src:/^data:/.test(FACE)?FACE:'',t:Date.now()})) }catch(e){} }
 prepareNext()
 // Les anciennes adresses de portraits (Wikipédia) gardées sur l'appareil ne servent plus.
 try{ Object.keys(localStorage).filter(k=>k.startsWith('face:')).forEach(k=>localStorage.removeItem(k)) }catch(e){}
@@ -1156,7 +1162,7 @@ document.addEventListener('click',e=>{
   if(a=='dark'){ Reel.settings.dark=document.body.classList.toggle('dark'); remember() }
   // 11 déc. 2026 (demande) : plus de filtres, de choix carrés / lignes, de tri ni de favoris (gestes filter, view, sort, favAt retirés).
   if(a=='open'){S.options=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
-  if(a=='consent'){S.sheet=null;if(!BUREAU()||el.closest('.droite')){S.choix=null;S.copie=0}S.back=S.screen;S.screen='record'}   // 7 déc. 2026 (relecture) : sur l'ordinateur, le rond rouge (à gauche) laisse les choix de l'interview de droite   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
+  if(a=='consent'){S.sheet=null;if(!BUREAU()||el.closest('.droite')){S.choix=null;S.copie=0}if(BUREAU()&&S.droite&&el.closest('.gauche')){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.options=false;S.copie=0;S.droite=S.droiteK=null}S.back=S.screen;S.screen='record'}   // 11 déc. 2026 (demande) : sur le Mac, le rond rouge de gauche referme l'interview de droite : même page que « Enregistrer une interview » depuis l'Accueil   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
   if(a=='ok') S.ok=!S.ok
   if(a=='plane') S.plane=!S.plane
   // Enregistrer, arrêter, terminer : uniquement dans moteur/ecrans.js (aucun geste simulé ici).

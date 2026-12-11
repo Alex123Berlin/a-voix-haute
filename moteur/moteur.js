@@ -547,8 +547,24 @@ const Fichiers = {
   // sont ignorés ; la traduction suit le paragraphe, « […] » à la place d'un morceau non traduit.
   // 10 déc. 2026 (demande) : 2e argument = le journaliste choisi par la personne (rec.journaliste) : un numéro de voix ≥ 0 = cette voix ;
   // -1 = personne ; absent = la voix devinée ci-dessous. Toutes les réponses portent le nom (nommer est toujours vrai).
+  // 11 déc. 2026 (demande : « pourquoi y a des tirets partout ? ») : le service de transcription (Whisper, via Groq) écrit souvent un tiret
+  // de dialogue « — » devant chaque réplique, au début d'un morceau ou au milieu (« Bonsoir. — Bonsoir. »). Pour l'écran et le Word
+  // seulement (le texte gardé ne change pas) : le tiret est retiré et chaque réplique ainsi marquée devient un morceau à part (tiret: true),
+  // qui ouvre un nouveau paragraphe même si la séparation des voix l'a laissé à la même voix. Un tiret d'incise (« il a dit — et c'est vrai — que »)
+  // reste : seul compte un tiret en tête du morceau, ou juste après une fin de phrase (. ! ? … ou guillemet fermant).
+  repliques(segs) {
+    const out = [];
+    for (const g of segs) {
+      if (!g || typeof g.x !== 'string') { out.push(g); continue; }
+      const tete = /^\s*(?:[—–]|-(?=\s))\s*/u.test(g.x);
+      const bouts = g.x.replace(/^\s*(?:[—–]|-(?=\s))\s*/u, '').split(/(?<=[.!?…»"”])\s+(?:[—–]|-(?=\s))\s*/u).map(x => x.trim()).filter(Boolean);
+      if (!bouts.length) { out.push({ ...g, x: '' }); continue; }
+      bouts.forEach((x, k) => out.push({ ...g, x, fr: k ? '' : g.fr, tiret: k > 0 || tete }));
+    }
+    return out;
+  },
   presse(segs, journaliste) {
-    segs = segs.filter(g => g && typeof g.x === 'string' && g.x.trim()).map(g => ({ ...g, x: g.x.trim(), fr: typeof g.fr === 'string' ? g.fr.trim() : g.fr }));
+    segs = Fichiers.repliques(segs.filter(g => g && typeof g.x === 'string' && g.x.trim())).filter(g => g.x).map(g => ({ ...g, x: g.x.trim(), fr: typeof g.fr === 'string' ? g.fr.trim() : g.fr }));
     const tours = new Map(), asks = new Map(), q = x => /\?[\s»"”')!?.…]*$/.test(x);   // « ? », « ?! », « ?… »
     for (let i = 0; i < segs.length;) {   // une prise de parole à la fois
       const s0 = segs[i].s; let pose = false;
@@ -566,8 +582,8 @@ const Fichiers = {
       const last = blocs[blocs.length - 1];
       if (titre) blocs.push({ titre });
       const suite = !titre && last && !last.titre && last.s === g.s;
-      if (suite && last.part === (g.part || 0) && last.x.join(' ').length < 700) { last.x.push(g.x); last.fr.push(g.fr || ''); continue; }
-      blocs.push({ s: g.s, q: g.s === ask, part: g.part || 0, suite, x: [g.x], fr: [g.fr || ''] });
+      if (suite && !g.tiret && last.part === (g.part || 0) && last.x.join(' ').length < 700) { last.x.push(g.x); last.fr.push(g.fr || ''); continue; }
+      blocs.push({ s: g.s, q: g.s === ask, part: g.part || 0, suite, tiret: !!g.tiret, x: [g.x], fr: [g.fr || ''] });
     }
     const repondent = new Set(segs.filter(g => g.s !== ask).map(g => g.s)).size;
     return { blocs, nommer: true, plusieurs: repondent > 1 };
@@ -595,7 +611,7 @@ const Fichiers = {
         // quand une AUTRE voix prend la parole à la suite d'une réponse, sans question ni chapitre entre les deux (sans journaliste : à
         // chaque changement de voix).
         const av = blocs.slice(0, n).reverse().find(x => !x.titre), colle = blocs[n - 1] && !blocs[n - 1].titre;
-        const ouvre = !av || av.s !== b.s, vide = colle && !b.q && !av.q && av.s !== b.s;
+        const ouvre = !av || av.s !== b.s || b.tiret, vide = colle && !b.q && !av.q && av.s !== b.s;
         return (vide ? p(0, 160) : '') + p(b.q && !b.suite ? 280 : 0, 160,
           ...(nVoix >= 3 && !b.q && !b.suite ? [run(nomDe(b.s) + ' : ', '<w:smallCaps/><w:color w:val="B0432B"/><w:sz w:val="22"/>')] : []),
           run(ouvre && typeof majuscule === 'function' ? majuscule(b.x.join(' ')) : b.x.join(' '), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
