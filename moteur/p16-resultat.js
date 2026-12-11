@@ -39,14 +39,48 @@
     // 11 déc. 2026 (décision de l'utilisateur) : le cadre vient quand le texte est prêt ET que le résumé est prêt OU a échoué (rec.resumeEchec) ;
     // pendant le calcul du résumé, rien ne change.
     if (rec.quiOk || enResume(rec) || (window.P16 && P16.attend && P16.attend(rec))) return '';   // relecture Fable (11 déc.) : aussi quand le résumé a été arrêté ou interrompu (app fermée)
-    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs"><div class="p16r-ntrow"><b class="p16r-nt">Indiquer le nom des interlocuteurs</b><button class="p16r-btn sage p16r-valide" data-act="p16Noms">Valider les noms</button></div>${lignesNoms(rec, 'p16nom')}</div>`;
+    // 11 déc. 2026, soir (demandes) : iPhone = « Valider les noms » en bas du cadre, barre verte pleine largeur (44 px) ; Mac = bouton presque
+    // carré, à droite des 2 premières voix (de la 1re citation au bas du 2e champ), centré entre « Journaliste » et le bord droit du cadre.
+    const L = lignesNoms(rec, 'p16nom', true), titre = '<b class="p16r-nt">Indiquer le nom des interlocuteurs</b>';
+    if (typeof BUREAU === 'function' && BUREAU()) return `<div class="p16r-noms p16r-mac" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}<div class="p16r-duo"><div class="p16r-duo-g">${L.slice(0, 2).join('')}</div><div class="p16r-duo-d"><button class="p16r-btn sage p16r-valide" data-act="p16Noms">Valider<br>les noms</button></div></div>${L.slice(2).join('')}</div>`;
+    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}${L.join('')}<button class="p16r-btn sage p16r-valide-bas" data-act="p16Noms">Valider les noms</button></div>`;
   };
   // Une ligne par voix : avatar, première phrase, nom, case « Journaliste » (aussi dans la fiche du haut, prefixe différent pour les id).
-  const lignesNoms = (rec, pre) => {
-    const J = journaliste(rec), L = voix(rec), V = vus(rec);
-    return L.map((s, k) => { const g = V.find(x => x.s === s), t = majuscule(nu(g)), court = t.length > 46 ? t.slice(0, 44).replace(/[\s,.;:]+\S*$/, '') + '…' : t, n = S.names[s] || '';
-      return `<div class="p16r-vrow"><span class="p16r-av v${k % 4 + 1}" aria-hidden="true">${esc(initiales(n.trim() || '?'))}</span><div class="p16r-vcol"><div class="p16r-qrow"><q>${esc(court)}</q>${ecouteVoix(rec, g)}</div><div class="p16r-champj"><input id="${pre}-${s}" data-p16v="${s}" class="${n.trim() ? '' : 'vide'}" value="${esc(n)}" placeholder="Nom de la voix ${k + 1}" aria-label="Nom de la voix ${k + 1}" autocomplete="off" enterkeyhint="done" maxlength="60"><button class="p16r-jcase ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="bx">${J === s ? '✓' : ''}</span>Journaliste</button></div></div></div>`; }).join('');
+  // 11 déc. 2026 : un nom proposé par le résumé Groq (rec.ai.noms, moteur/resume.js : la personne se présente dans l'échange) pré-remplit un
+  // champ encore vide, en italique ; il n'est gardé que si la personne le valide (« Valider les noms », ou en le corrigeant).
+  const lignesNoms = (rec, pre, liste) => {
+    const J = journaliste(rec), L = voix(rec), V = vus(rec), P0 = rec.ai && rec.ai.noms && rec.ai.noms.v || {};
+    const out = L.map((s, k) => { const g = V.find(x => x.s === s), t = majuscule(nu(g)), court = t.length > 46 ? t.slice(0, 44).replace(/[\s,.;:]+\S*$/, '') + '…' : t, n = S.names[s] || '';
+      const prop = !n.trim() && s !== J && typeof P0[s] === 'string' ? P0[s] : '', val = n || prop;
+      return `<div class="p16r-vrow"><span class="p16r-av v${k % 4 + 1}" aria-hidden="true">${esc(initiales(val.trim() || '?'))}</span><div class="p16r-vcol"><div class="p16r-qrow"><q>${esc(court)}</q>${ecouteVoix(rec, g)}</div><div class="p16r-champj"><input id="${pre}-${s}" data-p16v="${s}" class="${prop ? 'propose' : n.trim() ? '' : 'vide'}" value="${esc(val)}" placeholder="Nom de la voix ${k + 1}" aria-label="Nom de la voix ${k + 1}${prop ? ' (proposé d’après l’interview, à vérifier)' : ''}"${prop ? ' title="Proposé d’après l’interview : à vérifier"' : ''} autocomplete="off" enterkeyhint="done" maxlength="60"><button class="p16r-jcase ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="bx">${J === s ? '✓' : ''}</span>Journaliste</button></div></div></div>`; });
+    return liste ? out : out.join('');
   };
+
+  // ---------- 11 déc. 2026 (demande : « Tu écris 2 fois la date par défaut ! ») : titre par défaut « Interview – <Nom> » ----------
+  // <Nom> = la 1re voix nommée qui suit le journaliste dans l'ordre des voix (sans journaliste : la 1re voix nommée) ; aucun nom : « Interview ».
+  // La date reste seulement sur la petite ligne. Le titre gardé sur l'appareil ne change pas (rec.meta[1] reste « Interview du … », donc
+  // l'état de sauvegarde ne bouge pas) : le titre par défaut est CALCULÉ pour la fiche, la liste et le Word. Un titre écrit à la main
+  // n'est jamais touché.
+  const GENERIQUE = /^(Interlocuteur( \d+)?|Vous|Voix \d+)$/, ANCIEN = /^Interview du \d{1,2} \S+ à \d{1,2}[:h]\d{2}$/;
+  const estDefaut = rec => { const t = String(rec && rec.meta && rec.meta[1] || '').trim(); return !t || t === titreAuto(rec.id) || ANCIEN.test(t); };
+  const titreDefaut = (rec, noms) => { noms = noms || rec.names || []; const L = voix(rec), J = journaliste(rec), k = L.indexOf(J);
+    const ordre = k < 0 ? L : [...L.slice(k + 1), ...L.slice(0, k)];
+    const s = ordre.find(x => { const n = String(noms[x] || '').trim(); return n && !GENERIQUE.test(n); });
+    return s === undefined ? 'Interview' : `Interview – ${String(noms[s]).trim()}`; };
+  const titreDe = (rec, noms) => !rec || !rec.meta ? '' : estDefaut(rec) ? titreDefaut(rec, noms) : rec.meta[1];
+  window.titreAffiche = rec => titreDe(rec, rec === rec0() ? S.names : undefined);   // aussi pour le Word (moteur/sauvegarde.js)
+  // La ligne de la liste (row, moteur/ecrans.js) porte le titre affiché ; d.auto le marque comme « par défaut ».
+  { const avant = row; row = rec => { const d = avant(rec); if (rec && rec.meta && estDefaut(rec)) d[1] = d.auto = titreDefaut(rec); return d; }; }
+  // Reel.sync recopie d[1] dans rec.meta[1] : pour un titre par défaut, c'est le titre gardé (« Interview du … ») qui est recopié.
+  { const avant = Reel.sync; Reel.sync = (...a) => { const d = DATA[S.cur], rec = d && d.rec, auto = !!rec && d.auto !== undefined && d[1] === d.auto && estDefaut(rec);
+    if (auto) d[1] = rec.meta[1];
+    const p = avant(...a);   // la recopie se fait tout de suite (avant le premier « await » de Reel.sync)
+    if (auto && DATA[S.cur] === d) d[1] = d.auto = titreDefaut(rec, S.names);
+    return p; }; }
+  // Pendant la frappe d'un nom, le titre de la fiche du haut suit déjà.
+  document.addEventListener('input', e => { const f = e.target; if (!f.dataset || f.dataset.p16v === undefined) return; f.classList.remove('propose'); const rec = rec0(); if (!rec || !estDefaut(rec)) return;
+    const noms = [...S.names]; noms[+f.dataset.p16v] = f.value.trim() || f.dataset.p16avant || '';
+    const t = titreDefaut(rec, noms); document.querySelectorAll('.p16r-head .subject').forEach(x => { x.textContent = t; }); });
 
   // ---------- Onglet « Transcription » ----------
   // P8/P16 : le journaliste n'est jamais nommé, son texte est en gras ; 2 personnes : aucun nom ; 3 ou plus : « Nom : » devant les invités.
@@ -160,7 +194,7 @@
     let blocs = []; try { blocs = Fichiers.presse(vus(rec), Number.isInteger(rec.journaliste) ? rec.journaliste : undefined).blocs; } catch (e) { /* aperçu sans texte */ }
     const nV = new Set(blocs.filter(b => !b.titre).map(b => b.s)).size;   // 3 personnes ou plus : « Nom : » devant les invités (comme le Word)
     const t = blocs.slice(0, 7).map(b => b.titre ? `<p class="wt">${esc(b.titre)}</p>` : `<p class="${b.q ? 'jq' : ''}">${nV >= 3 && !b.q && !b.suite ? `<span class="wnm">${esc(nomDe(b.s))} : </span>` : ''}${esc(majuscule(b.x.join(' ')))}</p>`).join('');
-    return `<div class="p16r-word"><div class="wpage"><div class="wd">${esc(date)}</div><h5>${esc(rec.meta[1])}</h5><div class="wh">${esc(ligneT)}</div>${r}${t}${blocs.length > 7 ? '<p style="color:#777;text-align:center">…</p>' : ''}</div></div>`; };
+    return `<div class="p16r-word"><div class="wpage"><div class="wd">${esc(date)}</div><h5>${esc(titreAffiche(rec))}</h5><div class="wh">${esc(ligneT)}</div>${r}${t}${blocs.length > 7 ? '<p style="color:#777;text-align:center">…</p>' : ''}</div></div>`; };
   const fenetres = {
     // P10/P11 : pas de titre ; « Envoyer le fichier d'interview » / « pour le retravailler sur mon ordinateur » ; « Obtenir un nouveau résumé » sans texte dessous ;
     // [Annuler] [Supprimer] côte à côte.
@@ -319,10 +353,16 @@
   P.voix = null; P.voixTour = 0;   // P.voix : { i, key, debut, fin } pendant l'écoute d'une voix
   const voixJoue = i => { const v = P.voix, a = Lecteur.audio; return !!v && v.i === i && !!a && !a.paused && Lecteur.key === v.key; };
   const ecouteVoix = (rec, g) => { const i = S.segs.indexOf(g); if (i < 0 || typeof g.start !== 'number' || !rec.parts || !rec.parts.length) return '';
-    const on = voixJoue(i); return `<button class="p16r-ecoute${on ? ' on' : ''}" data-act="p16Voix" data-i="${i}" aria-label="${on ? 'Arrêter l’écoute' : 'Écouter la voix'}" title="${on ? 'Arrêter l’écoute' : 'Écouter la voix'}">${on ? ic.pause : ic.play}</button>`; };
+    const on = voixJoue(i); return `<button class="p16r-ecoute${on ? ' on' : ''}" data-act="p16Voix" data-i="${i}" aria-label="${on ? 'Arrêter l’écoute' : 'Écouter la voix'}" title="${on ? 'Arrêter l’écoute' : 'Écouter la voix'}">${on ? ic.pause : ic.play}<span class="p16r-ecr" aria-hidden="true">${on ? 'Écoute…' : ECR.txt}</span></button>`; };
+  // 11 déc. 2026, soir (demande) : « Écouter » s'écrit lettre par lettre à côté du triangle vert, s'efface puis se réécrit, sans fin.
+  const ECR = { mot: 'Écouter', n: 0, sens: 1, pause: 0, txt: '' };
+  setInterval(() => { const L = document.querySelectorAll('.p16r-ecoute:not(.on) .p16r-ecr'); if (!L.length) return;
+    if (ECR.pause > 0) { ECR.pause--; return; } ECR.n += ECR.sens;
+    if (ECR.n >= ECR.mot.length) { ECR.n = ECR.mot.length; ECR.sens = -1; ECR.pause = 12; } else if (ECR.n <= 0) { ECR.n = 0; ECR.sens = 1; ECR.pause = 3; }
+    ECR.txt = ECR.mot.slice(0, ECR.n); L.forEach(s => { s.textContent = ECR.txt; }); }, 110);
   // Sans redessiner la page (un nom peut être en cours de saisie) : les boutons ▶︎/⏸ et celui du lecteur du haut suivent.
   const majVoix = () => { document.querySelectorAll('.p16r-ecoute').forEach(b => { const on = voixJoue(+b.dataset.i), t = on ? 'Arrêter l’écoute' : 'Écouter la voix';
-      if (b.classList.contains('on') === on) return; b.classList.toggle('on', on); b.innerHTML = on ? ic.pause : ic.play; b.setAttribute('aria-label', t); b.title = t; });
+      if (b.classList.contains('on') === on) return; b.classList.toggle('on', on); b.innerHTML = (on ? ic.pause : ic.play) + `<span class="p16r-ecr" aria-hidden="true">${on ? 'Écoute…' : ECR.txt}</span>`; b.setAttribute('aria-label', t); b.title = t; });
     const h = document.querySelector('.p16r-tete .p16lire'); if (h && P.voix) { h.innerHTML = ic.play; h.setAttribute('aria-label', 'Écouter l’enregistrement'); } };
   const arreteVoix = () => { const v = P.voix, a = Lecteur.audio; P.voix = null; P.voixTour++; if (v && a && Lecteur.key === v.key && !a.paused) a.pause(); majVoix(); };
   P.voixJoue = () => !!P.voix && !!Lecteur.audio && !Lecteur.audio.paused && Lecteur.key === P.voix.key;   // pour le lecteur du haut (moteur/p16.js)
@@ -357,9 +397,10 @@
 /* « Écouter la voix » : 32 px au toucher, sans grandir la ligne (marges négatives) */
 .p16r-qrow{display:flex;align-items:center;gap:2px;margin-bottom:3px;min-width:0}
 .p16r-vrow .p16r-qrow q{margin-bottom:0;flex:0 1 auto;min-width:0}
-.p16r-ecoute{flex:none;width:32px;height:32px;margin:-8px 0;border-radius:50%;display:grid;place-items:center;color:var(--rouge,#B0432B);background:transparent;cursor:pointer}
+.p16r-ecoute{flex:none;height:32px;min-width:32px;margin:-8px 0;padding:0 6px 0 4px;border-radius:16px;display:inline-flex;align-items:center;gap:4px;color:var(--sage,#2C6A4D);background:transparent;cursor:pointer;font-family:inherit;font-weight:600;font-size:13px;line-height:1}
+.p16r-ecr{display:inline-block;width:4.4em;text-align:left;white-space:nowrap;overflow:hidden}
 .p16r-ecoute .ic{width:15px;height:15px;fill:currentColor;stroke:currentColor}
-.p16r-ecoute:hover{background:#0000000d}.p16r-ecoute.on{background:var(--rouge-doux,#F3E0DB)}
+.p16r-ecoute:hover{background:#0000000d}.p16r-ecoute.on{background:#E3EFE8}
 /* 11 déc. 2026, soir (demande) : toute rangée du bas avec « ⋯ » : 3/4 pour le grand bouton, 1/4 pour « ⋯ » ; même écart (8 px) */
 div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .p16r-more{width:auto}
 .p16pied .plusrang{display:grid;grid-template-columns:3fr 1fr;gap:8px}.p16pied .plusrang .more{width:auto}
@@ -413,9 +454,21 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-doc .p16r-err{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
 .p16r-noms{background:var(--card);padding:10px 14px 12px;margin:10px 0;border-radius:16px;box-shadow:0 0 0 2px var(--gold-soft,#F8EDD3),0 8px 24px rgba(80,50,20,.06)}
 .p16r-nt{font-size:15px;color:var(--ink)}
-/* 11 déc. 2026 (demande) : « Valider les noms » = petit bouton vert à droite du titre (36 px) ; le titre passe sur 2 lignes s'il le faut */
-.p16r-ntrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.p16r-ntrow .p16r-nt{flex:1 1 auto;min-width:0;line-height:1.25}
-.p16r-btn.sage.p16r-valide{flex:none;width:auto;height:36px;min-height:36px;margin:0;padding:0 14px;border-radius:10px;font-size:14px;box-shadow:0 3px 8px rgba(44,106,77,.22)}
+/* 11 déc. 2026, soir (demandes) : iPhone = barre verte pleine largeur en bas du cadre, 44 px ; Mac = bouton presque carré à droite des
+   2 premières voix (hauteur : de la 1re citation au bas du 2e champ), centré entre « Journaliste » et le bord droit du cadre. */
+.p16r-btn.sage.p16r-valide-bas{height:44px;min-height:44px;margin-top:12px;border-radius:12px}
+.p16r-mac .p16r-duo{display:flex;align-items:stretch;margin-right:-14px}
+.p16r-mac .p16r-duo-g{flex:none;min-width:0}
+.p16r-mac .p16r-duo-d{flex:1 1 0;min-width:0;display:flex;justify-content:center;padding-top:8px}
+.p16r-btn.sage.p16r-valide{flex:none;width:112px;max-width:calc(100% - 16px);height:auto;min-height:0;margin:0;padding:6px 8px;border-radius:12px;font-size:15px;line-height:1.25;white-space:normal;text-align:center}
+/* les citations ne décident pas de la largeur : elles s'arrêtent au bout de « Journaliste » (points de suspension) */
+.p16r-mac .p16r-duo .p16r-qrow{width:0;min-width:100%}
+.p16r-mac .p16r-champj input{flex:0 1 230px;width:230px}
+/* 11 déc. 2026 (demande « vérifie tes polices ») : champs à 14 px (le texte courant) et 34 px de haut ; l'iPhone ne zoome pas dessus
+   (maximum-scale=1, ajouté seulement sur iPhone/iPad : prototype.html). */
+.p16r-noms .p16r-champj input,.p16r-noms .p16r-champj input::placeholder{font-size:14px}
+.p16r-noms .p16r-champj input{height:34px}
+.p16r-champj input.propose{font-style:italic;color:var(--mut);border-style:dashed}
 .p16r-noms-fiche{margin:4px 0 14px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .p16r-vrow{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
 .p16r-vcol{flex:1;min-width:0}

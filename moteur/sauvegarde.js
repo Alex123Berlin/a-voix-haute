@@ -1023,7 +1023,7 @@ Object.assign(Sauve, {
     // Garde : le texte ajouté par l'appli (en-tête) ne nomme aucun service ; ce que la personne a écrit (sujet, lieu, noms, texte) est mis de côté.
     let ajoute = text.intro; for (const v of rec.meta) if (v) ajoute = ajoute.split(v).join('');
     if (Sauve.SERVICES.test(ajoute)) throw new Error('l’en-tête du Word nommait un service : export annulé par sécurité');
-    return new File([Fichiers.docx(rec.meta[1], text.intro, text.segs, rec.names, date, rec.journaliste, rec.ai)], `${Sauve.base(rec, double)}_1-texte.docx`,
+    return new File([Fichiers.docx(typeof titreAffiche === 'function' ? titreAffiche(rec) : rec.meta[1], text.intro, text.segs, rec.names, date, rec.journaliste, rec.ai)], `${Sauve.base(rec, double)}_1-texte.docx`,
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   },
   async exportWord(rec) {

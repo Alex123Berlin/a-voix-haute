@@ -5,6 +5,9 @@
 <!-- Seules adresses que la page a le droit de joindre : Groq, ElevenLabs, Wikipédia (photo du lieu), jsdelivr et Hugging Face (outils et modèles). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://api.groq.com https://api.anthropic.com https://api.elevenlabs.io https://fr.wikipedia.org https://*.wikimedia.org https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 11 déc. 2026 : sur iPhone/iPad, un champ écrit en moins de 16 px fait zoomer Safari quand on le touche. « maximum-scale=1 », ajouté
+     seulement sur ces appareils, empêche ce zoom automatique ; le zoom à deux doigts reste possible (Safari l'autorise toujours). -->
+<script>if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){const v=document.querySelector('meta[name=viewport]');if(v&&!/maximum-scale/.test(v.content))v.content+=', maximum-scale=1'}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="À Voix Haute">
@@ -937,7 +940,8 @@ brand:()=>`${nav('settings')}<div class="scroll"><h2>Trois logos au choix</h2><p
 const CASES = [['Photo','<rect x="7" y="11" width="34" height="27" rx="4" fill="currentColor" fill-opacity=".16"/><circle cx="17" cy="20" r="3.500" fill="currentColor" stroke="none"/><path d="m8 34 10-9 7 6 6-6 9 8"/>'],
   ['Titre','<path d="M11 8h18l8 8v24H11z" fill="currentColor" fill-opacity=".16"/><path d="M29 8v8h8M17 23h14M17 30h9"/>'],
   ['Lieu','<path d="M24 41S11 29 11 20a13 13 0 0 1 26 0c0 9-13 21-13 21z" fill="currentColor" fill-opacity=".16"/><circle cx="24" cy="20" r="4" fill="currentColor" stroke="none"/>']]
-const caseDit = (d,n) => n==1&&!/^Interview du \d/.test(d[1])?d[1]:n==2&&!d[2].startsWith('À préciser')?d[2]:''
+const caseDit = (d,n) => n==1&&!/^Interview du \d/.test(d[1])&&!(d.auto!==undefined&&d[1]===d.auto)?d[1]:   // d.auto : titre par défaut « Interview – Nom » (moteur/p16-resultat.js)
+  n==2&&!d[2].startsWith('À préciser')?d[2]:''
 // La photo en service est la première de la bande (sinon son cadre serait hors de vue) ; en choisir une autre ne déplace plus rien.
 // La ligne `d` est refaite à chaque écriture : la case ouverte est retenue par le numéro de l'interview.
 const cleFiche = d => d.rec?d.rec.id:d

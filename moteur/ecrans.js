@@ -105,6 +105,52 @@ async function raisonCle(r) {
 // Une clé sans mention n'a jamais été vérifiée : « Activée, non testée » (4 déc. 2026, demande : testée en vert, non testée en orange).
 const etatCle = svc => !keyOf(svc) ? '' : (Reel.settings.cles || {})[svc] || 'attente';
 const noteCle = (svc, v) => { if (etatCle(svc) !== v) { Reel.settings.cles = { ...Reel.settings.cles, [svc]: v }; remember(); } };
+// 11 déc. 2026 (demande) : le temps transcrit avec chaque clé (ElevenLabs principale, ElevenLabs de secours, Groq), compté sur cet appareil.
+// La clé n'est jamais gardée ici : seulement son empreinte (un court calcul tiré de la clé, qui ne permet pas de la retrouver). Clé changée → compteur à zéro.
+// ElevenLabs : le crédit réel du compte est lu (GET /v1/user/subscription, gratuit, aucun son envoyé) au test de la clé et après une transcription ;
+// jamais tout seul à l'ouverture (règle : rien ne part seul). Groq n'a pas de solde : ses en-têtes de limite (x-ratelimit-*) sont gardés s'il les envoie.
+const USAGE = 'a-voix-haute.usage';
+const empreinte = k => { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+const moisIci = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1); };
+const Compte = {
+  lire() { try { return JSON.parse(localStorage.getItem(USAGE) || '{}') || {}; } catch (e) { return {}; } },
+  de(svc) { const k = keyOf(svc); if (!k) return null; const u = Compte.lire()[svc], fp = empreinte(k); return u && u.fp === fp ? u : { fp, sec: 0, mois: moisIci(), secMois: 0 }; },
+  pose(svc, u) { const t = Compte.lire(); t[svc] = u; try { localStorage.setItem(USAGE, JSON.stringify(t)); } catch (e) { /* sans mémoire */ } },
+  ajoute(svc, sec) { const u = Compte.de(svc); if (!u || !(sec > 0)) return; if (u.mois !== moisIci()) { u.mois = moisIci(); u.secMois = 0; } u.sec += sec; u.secMois += sec; Compte.pose(svc, u); },
+  limites(svc, r) { const h = {}; try { r.headers.forEach((v, n) => { if (/^x-ratelimit-/i.test(n)) h[n.toLowerCase()] = v; }); } catch (e) { return; }
+    if (!Object.keys(h).length) return; const u = Compte.de(svc); if (!u) return; u.lim = { ...h, at: Date.now() }; Compte.pose(svc, u); },
+  async credit(svc) {
+    const key = keyOf(svc); if (!key) return; let r = null;
+    try { r = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: ONLINE[svc].auth(key) }); } catch (e) { return; }
+    if (keyOf(svc) !== key) return; const u = Compte.de(svc); if (!u) return;
+    if (r.ok) { let j = {}; try { j = await r.json(); } catch (e) { return; }
+      if (typeof j.character_count !== 'number') return;
+      u.credit = { tier: String(j.tier || ''), used: j.character_count, limit: j.character_limit, reset: j.next_character_count_reset_unix || 0, at: Date.now() }; }
+    else if (r.status === 401 || r.status === 403) { let t = ''; try { t = await r.text(); } catch (e) { /* rien */ } u.credit = { non: /missing_permission/i.test(t) ? 'droits' : 'refus', at: Date.now() }; }
+    else return;
+    Compte.pose(svc, u); },
+  hm(s) { s = Math.round(s || 0); if (s < 60) return `${s} s`; const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; },
+  html(svc) {
+    if (!['scribe', 'scribe2', 'groq'].includes(svc)) return '';
+    const u = Compte.de(svc); if (!u) return '';
+    const nb = n => Number(n).toLocaleString('fr-FR'), jour = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }), heure = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const p = (x, mut) => `<p class="small${mut ? ' mut' : ''}" style="margin:6px 0 0;line-height:1.4">${x}</p>`;
+    let t = p(`<b>Temps transcrit avec cette clé :</b> ${Compte.hm(u.sec)}${u.sec ? ` (dont ${Compte.hm(u.mois === moisIci() ? u.secMois : 0)} ce mois-ci)` : ''}`) + p('Durée des sons envoyés avec cette clé, comptée sur cet appareil.', 1);
+    if (svc === 'groq') {
+      const l = u.lim, g = n => l && l[n];
+      const dans = v => String(v).replace(/(\d+(?:\.\d+)?)h/, '$1 h ').replace(/(\d+(?:\.\d+)?)m(?!s)/, '$1 min ').replace(/(\d+)(?:\.\d+)?s/, '$1 s').trim();
+      t += l && g('x-ratelimit-remaining-requests') != null
+        ? p(`<b>Limite Groq :</b> encore ${nb(g('x-ratelimit-remaining-requests'))} envoi${+g('x-ratelimit-remaining-requests') > 1 ? 's' : ''}${g('x-ratelimit-limit-requests') ? ` sur ${nb(g('x-ratelimit-limit-requests'))}` : ''}${g('x-ratelimit-reset-requests') ? `, compteur remis à zéro dans ${esc(dans(g('x-ratelimit-reset-requests')))}` : ''}.`) + p(`Dit par Groq lors de la dernière transcription (${heure(l.at)}).`, 1)
+        : p('Groq ne donne pas de solde. Sa limite s’affiche ici après une transcription, s’il l’indique.', 1);
+    } else {
+      const c = u.credit;
+      t += !c ? p(`<b>Crédit ElevenLabs :</b> ${touchez} « ${svc === 'scribe2' ? 'Tester la clé de secours' : 'Tester la clé'} » pour le lire.`, 1)
+        : c.non ? p(`<b>Crédit ElevenLabs :</b> ${c.non === 'droits' ? 'illisible avec cette clé (elle n’a pas le droit de lire le compte ; la transcription n’est pas gênée).' : 'ElevenLabs a refusé de le donner pour cette clé.'}`)
+        : p(`<b>Forfait :</b> ${esc(c.tier || '?')} · crédits utilisés ${nb(c.used)} / ${nb(c.limit)}${c.reset ? ` · renouvelé le ${jour(c.reset * 1000)}` : ''}`) + p(`Lu chez ElevenLabs le ${heure(c.at)}.`, 1);
+    }
+    return `<div class="usagecle" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">${t}</div>`;
+  }
+};
 // Ce que veut dire un refus. Le texte du service est en anglais : il n'est jamais montré.
 async function refus(svc, r) {
   let t = ''; try { t = JSON.stringify(await r.json()); } catch (e) { /* réponse sans texte */ }
@@ -133,6 +179,7 @@ async function testeCle(svc) {
   else if (non && non[0] === 'refus') { etat = 'refus'; dit(false, `${o.name} refuse cette clé. Copiez-la de nouveau, en entier, puis collez-la dans le cadre.`); }
   else dit(null, non ? `Votre clé est gardée, mais pas encore vérifiée : ${non[1]}` : `Votre clé est gardée, mais ${o.name} n’a pas pu la vérifier (code ${r.status}). Réessayez dans un moment.`);
   if (etat) noteCle(svc, etat);
+  if (r && corps && etat !== 'refus') { await Compte.credit(svc); if (keyOf(svc) !== key) return; }   // 11 déc. 2026 : le crédit réel du compte, lu au test (rien à l'ouverture)
   if (pageGauche() === 'settings') draw();   // 7 déc. 2026 : sur l'ordinateur, les Réglages peuvent être à gauche pendant qu'on agit à droite
 }
 // Où transcrire CETTE interview : le choix fait sur sa page, sinon celui des Réglages.
@@ -800,6 +847,9 @@ async function transcribeOnline(rec, svc, suite) {
         }
         if (r.ok) noteCle(svcCle, 'ok');
         const data = r.ok ? await r.json() : {};
+        // 11 déc. 2026 (demande) : la durée de ce son est ajoutée au compteur de la clé qui l'a transcrit ; Groq : ses limites, s'il les dit.
+        if (svc === 'groq') Compte.limites('groq', r);
+        if (r.ok) { Compte.ajoute(svcCle, (rec.parts[k].ms || 0) / 1000 || +data.duration || 0); (job.cles = job.cles || new Set()).add(svcCle); }
         // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
         const heard = String(data.language || data.language_code || '').toLowerCase();
         if (heard) detected = langueDe(heard);   // 8 déc. 2026, soir : la vraie langue (avant : tout ce qui n'était pas l'anglais devenait « français »)
@@ -830,6 +880,8 @@ async function transcribeOnline(rec, svc, suite) {
     }
     const took = (Date.now() - job.start) / 1000;
     stopJob();
+    // 11 déc. 2026 : après la transcription, le crédit ElevenLabs de la (ou des) clé(s) utilisée(s) est relu (appel gratuit, aucun son).
+    for (const c of job.cles || []) if (c !== 'groq') Compte.credit(c).then(() => { if (pageGauche() === 'settings') draw(); });
     rec.timing = `Dernière transcription : ${duree(took)} (en ligne, ${S0.name}).`;   // 8 déc. 2026 (demande, ligne 11) : même forme que la transcription sur l'ordinateur
     // B1 : comme pour la transcription sur l'appareil, la partie illisible manque, et c'est dit.
     // 9 déc. 2026 (relecture Fable v26, n° 8) : l'endroit dans l'enregistrement (« de 10:02 à 20:05 »), plus « la partie 2 ».
@@ -1280,14 +1332,24 @@ const cleSecours = () => { const svc = 'scribe2', k = keyOf(svc), etat = etatCle
   return `<div id="cle-secours" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><b>Clé de secours (facultative)</b><br><span class="etatcle ${etat}">${ETAT_CLE[etat] || 'Non activée'}</span><p class="small mut" style="margin:8px 0 10px">Une seconde clé ElevenLabs (par exemple d’un autre compte) : si la clé principale est refusée ou n’a plus de crédit, l’appli vous propose d’utiliser celle-ci.</p>${k && etat !== 'refus' ? (ask
       ? `<span class="small" style="display:block">Supprimer la clé de secours de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé de secours</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé de secours</button>`)
-    : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé de secours ici (${ONLINE[svc].hint})" aria-label="Clé de secours ElevenLabs" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé de secours</button>${dit}`}</div>`; };
+    : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé de secours ici (${ONLINE[svc].hint})" aria-label="Clé de secours ElevenLabs" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé de secours</button>${dit}`}${k ? Compte.html(svc) : ''}</div>`; };
+// 11 déc. 2026 (demande) : la pastille d'un service compte ses clés, accordée au nombre : « ✓ 1 clé activée et testée », « 2 clés activées, non testées »…
+// Pour ElevenLabs, la clé principale et la clé de secours ; une clé refusée est dite à part.
+const pastilleCles = svc => {
+  const etats = (svc === 'scribe' ? ['scribe', 'scribe2'] : [svc]).filter(c => keyOf(c)).map(etatCle), act = etats.filter(e => e !== 'refus'), n = act.length, ref = etats.length - n, att = act.filter(e => e === 'attente').length;
+  const refus = ref ? (n ? ` · ${ref} refusée` : ref > 1 ? `${ref} clés refusées` : 'Clé refusée') : '';
+  if (!n) return `<span class="etatcle ${ref ? 'refus' : ''}">${refus || 'Non activée'}</span>`;
+  const base = n > 1 ? `${n} clés activées` : '1 clé activée', s = n > 1 ? 's' : '';
+  const texte = !att ? `✓ ${base} et testée${s}` : att === n ? `${base}, non testée${s}` : `${base}, ${att} non testée`;
+  return `<span class="etatcle ${att ? 'attente' : 'ok'}">${texte}${refus}</span>`;
+};
 const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).filter(svc => svc !== 'claude' /* 11 déc. 2026 (P16) : plus de clé Claude */ && !ONLINE[svc].secours).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
-  return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="etatcle ${etat}">${{ ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' }[etat] || 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
+  return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br>${pastilleCles(svc)}</span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
   ${k && etat !== 'refus' ? (ask
       ? `<span class="small" style="display:block">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
-    : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
+    : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${k ? Compte.html(svc) : ''}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
 const APP_DATE = '9 décembre 2026, version 26';
 V.settings = () => {

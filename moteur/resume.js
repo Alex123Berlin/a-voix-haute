@@ -37,12 +37,20 @@
   R.cible = (rec, mode) => { const min = rec.ms > 0 ? rec.ms / 60000 : R.tours(rec).texte.split(/\s+/).length / 130;
     const mots = Math.max(150, Math.round(min / 25 * 450 / 50) * 50); return mode === 'local' ? Math.min(mots, 250) : mots; };
   const FORME = 'Réponds uniquement en JSON, sans texte autour, sous cette forme : {"sections": [{"titre": "…", "paragraphes": ["…", "…"]}], "citations": [{"texte": "…", "qui": "…"}]}';
-  const consigne = (rec, j, nom, mots) => {
+  // 11 déc. 2026 (demande) : dans la MÊME demande Groq (aucun appel en plus), le nom d’une personne interviewée qui se présente dans l’échange.
+  // Gardé seulement s’il est écrit dans la transcription (rien d’inventé) ; il ne sert que de PROPOSITION dans le champ du nom (p16-resultat.js).
+  const NOMS = `\n3. si une personne interviewée encore appelée « Interlocuteur N » dit clairement son nom dans l’échange (elle se présente, ou on l’appelle par son nom), ajoute au JSON "noms": [{"voix": "Interlocuteur N", "nom": "Prénom Nom"}], tel qu’écrit dans la transcription ; sinon "noms": [].`;
+  R.noms = (rec, liste) => { const { tours, j } = R.tours(rec), v = {}, tout = norme(tours.map(t => t.x).join(" "));
+    for (const x of Array.isArray(liste) ? liste : []) { const m = String(x && x.voix || "").match(/Interlocuteur (\d+)/), n = String(x && x.nom || "").replace(/\s+/g, " ").trim(), s = m ? +m[1] - 1 : -1;
+      if (s < 0 || s === j || v[s] || n.length < 2 || n.length > 60 || !tours.some(t => t.s === s) || (rec.names && rec.names[s] && !/^Interlocuteur/.test(rec.names[s]))) continue;
+      if (n.split(" ").every(w => tout.includes(norme(w)))) v[s] = n; }
+    return v; };
+  const consigne = (rec, j, nom, mots, noms) => {
     const voix = [...new Set((rec.segs || []).filter(g => !g.hors).map(g => g.s))].filter(s => s !== j).map(nom);
     return `Voici la transcription d’une interview${j !== null ? ` menée par le journaliste ${nom(j)}` : ''}. Personnes interviewées : ${voix.join(', ') || 'inconnues'}.
 Écris en français :
 1. un résumé d’environ ${mots} mots, factuel, sans rien inventer, organisé en sections : chacune a un titre court et un ou plusieurs paragraphes rédigés (pas de listes à puces) ;
-2. les 3 citations les plus fortes des personnes interviewées (pas les questions du journaliste), recopiées MOT POUR MOT depuis la transcription, sans rien changer, avec le nom de la personne.
+2. les 3 citations les plus fortes des personnes interviewées (pas les questions du journaliste), recopiées MOT POUR MOT depuis la transcription, sans rien changer, avec le nom de la personne.${noms ? NOMS : ""}
 ${FORME}`;
   };
   const SYNTHESE = mots => `Voici les résumés partiels, dans l’ordre, des morceaux successifs d’une même interview, suivis de citations candidates. Écris le résumé d’ensemble, d’environ ${mots} mots, organisé en sections (un titre court et un ou plusieurs paragraphes rédigés chacune), et choisis les 3 citations les plus fortes parmi les candidates, sans changer un mot. ${FORME}`;
@@ -63,8 +71,8 @@ ${FORME}`;
     try { const d = JSON.parse(a >= 0 ? t.slice(a, b + 1) : t);
       const sections = (Array.isArray(d.sections) ? d.sections : []).map(x => ({ titre: String(x && x.titre || '').trim(), paragraphes: (Array.isArray(x && x.paragraphes) ? x.paragraphes : [x && (x.paragraphes || x.texte || x.text)]).map(p => String(p || '').trim()).filter(Boolean) })).filter(x => x.paragraphes.length);
       if (!sections.length && d.resume) sections.push({ titre: '', paragraphes: [String(d.resume).trim()] });
-      return { sections, resume: R.texte(sections), citations: (Array.isArray(d.citations) ? d.citations : []).map(c => typeof c === 'string' ? { texte: c } : { texte: String(c && (c.texte || c.text || c.citation) || ''), qui: String(c && (c.qui || c.who || c.nom) || '') }) }; }
-    catch (e) { const x = t.replace(/[{}"]/g, '').trim(); return { sections: x ? [{ titre: '', paragraphes: [x] }] : [], resume: x, citations: [] }; } };
+      return { sections, resume: R.texte(sections), citations: (Array.isArray(d.citations) ? d.citations : []).map(c => typeof c === 'string' ? { texte: c } : { texte: String(c && (c.texte || c.text || c.citation) || ''), qui: String(c && (c.qui || c.who || c.nom) || '') }), noms: Array.isArray(d.noms) ? d.noms : [] }; }
+    catch (e) { const x = t.replace(/[{}"]/g, '').trim(); return { sections: x ? [{ titre: '', paragraphes: [x] }] : [], resume: x, citations: [], noms: [] }; } };
   const norme = s => String(s).normalize('NFC').toLowerCase().replace(/[’‘`ʼ]/g, '\'').replace(/[«»“”"]/g, ' ').replace(/[  \s]+/g, ' ').trim();
   const bords = s => s.replace(/^[\s.,;:!?…—–-]+|[\s,;:…—–-]+$/g, '').trim();
   // Chaque citation doit se trouver telle quelle dans le texte (hors passages écartés) ; sinon elle est retirée.
@@ -137,11 +145,11 @@ ${FORME}`;
     : Promise.all(prompts.map(p => enLigne(mode, p, signal)));
 
   R.fait = async (rec, mode, signal) => {
-    const { texte, j, nom } = R.tours(rec), mots = R.cible(rec, mode), tete = consigne(rec, j, nom, mode === 'local' ? 120 : mode === 'groq' ? 200 : Math.max(150, Math.round(mots / 2)));
+    const { texte, j, nom } = R.tours(rec), mots = R.cible(rec, mode), tete = consigne(rec, j, nom, mode === "local" ? 120 : mode === "groq" ? 200 : Math.max(150, Math.round(mots / 2)), mode === "groq");
     if (!texte.trim()) throw Erreur('Le texte est vide : rien à résumer.');
     const bouts = morceaux(texte, LIMITE[mode]);
     let rep;
-    if (bouts.length === 1) rep = R.lit((await demande(mode, [`${consigne(rec, j, nom, mots)}\n\nTranscription :\n${texte}`], signal))[0]);
+    if (bouts.length === 1) rep = R.lit((await demande(mode, [`${consigne(rec, j, nom, mots, mode === "groq")}\n\nTranscription :\n${texte}`], signal))[0]);
     else {
       if (R.enCours) { R.enCours.etape = `Texte long : résumé en ${bouts.length} morceaux, puis synthèse…`; R.maj(); }
       const parts = (await demande(mode, bouts.map((b, k) => `${tete}\n\nCeci est le morceau ${k + 1} sur ${bouts.length} de la transcription :\n${b}`), signal)).map(R.lit);
@@ -149,10 +157,12 @@ ${FORME}`;
       if (R.enCours) { R.enCours.etape0 = R.enCours.etape = 'Synthèse des morceaux…'; R.maj(); }
       rep = R.lit((await demande(mode, [`${SYNTHESE(mots)}\n\nRésumés partiels :\n${parts.map((p, k) => `${k + 1}. ${p.resume.replace(/\n+/g, ' ')}`).join('\n')}\n\nCitations candidates :\n${R.lignes(cand) || '(aucune)'}`], signal))[0]);
       if (!rep.citations.length) rep.citations = cand;
+      rep.noms = parts.flatMap(p => p.noms || []);
     }
     if (!rep.sections.length) throw Erreur('La réponse ne contenait pas de résumé. Réessayez, ou choisissez un autre mode.');
     const model = mode === 'groq' ? GROQ_MODELE : mode === 'claude' ? CLAUDE_MODELE : APPAREIL_MODELE.split('/').pop(), at = Date.now();
     rec.ai = { ...(rec.ai || {}), resume: { text: rep.resume, sections: rep.sections, model, at }, citations: { text: R.lignes(R.verifie(rec, rep.citations)), model, at } };
+    if (mode === "groq") { const v = R.noms(rec, rep.noms); if (Object.keys(v).length) rec.ai.noms = { v, model, at }; else delete rec.ai.noms; }
     return rec;
   };
 

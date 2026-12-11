@@ -136,7 +136,7 @@
   const enCoursR = rec => !!(Resume.enCours && Resume.enCours.id === rec.id);
   P.attend = rec => enCoursT(rec) || enCoursR(rec) || !!P.enchaine[rec.id];
   const pageAttente = rec => {
-    const d = DATA[S.cur], e2 = !enCoursT(rec) && rec.segs.length > 0, t = P.tSvc(rec), r = P.enchaine[rec.id] || (Resume.enCours && Resume.enCours.mode) || P.rSvc(rec);
+    const d = DATA[S.cur], e2 = !enCoursT(rec) && rec.segs.length > 0, t = enCoursT(rec) && rec.partial && NOM_T[rec.partial.model] ? rec.partial.model : P.tSvc(rec), r = P.enchaine[rec.id] || (Resume.enCours && Resume.enCours.mode) || P.rSvc(rec);
     const nomT = ONLINE[t] ? NOM_T[t] : NOM_T[t], nomR = NOM_R[r] || r;
     const etape = e2 ? (Resume.enCours && Resume.enCours.etape) || 'Résumé en cours…' : Reel.job ? Reel.job.step : '';
     const fait = rec.partial && rec.parts.length ? Math.min(1, (rec.partial.part || 0) / rec.parts.length) : 0, pc = e2 ? 75 : Math.round(8 + fait * 42);
@@ -216,7 +216,9 @@
     draw(); };
   { const avant = draw; draw = (...a) => {
     // Pendant « Transcrire et résumer », l’interview reste sur l’écran d’attente jusqu’au résumé (le moteur rouvre sinon la page du texte).
-    const rec = current(); if (rec && P.attente[rec.id]) { if (S.screen === 'text') S.screen = 'process'; if (S.droite === 'text') S.droite = 'process'; }
+    // 11 déc. 2026 (demande) : de même pendant TOUTE transcription ou tout résumé de l'interview ouverte (Retranscrire, Résumer, reprise…),
+    // sur l'iPhone comme sur le Mac : l'écran d'attente P16, jamais l'ancienne page du texte avec son cadre « Envoi à … ».
+    const rec = current(); if (rec && (P.attente[rec.id] || enCoursT(rec) || enCoursR(rec))) { if (S.screen === 'text') S.screen = 'process'; if (S.droite === 'text') S.droite = 'process'; }
     avant(...a); if (Object.keys(P.enchaine).length) setTimeout(suite, 0); }; }
   setInterval(() => { if (Object.keys(P.enchaine).length) suite(); }, 1000);
 
