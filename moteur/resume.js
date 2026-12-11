@@ -99,7 +99,7 @@ ${FORME}`;
     // 11 déc. 2026 : Groq répond 403 « model_permission_blocked_project » quand le PROJET Groq n'autorise que la transcription.
     // La clé est bonne (la transcription marche) : ne pas la marquer refusée, dire où l'autoriser.
     if (r.status === 403 && svc === 'groq' && /model_permission_blocked|blocked at the (project|organization) level/i.test(corps))
-      throw Erreur(`Votre clé Groq est bonne (elle sert à la transcription), mais votre projet Groq n’autorise pas le modèle du résumé. Sur console.groq.com, ouvrez Settings › Limits et autorisez « ${GROQ_MODELE} », ou créez un nouveau projet avec une nouvelle clé.`);
+      throw Erreur(`Votre clé Groq est bonne (elle sert à la transcription), mais votre projet Groq n’autorise pas le modèle du résumé. Sur console.groq.com, dans Settings › Limits, autorisez « ${GROQ_MODELE} » ET « whisper-large-v3 » (ou retirez les restrictions) : d’abord pour l’organisation, puis pour le projet.`);
     if (r.status === 401 || r.status === 403) { noteCle(svc, 'refus'); throw Erreur(`${n} refuse la clé : collez-la de nouveau, en entier, dans les Réglages.`, true); }
     if (r.status === 413 && svc === 'groq') throw Erreur('Groq refuse une demande trop grosse pour son offre gratuite. Essayez « Sur cet appareil ».');
     if (r.status === 413 || /context_length|too long|too many tokens|maximum context/i.test(corps)) throw Erreur(`Le texte est trop long pour ${n}, même par morceaux. Essayez « Sur cet appareil ».`);

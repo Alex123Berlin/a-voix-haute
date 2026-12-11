@@ -58,10 +58,36 @@
       P.onde[rec.id] = pics.map(v => v / max);
     } catch (e) { P.onde[rec.id] = null; }
     P.ondeEnCours[rec.id] = false;
-    const svg = document.querySelector(`.p16apres svg.onde[data-id="${rec.id}"]`); if (svg) svg.outerHTML = onde(rec);
+    const z = document.querySelector(`.p16apres .ondelec[data-id="${rec.id}"]`); if (z) z.outerHTML = onde(rec);
   }
-  const onde = rec => { const h = P.onde[rec.id];
-    return `<svg class="onde" data-id="${rec.id}" viewBox="0 0 360 24" preserveAspectRatio="none" role="img" aria-label="Variations sonores de l’interview">${Array.from({ length: N_BARRES }, (_, k) => { const v = h ? 2 + Math.round(h[k] * 20) : 2; return `<rect x="${k * 4}" y="${12 - v / 2}" width="2.2" height="${v}" rx="1"/>`; }).join('')}</svg>`; };
+  // 11 déc. 2026 (demande) : la forme d'onde reste telle quelle ; s'y ajoutent un bouton ▶︎/⏸ (le geste « play » de l'appli, Lecteur)
+  // et un curseur posé sur l'onde : toucher ou glisser place la lecture, sur toute la durée (toutes les parties). La partie déjà jouée
+  // est en rouge. La position passe par la barre cachée #seek de l'appli (moteur/ecrans.js), qui sait changer de partie.
+  const barres = h => Array.from({ length: N_BARRES }, (_, k) => { const v = h ? 2 + Math.round(h[k] * 20) : 2; return `<rect x="${k * 4}" y="${12 - v / 2}" width="2.2" height="${v}" rx="1"/>`; }).join('');
+  const totalDe = rec => rec.parts.reduce((s, p) => s + (p.ms || 0), 0) / 1000;
+  const onde = rec => { const b = barres(P.onde[rec.id]);
+    const part = Reel.part && Reel.part.id === rec.id ? Reel.part.k : 0, off = Reel.debut(rec, part), tot = totalDe(rec);
+    const a = Lecteur.key === rec.id + '/' + part ? Lecteur.audio : null, at = Math.min(tot, (a ? a.currentTime : 0) + off), joue = !!a && !a.paused;
+    const pc = tot ? at / tot * 100 : 0, lit = rec.parts && rec.parts.length;
+    return `<div class="ondelec" data-id="${rec.id}" style="--p:${pc.toFixed(2)}%">${lit ? `<button class="p16lire" data-act="play" aria-label="${joue ? 'Mettre en pause' : 'Écouter l’enregistrement'}">${joue ? ic.pause : ic.play}</button>` : ''}<div class="ondezone"${lit ? ` role="slider" tabindex="0" aria-label="Position dans l’enregistrement" aria-valuemin="0" aria-valuemax="${Math.round(tot)}" aria-valuenow="${Math.round(at)}" aria-valuetext="${mmss(at)} sur ${mmss(tot)}"` : ''}><svg class="onde" viewBox="0 0 360 24" preserveAspectRatio="none" role="img" aria-label="Variations sonores de l’interview">${b}</svg><svg class="onde jouee" viewBox="0 0 360 24" preserveAspectRatio="none" aria-hidden="true">${b}</svg>${lit ? '<i class="curseur" aria-hidden="true"></i>' : ''}</div>${lit ? `<input id="seek" type="range" hidden min="0" max="${tot.toFixed(1)}" step="0.1" value="${at}" data-off="${off}" tabindex="-1" aria-hidden="true"><span id="pos" hidden></span>` : ''}</div>`; };
+  // Pendant la lecture : la partie jouée, le curseur et le bouton suivent (Lecteur.onChange, appelé par le son).
+  const majOnde = () => { const z = document.querySelector('.p16apres .ondelec'), seek = document.getElementById('seek'); if (!z || !seek) return;
+    const tot = +seek.max, at = Math.min(tot, +seek.value), b = z.querySelector('.p16lire'), r = z.querySelector('.ondezone'), a = Lecteur.audio, joue = !!a && !a.paused && Lecteur.key.startsWith(z.dataset.id + '/');
+    z.style.setProperty('--p', (tot ? at / tot * 100 : 0).toFixed(2) + '%');
+    if (r) { r.setAttribute('aria-valuenow', Math.round(at)); r.setAttribute('aria-valuetext', `${mmss(at)} sur ${mmss(tot)}`); }
+    if (b) b.setAttribute('aria-label', joue ? 'Mettre en pause' : 'Écouter l’enregistrement'); };
+  { const avant = Lecteur.onChange; Lecteur.onChange = (...x) => { avant(...x); majOnde(); }; }
+  // Toucher / glisser (doigt ou souris) sur l'onde : la valeur est posée dans #seek, puis l'appli fait le reste (événement « input »).
+  const place = (z, t) => { const seek = document.getElementById('seek'); if (!seek) return; seek.value = Math.max(0, Math.min(+seek.max, t)); majOnde(); seek.dispatchEvent(new Event('input', { bubbles: true })); };
+  const placeX = (z, x) => { const r = z.getBoundingClientRect(), seek = document.getElementById('seek'); if (!seek || !r.width) return; place(z, Math.max(0, Math.min(1, (x - r.left) / r.width)) * +seek.max); };
+  let glisse = null;
+  document.addEventListener('pointerdown', e => { const z = e.target.closest && e.target.closest('.p16apres .ondezone[role="slider"]'); if (!z || e.button > 0) return;
+    e.preventDefault(); glisse = { z, id: e.pointerId }; try { z.setPointerCapture(e.pointerId); } catch (_) {} placeX(z, e.clientX); });
+  document.addEventListener('pointermove', e => { if (glisse && e.pointerId === glisse.id && glisse.z.isConnected) placeX(glisse.z, e.clientX); });
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => { if (glisse && e.pointerId === glisse.id) glisse = null; });
+  document.addEventListener('keydown', e => { const z = e.target.closest && e.target.closest('.p16apres .ondezone[role="slider"]'), seek = document.getElementById('seek'); if (!z || !seek) return;
+    const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]; if (d === undefined && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault(); place(z, e.key === 'Home' ? 0 : e.key === 'End' ? +seek.max : +seek.value + d); });
 
   // ---------- « Prêt pour la transcription » ----------
   const titreDe = rec => (DATA[S.cur] && DATA[S.cur][1]) || titreAuto(rec.id);

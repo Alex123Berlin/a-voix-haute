@@ -499,6 +499,16 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 .compact .crayon{color:var(--mut);flex:none}
 .compact input{flex:1;min-width:0;height:40px;border:0;border-bottom:1.5px dashed var(--line);background:none;font-size:15px;font-weight:650;outline:0;padding:0 2px;color:var(--ink)}.compact input:focus{border-bottom-color:var(--rouge)}
 .compact .onde{display:block;width:100%;height:24px;margin-top:6px;fill:#B9A99A}
+/* 11 déc. 2026 (demande) : bouton ▶︎/⏸ et curseur sur l'onde ; la partie déjà jouée en rouge (moteur/p16.js, onde) */
+.compact .ondelec{display:flex;align-items:center;gap:8px;margin-top:4px}
+.compact .p16lire{flex:none;width:28px;height:28px;min-height:0;padding:0;border-radius:50%;background:var(--rouge-doux);color:var(--rouge);display:grid;place-items:center}
+.compact .p16lire svg{width:15px;height:15px}.compact .p16lire:active{background:var(--rouge-ombre)}
+.compact .ondezone{position:relative;flex:1;min-width:0;height:26px;display:flex;align-items:center;touch-action:none;-webkit-user-select:none;user-select:none}
+.compact .ondezone[role="slider"]{cursor:pointer}.compact .ondezone:focus-visible{outline:2px solid var(--rouge);outline-offset:2px;border-radius:3px}
+.compact .ondezone .onde{margin-top:0}
+.compact .ondezone .jouee{position:absolute;left:0;top:1px;fill:var(--rouge);clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);pointer-events:none}
+.compact .curseur{position:absolute;top:1px;bottom:1px;left:var(--p,0%);width:2px;margin-left:-1px;border-radius:1px;background:var(--rouge);pointer-events:none}
+.compact .curseur::before{content:"";position:absolute;left:50%;top:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--rouge)}
 .what.obtenir{display:flex;flex-direction:column;gap:10px;margin:4px 0 6px}
 .what.obtenir div{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:1.35;color:var(--ink)}
 .what.obtenir .ico{flex:none;color:var(--rouge);width:22px;height:22px;margin-top:1px}
