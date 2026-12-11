@@ -49,12 +49,13 @@
   // Personne n'est journaliste (-1) : chacun est nommé. Pas de puces. Passages consécutifs de la même voix réunis ; chapitres = intertitres.
   const transcription = (rec, q) => {
     const J = journaliste(rec), n = voix(rec).length, mk = x => marked(x, q);
-    const verif = J >= 0 ? `<div class="p16r-verif"><span>Les questions du journaliste sont <b>en gras</b>. C’est bien ça ?</span><button data-act="p16Jour">Changer</button></div>`
-      : `<div class="p16r-verif"><span>Personne n’est journaliste : <b>aucun gras</b>.</span><button data-act="p16Jour">Changer</button></div>`;
+    // 11 déc. 2026 (demande) : plus de bandeau « … en gras / Personne n'est journaliste… Changer ». À la place : un double-clic (double toucher
+    // sur l'iPhone) sur un passage, à tout moment. Passage en gras → plus personne en gras ; passage d'une autre voix → cette voix devient le journaliste.
+    const verif = '';
     const date = new Date(rec.id).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
     let h = '', bloc = null;
     const ferme = () => { if (!bloc) return; const gras = bloc.s === J, nom = !gras && n >= 3;   // 11 déc. : 2 personnes = aucun nom, même sans journaliste
-      h += `<p class="${gras ? 'jq' : 'ra'}">${nom ? `<span class="nm">${esc(nomDe(bloc.s))} : </span>` : ''}${bloc.x.join(' ')}</p>`; bloc = null; };
+      h += `<p class="${gras ? 'jq' : 'ra'}" data-p16s="${bloc.s}">${nom ? `<span class="nm">${esc(nomDe(bloc.s))} : </span>` : ''}${bloc.x.join(' ')}</p>`; bloc = null; };
     S.segs.forEach((g, i) => { if (g.hors || typeof g.x !== 'string' || !g.x.trim()) return;
       if (g.ch) { ferme(); h += `<h4>${esc(g.ch)}</h4>`; }
       if (bloc && bloc.s !== g.s) ferme();
@@ -238,6 +239,15 @@
       return true;
     };
   }
+  // 11 déc. 2026 (demande) : double-clic / double toucher sur un passage de la transcription = changer qui est le journaliste (en gras).
+  // Deux touchers à moins de 400 ms sur le même passage (le « dblclick » n'est pas fiable sur l'iPhone). Rien d'autre ne change dans le texte.
+  { let dernier = null;
+    document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('.p16r-art p[data-p16s]'); if (!p || e.target.closest('button')) { dernier = null; return; }
+      const rec = rec0(); if (!rec || !notre(rec)) return;
+      const t = Date.now(), cle = [...document.querySelectorAll('.p16r-art p[data-p16s]')].indexOf(p); if (!dernier || dernier.cle !== cle || t - dernier.t > 400) { dernier = { cle, t }; return; }
+      dernier = null; const s = +p.dataset.p16s, J = journaliste(rec);
+      rec.journaliste = J === s ? -1 : s; try { const sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (x) { /* rien */ }
+      Reel.sync().catch(fail); draw(); dit(J === s ? 'Plus personne en gras' : 'Journaliste changé'); }); }
   // Les noms tapés valent partout dès que le champ est quitté ; les initiales suivent la frappe.
   document.addEventListener('input', e => { const f = e.target; if (!f.dataset || f.dataset.p16v === undefined) return; f.classList.toggle('vide', !f.value.trim());
     const av = f.closest('.p16r-vrow') && f.closest('.p16r-vrow').querySelector('.p16r-av'); if (av) av.textContent = initiales(f.value.trim() || f.dataset.p16avant || '?'); });
