@@ -52,7 +52,6 @@
     // 11 déc. 2026 (demande) : plus de bandeau « … en gras / Personne n'est journaliste… Changer ». À la place : un double-clic (double toucher
     // sur l'iPhone) sur un passage, à tout moment. Passage en gras → plus personne en gras ; passage d'une autre voix → cette voix devient le journaliste.
     const verif = '';
-    const date = new Date(rec.id).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
     let h = '', bloc = null;
     const ferme = () => { if (!bloc) return; const gras = bloc.s === J, nom = !gras && n >= 3;   // 11 déc. : 2 personnes = aucun nom, même sans journaliste
       h += `<p class="${gras ? 'jq' : 'ra'}" data-p16s="${bloc.s}">${nom ? `<span class="nm">${esc(nomDe(bloc.s))} : </span>` : ''}${bloc.x.join(' ')}</p>`; bloc = null; };
@@ -62,7 +61,7 @@
       if (!bloc) bloc = { s: g.s, x: [] };
       bloc.x.push(mk(ouvreParole(S.segs, i) ? majuscule(g.x.trim()) : g.x.trim()) + (g.fr ? ` <span class="tr">${mk(g.fr)}</span>` : '')); });
     ferme();
-    return `<article class="p16r-doc">${verif}<div class="p16r-art"><p class="chapo">Entretien du ${date}${rec.ms > 0 ? ' · ' + esc(short(rec.ms)) : ''}.</p>${h}</div></article>`;
+    return `<article class="p16r-doc">${verif}<div class="p16r-art">${h}</div></article>`;
   };
 
   // ---------- Onglet « Résumé » ----------
