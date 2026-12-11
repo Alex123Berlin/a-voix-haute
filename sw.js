@@ -5,7 +5,7 @@
 // Wikipédia ou aux modèles ne passent jamais par ici.
 // VERSION change dès qu'un seul fichier change. Chaque fichier est comparé à son empreinte : si l'envoi sur GitHub est
 // incomplet ou en retard, la nouvelle version n'est pas installée et l'ancienne continue de marcher.
-const VERSION = '6cbe6954a6', FILES = {
+const VERSION = 'c8d7f23ad5', FILES = {
  "index.html": "9afa3b251d9dcf1b50d0e129f049bd457c0cbb14884e6cdd92a3e796d9feacc3",
  "manifest.webmanifest": "277f342fc663cf3c774392e5e9a105d0dd4effd05d60ce99aee44577aadcbd03",
  "icone-180.png": "5cbe14cd4bf4d8497de5ea730f87ada2a6278d0af31d8c321d17980007e73c77",
@@ -14,11 +14,11 @@ const VERSION = '6cbe6954a6', FILES = {
  "moteur/citations.js": "bef97a87de47ca9b7938e7f1c11597265d3d7e5691cc6e1bf7f3cd0d917f562f",
  "moteur/moteur.js": "156690275d7160fd086a81f967012169a2422aeec0c205f687fbcb0b2350b383",
  "moteur/sauvegarde.js": "8ed5093528a0464582eee45a01e65acc70d75d74b1608ed11e26f34baba258bf",
- "moteur/ecrans.js": "e717760c55a9f15bc1104ce7b3b303ef7ddeb0293f22c2ec4ddab3bee0cadefd",
+ "moteur/ecrans.js": "840385d62aac3a2d4833f54272850a7be5b2f7fe08117a4d44c759e9e4b3c249",
  "moteur/voix.js": "709a41bc8020bb363fdf794c0a8df57f162540313b8c5a0d5fb04412c45e80c0",
  "moteur/resume.js": "0fa30dc288721e224f1ca834dc1febcf5a19585e855657cdbc8d1d689e917737",
- "moteur/p16.js": "64972aeede86bf7fc68b4d8b7281942835979089759c04748117c62a2381cc45",
- "moteur/p16-resultat.js": "cd9939afd82929f957946bb20a8cb0c07b929c8df5fca433b16f0d023997e6e2",
+ "moteur/p16.js": "ec773fdb58ab0e9338cfb42b89b0968e4ef7ee85b3cb2e907a6c1fe55d394e59",
+ "moteur/p16-resultat.js": "548727ac427df68a99f59514c5b3b5b31de6cabe3ff301247e17008dcbb6e0d8",
  "moteur/ia.worker.js": "06213155e29cc2fe61674efa8801bb4f239ec2fbaa93079c51a5bbf35f490136",
  "moteur/tic.worker.js": "fac4a96f1bc3d6e2c40b020d8be1432d33743a1616c2db469441c65b1acfe85b",
  "photos/0.jpg": "b5c6c6ef062fe1b6342599033039c6a40048715b5b0652d83130908fa4cfc7e7",

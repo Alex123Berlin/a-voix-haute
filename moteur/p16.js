@@ -172,7 +172,7 @@
   // ---------- La fenêtre « ⋯ » des modèles, en accordéon ----------
   const ligne = (kind, id, titre, desc, choisi, suggere) => {
     if (kind === 't' && P.bientot(id)) return `<button class="row bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${titre}</b>${P.BIENTOT}<span class="d">${desc}</span></span></button>`;
-    const cle = ONLINE[id] && !keyOf(id) ? `<span class="d" style="color:var(--warn)">🔑 ${ONLINE[id].faut}</span>` : '';
+    const cle = ONLINE[id] && !aCle(id) ? `<span class="d" style="color:var(--warn)">🔑 ${ONLINE[id].faut}</span>` : '';
     const why = id === suggere ? (kind === 't' ? P.pourquoiT(id) : P.pourquoiR()) : '';
     return `<button class="row ${choisi === id ? 'sel' : ''}" data-act="p16${kind}" data-v="${id}" aria-pressed="${choisi === id}"><span class="radio"></span><span style="flex:1"><b>${titre}</b><span class="d">${desc}</span>${cle}${why ? `<span class="pourquoi">${why}</span>` : ''}</span></button>`;
   };
@@ -194,7 +194,7 @@
     const t = P.tSvc(rec), r = P.rSvc(rec);
     rec.where = t;
     if (t === 'computer') { await Base.save(rec).catch(fail); S.sheet = { t: 'later' }; return draw(); }   // iPhone : la marche à suivre existante (AirDrop vers le Mac)
-    for (const svc of [t, r]) if (ONLINE[svc] && !keyOf(svc)) { S.sheet = { t: 'nokey', svc }; return draw(); }
+    for (const svc of [t, r]) if (ONLINE[svc] && !aCle(svc)) { S.sheet = { t: 'nokey', svc }; return draw(); }
     P.enchaine[rec.id] = r; P.attente[rec.id] = true; S.choix = null; S.copie = 0; S.sheet = null;
     draw();
     P.part = P.part || {}; P.part[rec.id] = true;   // tant que transcribe() n’a pas rendu la main, le texte n’est pas encore posé

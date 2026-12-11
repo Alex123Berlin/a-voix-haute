@@ -61,8 +61,46 @@ const ONLINE = {
     steps: ['Ouvrez <a class="textlink" href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a> et créez un compte.', 'Ouvrez votre profil, puis « API Keys » et « Create API Key ». Si des permissions sont demandées, autorisez « Speech to Text ».', 'Copiez la clé affichée : elle commence par « sk_ » et n’est montrée qu’une fois.', `Collez-la ci-dessous, puis ${touchez} « Enregistrer la clé » : l’appli la vérifie aussitôt${AVION_OFF}.`, 'Dans votre compte ElevenLabs, ouvrez « Data use » et désactivez l’entraînement sur vos données.'],
     auth: key => ({ 'xi-api-key': key }), check: 'https://api.elevenlabs.io/v1/speech-to-text' }
 };
+// 11 déc. 2026 (demande) : une clé ElevenLabs de secours, facultative, gardée comme la première (même mémoire de l'appareil).
+// Si la clé principale est refusée ou à court de crédit, l'appli demande (Oui / Non) avant de refaire le même envoi avec celle-ci.
+ONLINE.scribe2 = { ...ONLINE.scribe, store: 'a-voix-haute.eleven2', secours: true };
 const keyOf = svc => { try { return (localStorage.getItem(ONLINE[svc].store) || '').trim(); } catch (e) { return ''; } };
 const groqKey = () => keyOf('groq');
+// Un service est utilisable s'il a une clé ; pour ElevenLabs, la clé de secours suffit.
+const aCle = svc => !!keyOf(svc) || (svc === 'scribe' && !!keyOf('scribe2'));
+// Ce refus vient-il de la clé (refusée, droits, crédit épuisé) ? Alors la clé de secours peut servir. Rend la raison en clair, sinon ''.
+// Pas pour une panne, un réseau coupé ou un son refusé (400, 422, 413…). Le texte du service est lu sur une copie : il reste lisible ensuite.
+// La question « utiliser la 2e clé ? » : posée en bas de l'écran, juste au-dessus des boutons du bas. Rend true (Oui) ou false (Non).
+// Arrêter la transcription vaut Non. Le texte ne contient jamais la clé.
+const demandeCle = (job, texte) => new Promise(res => {
+  const fin = v => { if (Reel.demandeCle && Reel.demandeCle.fin === fin) { Reel.demandeCle = null; placeDemandeCle(); res(v); } };
+  Reel.demandeCle = { texte, fin };
+  job.abort.signal.addEventListener('abort', () => fin(false));
+  placeDemandeCle();
+});
+function placeDemandeCle() {
+  let d = document.getElementById('demande-cle'); const q = Reel.demandeCle;
+  if (!q) { if (d) d.remove(); return; }
+  if (!d) { d = document.createElement('div'); d.id = 'demande-cle'; d.setAttribute('aria-live', 'assertive'); document.body.appendChild(d);
+    d.style.cssText = 'position:fixed;z-index:60;box-sizing:border-box;padding:14px 16px;border-radius:14px;background:var(--card,#fff);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.18);font-size:15px'; }
+  // Une question (Oui / Non), ou une simple information après coup (OK).
+  if (d.dataset.t !== q.texte) { d.dataset.t = q.texte; d.setAttribute('role', q.info ? 'status' : 'alertdialog');
+    d.innerHTML = `<p style="margin:0 0 10px;font-weight:600;line-height:1.35">${esc(q.texte)}</p><span style="display:flex;gap:8px">${q.info ? '<button class="btn" data-act="cleNon" style="flex:1">OK</button>' : '<button class="btn" data-act="cleOui" style="flex:1">Oui</button><button class="btn soft" data-act="cleNon" style="flex:1">Non</button>'}</span>`; }
+  // La colonne de l'interview (à droite sur l'ordinateur), et le plus haut des éléments collés en bas de cette colonne.
+  const col = document.querySelector('.droite') || document.querySelector('.screen') || document.body, c = col.getBoundingClientRect();
+  const bas = [...col.querySelectorAll('.p16r-pied, nav.tabs, .tabs')].map(e => e.getBoundingClientRect()).filter(b => b.height && b.top > c.top + c.height / 2).reduce((m, b) => Math.min(m, b.top), Math.min(c.bottom, innerHeight));
+  Object.assign(d.style, { left: (c.left + 16) + 'px', width: (c.width - 32) + 'px', bottom: (innerHeight - bas + 10) + 'px' });
+}
+{ const avant = draw; draw = (...a) => { const out = avant(...a); if (Reel.demandeCle || document.getElementById('demande-cle')) placeDemandeCle(); return out; }; }
+addEventListener('resize', () => { if (Reel.demandeCle) placeDemandeCle(); });
+async function raisonCle(r) {
+  if (![401, 402, 403, 429].includes(r.status)) return '';
+  let t = ''; try { t = await r.clone().text(); } catch (e) { /* réponse sans texte */ }
+  if (r.status === 402 || /quota|credit|insufficient|payment/i.test(t)) return 'crédit épuisé';
+  if (r.status === 429) return '';   // simple limite de vitesse : la même pour les deux clés, on attend
+  if (/missing_permission/i.test(t)) return 'droits insuffisants';
+  return r.status === 401 ? 'clé invalide' : 'clé bloquée';
+}
 // 4 déc. 2026 (audit d'usage) : « ✓ Activée » seulement si le service a accepté la clé. 'ok', 'attente' (pas encore vérifiée) ou 'refus'.
 // Une clé sans mention n'a jamais été vérifiée : « Activée, non testée » (4 déc. 2026, demande : testée en vert, non testée en orange).
 const etatCle = svc => !keyOf(svc) ? '' : (Reel.settings.cles || {})[svc] || 'attente';
@@ -84,7 +122,7 @@ async function testeCle(svc) {
   let etat = '', r = null;
   // ElevenLabs (4 déc. 2026) : une demande de transcription SANS son. Clé bonne et droit « Speech to Text » : il répond « il manque le son »
   // (400 ou 422). Une clé limitée à la transcription n'a pas le droit de répondre aux autres questions : le test échouait à tort.
-  let corps; if (svc === 'scribe') { corps = new FormData(); corps.append('model_id', 'scribe_v2'); }
+  let corps; if (o.url === ONLINE.scribe.url) { corps = new FormData(); corps.append('model_id', 'scribe_v2'); }
   try { r = await fetch(o.check, { headers: o.auth(key), ...(corps ? { method: 'POST', body: corps } : {}) }); } catch (e) { /* pas de réseau */ }
   const non = r && !r.ok && (r.status === 401 || r.status === 403) ? await refus(svc, r) : null;
   if (keyOf(svc) !== key) return;   // la clé a été changée ou supprimée entre-temps
@@ -682,7 +720,10 @@ async function remplace(rec, found, change) {
 async function transcribeOnline(rec, svc, suite) {
   Reel.demandeLangue = null;
   stopJob(); Reel.warn = '';
-  const S0 = ONLINE[svc], key = keyOf(svc);
+  const S0 = ONLINE[svc];
+  // Clé de secours (11 déc. 2026) : sert directement si la principale est vide, sinon seulement si la principale est refusée.
+  let key = keyOf(svc), secours = svc === 'scribe' ? keyOf('scribe2') : '', svcCle = svc;
+  if (!key && secours) { key = secours; secours = ''; svcCle = 'scribe2'; }
   if (!key) { Reel.warn = `Pour transcrire via ${S0.name}, ajoutez votre clé ${S0.name} dans Réglages. Sinon, choisissez un autre service.`; return draw(); }
   if (!rec.parts.length) { Reel.warn = 'Aucun son à transcrire.'; return draw(); }
   const from = suite ? suite.from : 0, same = rec.partial && rec.partial.v === 2 && (rec.partial.from || 0) === from && rec.partial.model === svc && rec.partial.lang === rec.lang;
@@ -726,20 +767,38 @@ async function transcribeOnline(rec, svc, suite) {
         } else {
           // Le modèle le plus récent d'abord ; s'il est refusé (422), le précédent, cité en exemple dans leur documentation.
           const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word'], ...((suite ? suite.combien : rec.combien) ? [['num_speakers', String(suite ? suite.combien : rec.combien)]] : [])];
-          r = await send(fields('scribe_v3'));
-          if (r.status === 422 || r.status === 400) r = await send(fields('scribe_v2'));
+          const essai = async () => { let x = await send(fields('scribe_v3')); if (x.status === 422 || x.status === 400) x = await send(fields('scribe_v2')); return x; };
+          r = await essai();
+          const raison = secours ? await raisonCle(r) : '';
+          if (raison) {
+            // La clé principale est en cause. 11 déc. 2026 (demande) : rien en silence, l'appli DEMANDE avant d'utiliser la 2e clé.
+            if (r.status === 401) noteCle('scribe', 'refus');
+            const oui = await demandeCle(job, raison === 'crédit épuisé'
+              ? `Le crédit de la 1re clé ${S0.name} est expiré. Utiliser celui de la 2e clé du même service ?`
+              : `La 1re clé ${S0.name} est refusée. Utiliser la 2e clé du même service ?`);
+            if (Reel.job !== job) return;
+            if (!oui) { secours = ''; if (raison === 'crédit épuisé' && r.status !== 401 && r.status !== 403) throw new Error(`le crédit de votre compte ${S0.name} est épuisé pour ce mois.`); }
+          }
+          if (raison && secours) {
+            // Oui : le même envoi part avec la clé de secours, et le reste de l'interview aussi.
+            key = secours; secours = ''; svcCle = 'scribe2'; job.relais = raison;
+            r = await essai();
+            const raison2 = await raisonCle(r);
+            if (raison2) { if (r.status === 401) noteCle('scribe2', 'refus');
+              throw new Error(`la clé principale (${raison}) et la clé de secours (${raison2}) ont été refusées. Vérifiez-les dans Réglages, ${S0.name}. La transcription reprendra à ${mmss(Reel.debut(rec, k))}.`); }
+          }
         }
         if (r.status === 400 || r.status === 422) { if (!manque.includes(k + 1)) manque.push(k + 1); P.code = r.status; }
         else if (!r.ok) {
           const non = r.status === 401 || r.status === 403 ? await refus(svc, r) : null;
-          if (non && non[0] === 'refus') noteCle(svc, 'refus');
+          if (non && non[0] === 'refus') noteCle(svcCle, 'refus');
           throw new Error(non ? non[1]
             : r.status === 429 ? `la limite de ${S0.name} est atteinte. Réessayez plus tard : la transcription reprendra à ${mmss(Reel.debut(rec, k))}.`
             : r.status === 413 ? `le son ${Reel.plages(rec, [k + 1])} est trop lourd pour ${S0.name}.`   // 9 déc. 2026 (relecture Fable v26, n° 8)
             : r.status >= 500 ? `${S0.name} est en panne (code ${r.status}). Réessayez dans un moment.`
             : `${S0.name} n’a pas pu lire ce son (code ${r.status}).`);
         }
-        if (r.ok) noteCle(svc, 'ok');
+        if (r.ok) noteCle(svcCle, 'ok');
         const data = r.ok ? await r.json() : {};
         // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
         const heard = String(data.language || data.language_code || '').toLowerCase();
@@ -775,6 +834,10 @@ async function transcribeOnline(rec, svc, suite) {
     // B1 : comme pour la transcription sur l'appareil, la partie illisible manque, et c'est dit.
     // 9 déc. 2026 (relecture Fable v26, n° 8) : l'endroit dans l'enregistrement (« de 10:02 à 20:05 »), plus « la partie 2 ».
     const trous = manque.length ? `Le son ${Reel.plages(rec, manque)} n’a pas pu être lu par ${S0.name} : il manque dans la transcription.` : '';
+    // 11 déc. 2026 : la clé de secours a servi ; c'est dit (jamais la clé elle-même).
+    const relais = job.relais ? `Clé principale refusée (${job.relais}) : la clé de secours a pris le relais.` : '';
+    // Le relais est dit à la même place que la question, en bas de l'écran (un avertissement passager pouvait ne pas se voir).
+    if (relais) { const fin = () => { if (Reel.demandeCle && Reel.demandeCle.fin === fin) { Reel.demandeCle = null; placeDemandeCle(); } }; Reel.demandeCle = { texte: relais, info: true, fin }; }
     if (suite) { if (await addSuite(rec, P, n, svc === 'scribe' && suite.combien !== 1) && window.Voix) { if (svc === 'groq') Voix.apres(rec, suite); else setTimeout(() => Voix.mesure(rec), 0); } if (trous) Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + trous; return draw(); }
     delete rec.partial;
     if (!found.length) { rec.heard = n; if (detected) { rec.lang = detected; rec.langSure = true; } Reel.warn = 'Aucune parole reconnue.' + (trous ? ' ' + trous : ''); await Base.save(rec); return draw(); }
@@ -793,7 +856,8 @@ async function transcribeOnline(rec, svc, suite) {
     if (svc === 'groq' && window.Voix) Voix.apres(rec);
     else if (window.Voix) setTimeout(() => Voix.mesure(rec), 0);   // 9 déc. 2026 : ElevenLabs, pas d'écoute ; voix lointaines mesurées si la case est cochée (rien sinon)
     // L'écoute des voix (Voix.apres) efface l'avertissement en démarrant : il est remis juste après, et gardé dans la ligne de la dernière transcription.
-    if (trous) { rec.timing += ' ' + trous; Base.save(rec).catch(() => {}); setTimeout(() => { Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + trous; draw(); }, 50); }
+    if (trous) { rec.timing += ' ' + trous; Base.save(rec).catch(() => {}); }
+    if (trous) setTimeout(() => { Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + trous; draw(); }, 50);
   } catch (e) {
     if (e.name === 'AbortError') return;
     const offline = e instanceof TypeError;   // fetch : pas de réseau, ou appel bloqué
@@ -1209,13 +1273,21 @@ Reel.icone = () => { let ferme = !SAFARI; try { ferme = ferme || !!localStorage.
 // 7 déc. 2026 (demande) : l'adresse de l'appli sur GitHub, à partager, avec un bouton pour la copier.
 const LIEN_APPLI = 'https://alex123berlin.github.io/a-voix-haute/';
 const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="${selon('Adresse de l’appli', 'Adresse du logiciel')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn soft" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
-const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).filter(svc => svc !== 'claude' /* 11 déc. 2026 (P16) : plus de clé Claude */).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
+// 11 déc. 2026 (demande) : sous la clé ElevenLabs, une clé de secours facultative, avec son test et sa pastille. Sa valeur n'est jamais affichée.
+const ETAT_CLE = { ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' };
+const cleSecours = () => { const svc = 'scribe2', k = keyOf(svc), etat = etatCle(svc), t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc;
+  const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
+  return `<div id="cle-secours" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><b>Clé de secours (facultative)</b><br><span class="etatcle ${etat}">${ETAT_CLE[etat] || 'Non activée'}</span><p class="small mut" style="margin:8px 0 10px">Une seconde clé ElevenLabs (par exemple d’un autre compte) : si la clé principale est refusée ou n’a plus de crédit, l’appli vous propose d’utiliser celle-ci.</p>${k && etat !== 'refus' ? (ask
+      ? `<span class="small" style="display:block">Supprimer la clé de secours de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
+      : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé de secours</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé de secours</button>`)
+    : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé de secours ici (${ONLINE[svc].hint})" aria-label="Clé de secours ElevenLabs" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé de secours</button>${dit}`}</div>`; };
+const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).filter(svc => svc !== 'claude' /* 11 déc. 2026 (P16) : plus de clé Claude */ && !ONLINE[svc].secours).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
   return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="etatcle ${etat}">${{ ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' }[etat] || 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
   ${k && etat !== 'refus' ? (ask
       ? `<span class="small" style="display:block">Supprimer cette clé de l’appareil ?</span><span style="display:flex;gap:8px;margin-top:8px"><button class="btn red" data-act="keyDel" data-svc="${svc}" data-sure="1" style="flex:1">Supprimer</button><button class="btn soft" data-act="keyKeep" style="flex:1">Garder</button></span>`
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
-    : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
+    : `<input id="key-${svc}" type="password" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
 const APP_DATE = '9 décembre 2026, version 26';
 V.settings = () => {
@@ -1443,7 +1515,7 @@ Reel.action = (a, el, i) => {
     if (/[^\x21-\x7e]/.test(v)) return non(`Ce texte n’est pas une clé : elle commence par « ${ONLINE[svc].hint.slice(0, -1)} », sans accent.`);
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
     try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { return non('La clé n’a pas pu être gardée ' + selon('sur ce téléphone', 'sur ' + le_appareil) + ' : la mémoire de l’appli est pleine ou fermée.'); }
-    Reel.keyDraft = ''; Reel.keyTab = null; if (f) f.value = f.defaultValue; noteCle(svc, 'attente'); testeCle(svc); return true; }
+    if (!ONLINE[svc].secours) { Reel.keyDraft = ''; Reel.keyTab = null; } if (f) f.value = f.defaultValue; noteCle(svc, 'attente'); testeCle(svc); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
   // De retour sur l'interview, le service choisi est toujours coché : il ne reste qu'à lancer.
   if (a === 'keyBack') { const b = Reel.retourCle, n = b ? DATA.findIndex(d => d.rec && d.rec.id === b.id) : -1; Reel.retourCle = null;
@@ -1451,7 +1523,7 @@ Reel.action = (a, el, i) => {
     Object.assign(S, { cur: n, segs: talks[n], names: [...DATA[n].rec.names], sheet: null, copie: 0, screen: b.screen, choix: b.choix }); montreChoix(); return true; }
   if (a === 'keyGo') { Reel.retourCle = rec && ICI() ? { id: rec.id, svc: el.dataset.svc, screen: S.screen, choix: S.choix } : null; Object.assign(Reel, { keyOpen: el.dataset.svc, keyTab: 'steps', keyAsk: null, keyDraft: '' }); Object.assign(S, { sheet: null, screen: 'settings' }); draw(); const f = document.getElementById('key-' + el.dataset.svc); if (f) f.scrollIntoView({ block: 'center' }); return true; }
   if (a === 'keyOpen') { Reel.keyOpen = Reel.keyOpen === el.dataset.svc ? null : el.dataset.svc; Reel.keyAsk = null; Reel.keyTab = null; Reel.keyDraft = ''; if (Reel.keyTest) delete Reel.keyTest[el.dataset.svc]; draw(); return true; }
-  if (a === 'keyTab') { const f = document.querySelector('[id^="key-"]'); Reel.keyDraft = f ? f.value : ''; Reel.keyTab = Reel.keyTab === el.dataset.v ? null : el.dataset.v; draw(); return true; }
+  if (a === 'keyTab') { const f = document.getElementById('key-' + Reel.keyOpen); Reel.keyDraft = f ? f.value : ''; Reel.keyTab = Reel.keyTab === el.dataset.v ? null : el.dataset.v; draw(); return true; }
   if (a === 'keyInfo') { Reel.keyInfo = Reel.keyInfo === el.dataset.svc ? null : el.dataset.svc; draw(); return true; }
   if (a === 'iconeNon') { try { localStorage.setItem('avh.icone', '1'); } catch (e) { /* sans mémoire */ } draw(); return true; }
   if (a === 'copyLink') {   // 7 déc. 2026 (demande)
@@ -1466,6 +1538,7 @@ Reel.action = (a, el, i) => {
   if (a === 'importInfo') { Reel.importInfo = !Reel.importInfo; draw(); return true; }
   if (a === 'keyKeep') { Reel.keyAsk = null; draw(); return true; }
   if (a === 'keyTest') { testeCle(el.dataset.svc); return true; }
+  if (a === 'cleOui' || a === 'cleNon') { if (Reel.demandeCle) Reel.demandeCle.fin(a === 'cleOui'); return true; }
   if (a === 'jobStop') { stopJob('Calcul arrêté.'); draw(); return true; }
   // 9 déc. 2026 (demande) : aussi depuis le nom d’un passage (« ⇄ Inverser les voix à partir d’ici », prototype.html : inverseIci), et sur
   // les interviews de démonstration ; la liste des noms se referme. Annulable (memo), comme depuis le cadre « Les voix ont pu s’inverser ici ».
@@ -1476,7 +1549,7 @@ Reel.action = (a, el, i) => {
     S.sheet = null; Sauve.note = ''; if (!ICI()) S.screen = 'process'; montreChoix(); return true; }
   // 3 déc. 2026 (demande) : le nombre de personnes n'est demandé qu'avec Groq, une fois « Lancer la transcription » touché.
   if ((a === 'lancer' || a === 'combien') && S.choix && S.choix.where) { const k = S.choix, svc = k.where;
-    if (svc === 'computer' || (ONLINE[svc] && !keyOf(svc))) { S.sheet = svc === 'computer' ? { t: 'later' } : { t: 'nokey', svc }; draw(); return true; }
+    if (svc === 'computer' || (ONLINE[svc] && !aCle(svc))) { S.sheet = svc === 'computer' ? { t: 'later' } : { t: 'nokey', svc }; draw(); return true; }
     if (a === 'lancer' && svc === 'groq') { S.choix = { ...k, t: 'combien' }; montreChoix(); return true; }
     if (Reel.loinChoisi) Reel.loinChoisi(rec);   // 9 déc. 2026 (demande) : la case « Ignorer les voix lointaines » est gardée avec l'interview
     const from = k.suite ? suiteFrom(rec) : 0, combien = a === 'combien' ? +el.dataset.v || 0 : 0; S.choix = null;
@@ -1539,7 +1612,7 @@ function finSaisie(garde) {
   f.blur();
   if (garde) Reel.sync(true).catch(fail);
 }
-document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (surFiche(e)) { e.preventDefault(); finSaisie(true); } else if (/^key-/.test(e.target.id || '')) document.querySelector('[data-act="keySave"]').click(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (surFiche(e)) { e.preventDefault(); finSaisie(true); } else if (/^key-/.test(e.target.id || '')) { const b = document.querySelector(`[data-act="keySave"][data-svc="${e.target.id.slice(4)}"]`); if (b) b.click(); } });
 document.addEventListener('input', e => {
   if (e.target.id === 'seek') {
     const rec = current(), value = +e.target.value;

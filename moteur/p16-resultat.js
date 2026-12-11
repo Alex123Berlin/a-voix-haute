@@ -39,7 +39,7 @@
     // 11 déc. 2026 (décision de l'utilisateur) : le cadre vient quand le texte est prêt ET que le résumé est prêt OU a échoué (rec.resumeEchec) ;
     // pendant le calcul du résumé, rien ne change.
     if (rec.quiOk || enResume(rec) || (window.P16 && P16.attend && P16.attend(rec))) return '';   // relecture Fable (11 déc.) : aussi quand le résumé a été arrêté ou interrompu (app fermée)
-    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs"><b class="p16r-nt">Indiquer le nom des interlocuteurs</b>${lignesNoms(rec, 'p16nom')}<button class="p16r-btn sage" data-act="p16Noms">Valider les noms</button></div>`;
+    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs"><div class="p16r-ntrow"><b class="p16r-nt">Indiquer le nom des interlocuteurs</b><button class="p16r-btn sage p16r-valide" data-act="p16Noms">Valider les noms</button></div>${lignesNoms(rec, 'p16nom')}</div>`;
   };
   // Une ligne par voix : avatar, première phrase, nom, case « Journaliste » (aussi dans la fiche du haut, prefixe différent pour les id).
   const lignesNoms = (rec, pre) => {
@@ -260,7 +260,7 @@
         const svc = k.choix || suggereT(k.n);
         // Les cas que l'appli traite déjà par une fenêtre (« Via mon ordinateur » depuis l'iPhone, clé manquante) : la page reste là, dessous.
         S.choix = { id: rec.id, t: 'choix', suite: false, where: svc };
-        if (svc === 'computer' || (ONLINE[svc] && !keyOf(svc))) return Reel.action('lancer', el, i);
+        if (svc === 'computer' || (ONLINE[svc] && !aCle(svc))) return Reel.action('lancer', el, i);
         P.auto = { id: rec.id, segs: rec.segs, vu: false };   // 11 déc. 2026 (décision) : le résumé est refait tout seul après la retranscription
         P.refaire = null; rec.where = svc; S.screen = 'process';   // l'attente : écran de l'agent A (V.process)
         return Reel.action('combien', { dataset: { v: String(k.n) } }, i); }
@@ -413,6 +413,9 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-doc .p16r-err{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
 .p16r-noms{background:var(--card);padding:10px 14px 12px;margin:10px 0;border-radius:16px;box-shadow:0 0 0 2px var(--gold-soft,#F8EDD3),0 8px 24px rgba(80,50,20,.06)}
 .p16r-nt{font-size:15px;color:var(--ink)}
+/* 11 déc. 2026 (demande) : « Valider les noms » = petit bouton vert à droite du titre (36 px) ; le titre passe sur 2 lignes s'il le faut */
+.p16r-ntrow{display:flex;align-items:center;justify-content:space-between;gap:10px}.p16r-ntrow .p16r-nt{flex:1 1 auto;min-width:0;line-height:1.25}
+.p16r-btn.sage.p16r-valide{flex:none;width:auto;height:36px;min-height:36px;margin:0;padding:0 14px;border-radius:10px;font-size:14px;box-shadow:0 3px 8px rgba(44,106,77,.22)}
 .p16r-noms-fiche{margin:4px 0 14px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .p16r-vrow{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
 .p16r-vcol{flex:1;min-width:0}
@@ -524,3 +527,29 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
   addEventListener('beforeunload', e => { if (window.Resume && Resume.enCours) { e.preventDefault(); e.returnValue = ''; } });
 }
 document.head.insertAdjacentHTML('beforeend', '<style>.p16r-toast:not(:has(svg)){background:#221C18;box-shadow:0 10px 24px rgba(0,0,0,.3);font-size:14px;font-weight:600;line-height:1.35;white-space:normal;text-align:left}</style>');
+
+// ---------- 11 déc. 2026 (demande) : ce qui s'ouvre depuis la barre du bas s'affiche juste au-dessus d'elle ----------
+// « ⋯ » (Autres actions, Supprimer ?), « Envoyer le Word » (aperçu), le « ⋯ » des modèles et les petites fenêtres lancées par
+// « Transcrire et résumer » (clé manquante, via mon ordinateur) : un panneau de la largeur de la barre, coins arrondis, posé 8 px
+// au-dessus d'elle, sur l'iPhone comme dans le panneau droit du Mac. Les grandes pages (Retranscrire…) ne changent pas.
+{
+  const DEPUIS_BAS = ['p16plus', 'p16suppr', 'p16word', 'p16modeles', 'nokey', 'later'], ECART = 8;
+  const ancre = () => {
+    const sh = document.querySelector('.sheet'); if (!sh) return;
+    const scr = sh.closest('.screen'), barre = scr && scr.querySelector(':scope>.p16r-pied, :scope>.pied.p16pied');
+    if (!S.sheet || !DEPUIS_BAS.includes(S.sheet.t) || !barre) { sh.classList.remove('ancre'); return; }
+    const kids = [...barre.children].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height); if (!kids.length) return;
+    const haut = Math.min(...kids.map(b => b.top)), g = Math.min(...kids.map(b => b.left)), d = Math.max(...kids.map(b => b.right));
+    const s = sh.getBoundingClientRect(), plafond = Math.max(s.top, scr.getBoundingClientRect().top) + (BUREAU() ? 16 : 54);
+    sh.classList.add('ancre');
+    sh.style.setProperty('--ab', `${Math.round(s.bottom - haut + ECART)}px`); sh.style.setProperty('--al', `${Math.round(g - s.left)}px`);
+    sh.style.setProperty('--aw', `${Math.round(d - g)}px`); sh.style.setProperty('--ah', `${Math.max(160, Math.round(haut - ECART - plafond))}px`);
+  };
+  const avant = draw; draw = (...a) => { const out = avant(...a); ancre(); return out; };
+  addEventListener('resize', ancre);
+  document.head.insertAdjacentHTML('beforeend', `<style id="p16-ancre">
+.sheet.ancre>div,.bureau .sheet.ancre>div,.bureau .droite .sheet.ancre>div,.droite .sheet.ancre>div{position:absolute!important;left:var(--al)!important;width:var(--aw)!important;max-width:none!important;bottom:var(--ab)!important;top:auto!important;margin:0!important;max-height:var(--ah)!important;overflow:auto;box-sizing:border-box;border-radius:18px!important;padding:16px 14px 14px!important;box-shadow:0 12px 36px rgba(40,25,15,.28)!important}
+.sheet.ancre .grab{display:none!important}
+.sheet.ancre>div>.p16r-rangee:last-child,.sheet.ancre>div>.btn:last-child{margin-bottom:0}
+</style>`);
+}
