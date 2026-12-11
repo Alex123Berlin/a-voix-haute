@@ -5,20 +5,21 @@
 // Wikipédia ou aux modèles ne passent jamais par ici.
 // VERSION change dès qu'un seul fichier change. Chaque fichier est comparé à son empreinte : si l'envoi sur GitHub est
 // incomplet ou en retard, la nouvelle version n'est pas installée et l'ancienne continue de marcher.
-const VERSION = 'acea639818', FILES = {
- "index.html": "433648928c2334b6a43809eecc80128e056ffca5237e51bddc35b6d7c7a7077b",
+const VERSION = '1c7392dedd', FILES = {
+ "index.html": "c0bd01b0631b3444b13715856f42b5f1f4960499fa7d91c105bf0a2e30dcf328",
  "manifest.webmanifest": "277f342fc663cf3c774392e5e9a105d0dd4effd05d60ce99aee44577aadcbd03",
  "icone-180.png": "5cbe14cd4bf4d8497de5ea730f87ada2a6278d0af31d8c321d17980007e73c77",
  "icone-512.png": "c68b3a39645bf15fe050fe969b9a640e67406d988e042d3887cd317654db85ab",
  "photos/CREDITS.txt": "441b64d1c177256f0dd407c10d4b201acef6736a1c8ee6dcdf07218377238b24",
  "moteur/citations.js": "bef97a87de47ca9b7938e7f1c11597265d3d7e5691cc6e1bf7f3cd0d917f562f",
- "moteur/moteur.js": "156690275d7160fd086a81f967012169a2422aeec0c205f687fbcb0b2350b383",
- "moteur/sauvegarde.js": "b21cac2067e4331fc35c5cee8395cc8198bdfd32b3adbe578a8578f13fa661a7",
- "moteur/ecrans.js": "6a90389086557712150d4430eb80e720ae3f1ca0508439660ba98b1f9d275026",
- "moteur/voix.js": "709a41bc8020bb363fdf794c0a8df57f162540313b8c5a0d5fb04412c45e80c0",
- "moteur/resume.js": "df6457dfce67cf7deaa9f68d8e23cd05fed1f03e7d39c06c6b8621d4f7c258a3",
- "moteur/p16.js": "bfe95944eddb72d6f3e491e617afa13df003c4ce3dbdea36b0019c51f9b2c805",
- "moteur/p16-resultat.js": "20b37ea4cc02a78ad0e8048c5cab383e93c68dadc0b0a8fddbc0ba2a340fd7f4",
+ "moteur/moteur.js": "4fd3451a025fcaff03e09d99d412eccbffbb5f357f0f4d42a253c4151e438be4",
+ "moteur/sauvegarde.js": "08a96c5947e4073f9d7bb81dd29500b491413b18e1137380f5977e3fab637280",
+ "moteur/ecrans.js": "8c3552b6fb521bd499134dd0e581e64b7b4a7f1ae5e5ae08702e7b01c3638634",
+ "moteur/voix.js": "fd5c1c19af13ed6583c5159f4ae62ca4df23e24cb6e6b0c79ee116316609d623",
+ "moteur/resume.js": "89ecac42a0ab93f8b16ff347dfec81d71a377ff0ad386085a4242dec3eb30607",
+ "moteur/p16.js": "181d1f452bd21666317afd8d6422801b6582ed878d358a0f60477b6f2d994622",
+ "moteur/p16-resultat.js": "178e76ab5c06a190cd87a3615d931fbe259935b41ab39e2300a5b20a78b10fa5",
+ "moteur/navigation.js": "adcc3262b84847dcdef7f48d934e4d365488ef0155bf264317e40f744c49d7c9",
  "moteur/ia.worker.js": "06213155e29cc2fe61674efa8801bb4f239ec2fbaa93079c51a5bbf35f490136",
  "moteur/tic.worker.js": "fac4a96f1bc3d6e2c40b020d8be1432d33743a1616c2db469441c65b1acfe85b",
  "photos/0.jpg": "b5c6c6ef062fe1b6342599033039c6a40048715b5b0652d83130908fa4cfc7e7",

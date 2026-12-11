@@ -217,7 +217,7 @@ const Sauve = {
   base(rec, withTime = false) {
     const stem = (rec.meta[1].replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'interview').slice(0, 40);
     const at = new Date(rec.id);
-    return `${stem}_${at.toISOString().slice(0, 10)}${withTime ? `_${String(at.getHours()).padStart(2, '0')}h${String(at.getMinutes()).padStart(2, '0')}` : ''}`;
+    return `${stem}_${Sauve.jourLocal(at)}${withTime ? `_${String(at.getHours()).padStart(2, '0')}h${String(at.getMinutes()).padStart(2, '0')}` : ''}`;
   },
   // Nom du son de la partie k : <base>_2-son.m4a, ou <base>_2-son-partie-N.m4a s'il y a plusieurs parties.
   nomSon: (base, k, n, type) => `${base}_2-son${n > 1 ? `-partie-${k + 1}` : ''}.${Sauve.ext(type)}`,
@@ -411,6 +411,8 @@ const Sauve = {
   // 4 déc. 2026 (demande) : un seul bouton. Les trois chemins (AirDrop, Google Drive, Mail) ouvraient tous le même menu de l'iPhone : une page
   // web ne peut pas y choisir à la place de la personne. Ce menu s'ouvre donc tout de suite, et c'est là qu'on choisit.
   attend: rec => !Sauve.working && !!(Sauve.ready && Sauve.ready.pending && Sauve.ready.items.length === 1 && Sauve.ready.items[0].rec.id === rec.id),
+  // Audit cycles M12 (11 déc. 2026) : la date du nom de fichier est la date LOCALE (avant : l'heure universelle, donc la veille entre minuit et 1 h ou 2 h).
+  jourLocal: d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
   bouton(rec, classe = 'btn soft', mot = 'Sauvegarder une copie') {
     if (Sauve.working === rec.id) return `<button class="${classe}" disabled><span id="bk-say" role="status">${esc(Sauve.say)}</span></button>`;
     return Sauve.attend(rec) ? `<button class="${classe}" data-act="bkReady">${Sauve.motPret(Sauve.ready.way)}</button>` : `<button class="${classe}" data-act="bkOne" ${rec.parts.length ? '' : 'disabled'}>${mot}</button>`;
@@ -500,7 +502,7 @@ const Sauve = {
     Sauve.working = 'all'; Sauve.say = 'Préparation des copies…'; draw();
     try {
       const items = [];
-      const cle = r => `${r.meta[1]}|${new Date(r.id).toISOString().slice(0, 10)}`, double = new Set(todo.filter((r, i) => todo.some((o, j) => j !== i && cle(o) === cle(r))).map(r => r.id));
+      const cle = r => `${r.meta[1]}|${Sauve.jourLocal(new Date(r.id))}`, double = new Set(todo.filter((r, i) => todo.some((o, j) => j !== i && cle(o) === cle(r))).map(r => r.id));
       for (const [k, r] of todo.entries()) { Sauve.progress(`Interview ${k + 1} sur ${todo.length}…`); items.push(await Sauve.build(r, double.has(r.id))); }
       await Sauve.finishDeliver(items, await Sauve.deliver(items));
       // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
@@ -1013,7 +1015,7 @@ Object.assign(Sauve, {
   boutonsTel: rec => Sauve.bouton(rec, 'btn'),
   boutonsMac: rec => Sauve.bouton(rec, 'btn'),
   word(rec) {
-    const jour = r => new Date(r.id).toISOString().slice(0, 10);
+    const jour = r => Sauve.jourLocal(new Date(r.id));
     const double = Sauve.mine().some(o => o.id !== rec.id && o.meta[1] === rec.meta[1] && jour(o) === jour(rec));
     // 10 déc. 2026 (demande) : date en haut à droite, puis le nom de l'interview au centre ; plus la phrase « Les voix ont été distinguées
     // par un logiciel… » dans le Word. Sous le titre : interlocuteur · lieu · durée (et la ligne des passages écartés s'il y en a).

@@ -34,8 +34,14 @@
   // 10 déc. 2026 (demande : « une interview de 90 min, je veux 3-4 pages de résumé avec des paragraphes et des titres ») : environ une page
   // (450 mots) pour 25-30 min, 150 mots au moins. Durée = rec.ms, sinon déduite du texte (environ 130 mots parlés par minute).
   // Sur l'appareil, le petit modèle ne tient pas une telle longueur : 250 mots au plus (sa ligne de choix le dit).
-  R.cible = (rec, mode) => { const min = rec.ms > 0 ? rec.ms / 60000 : R.tours(rec).texte.split(/\s+/).length / 130;
-    const mots = Math.max(150, Math.round(min / 25 * 450 / 50) * 50); return mode === 'local' ? Math.min(mots, 250) : mots; };
+  // 11 déc. 2026, soir (demande : « pour une transcription de 25 lignes, je reçois un résumé aussi de 25 lignes ») : la longueur suit aussi le
+  // nombre de mots de la TRANSCRIPTION : environ le quart, 40 mots au moins (2 ou 3 phrases) ; la règle de durée ci-dessus reste le plafond.
+  // Sous COURT mots de transcription : 2 ou 3 phrases, sans sections (voir consigne).
+  R.COURT = 150;
+  R.motsTexte = rec => R.tours(rec).tours.reduce((n, t) => n + t.x.split(/\s+/).filter(Boolean).length, 0);
+  R.cible = (rec, mode) => { const n = R.motsTexte(rec), min = rec.ms > 0 ? rec.ms / 60000 : n / 130;
+    const plafond = Math.max(150, Math.round(min / 25 * 450 / 50) * 50), mots = Math.min(plafond, Math.max(40, Math.round(n / 4 / 10) * 10));
+    return mode === 'local' ? Math.min(mots, 250) : mots; };
   const FORME = 'Réponds uniquement en JSON, sans texte autour, sous cette forme : {"sections": [{"titre": "…", "paragraphes": ["…", "…"]}], "citations": [{"texte": "…", "qui": "…"}]}';
   // 11 déc. 2026 (demande) : dans la MÊME demande Groq (aucun appel en plus), le nom d’une personne interviewée qui se présente dans l’échange.
   // Gardé seulement s’il est écrit dans la transcription (rien d’inventé) ; il ne sert que de PROPOSITION dans le champ du nom (p16-resultat.js).
@@ -45,11 +51,11 @@
       if (s < 0 || s === j || v[s] || n.length < 2 || n.length > 60 || !tours.some(t => t.s === s) || (rec.names && rec.names[s] && !/^Interlocuteur/.test(rec.names[s]))) continue;
       if (n.split(" ").every(w => tout.includes(norme(w)))) v[s] = n; }
     return v; };
-  const consigne = (rec, j, nom, mots, noms) => {
+  const consigne = (rec, j, nom, mots, noms, court = false) => {
     const voix = [...new Set((rec.segs || []).filter(g => !g.hors).map(g => g.s))].filter(s => s !== j).map(nom);
     return `Voici la transcription d’une interview${j !== null ? ` menée par le journaliste ${nom(j)}` : ''}. Personnes interviewées : ${voix.join(', ') || 'inconnues'}.
 Écris en français :
-1. un résumé d’environ ${mots} mots, factuel, sans rien inventer, organisé en sections : chacune a un titre court et un ou plusieurs paragraphes rédigés (pas de listes à puces) ;
+1. ${court ? `un résumé très court de 2 ou 3 phrases (environ ${mots} mots), factuel, sans rien inventer, en un seul paragraphe, sans sections : une seule section, avec un titre vide ("titre": "")` : `un résumé d’environ ${mots} mots, factuel, sans rien inventer, organisé en sections : chacune a un titre court et un ou plusieurs paragraphes rédigés (pas de listes à puces)`}, nettement plus court que la transcription ;
 2. les 3 citations les plus fortes des personnes interviewées (pas les questions du journaliste), recopiées MOT POUR MOT depuis la transcription, sans rien changer, avec le nom de la personne.${noms ? NOMS : ""}
 ${FORME}`;
   };
@@ -73,8 +79,9 @@ ${FORME}`;
       if (!sections.length && d.resume) sections.push({ titre: '', paragraphes: [String(d.resume).trim()] });
       return { sections, resume: R.texte(sections), citations: (Array.isArray(d.citations) ? d.citations : []).map(c => typeof c === 'string' ? { texte: c } : { texte: String(c && (c.texte || c.text || c.citation) || ''), qui: String(c && (c.qui || c.who || c.nom) || '') }), noms: Array.isArray(d.noms) ? d.noms : [] }; }
     catch (e) { const x = t.replace(/[{}"]/g, '').trim(); return { sections: x ? [{ titre: '', paragraphes: [x] }] : [], resume: x, citations: [], noms: [] }; } };
-  const norme = s => String(s).normalize('NFC').toLowerCase().replace(/[’‘`ʼ]/g, '\'').replace(/[«»“”"]/g, ' ').replace(/[  \s]+/g, ' ').trim();
+  const norme = s => String(s).normalize('NFC').toLowerCase().replace(/[’‘`ʼ]/g, '\'').replace(/[«»“”"—–]/g, ' ').replace(/[  \s]+/g, ' ').trim();
   const bords = s => s.replace(/^[\s.,;:!?…—–-]+|[\s,;:…—–-]+$/g, '').trim();
+  // 11 déc. 2026, soir : un tiret de dialogue (— –) compte comme une espace, comme pour le soulignement (Fichiers.souligne).
   // Chaque citation doit se trouver telle quelle dans le texte (hors passages écartés) ; sinon elle est retirée.
   R.verifie = (rec, citations) => { const { tours, j, nom } = R.tours(rec), vus = new Set(), out = [];
     for (const c of citations) { const t = bords(String(c.texte || '').replace(/^[«"“\s]+|[»"”\s]+$/g, '')), n = bords(norme(t)); if (n.length < 8 || vus.has(n)) continue;
@@ -88,19 +95,28 @@ ${FORME}`;
   // ---------- Les trois services ----------
   const Erreur = (t, cle) => Object.assign(new Error(t), { clair: true, cle });
   const horsLigne = () => Erreur(`Pas de connexion Internet${selon(' (le mode Avion la coupe)', '')} : reconnectez-vous, puis réessayez. « Sur cet appareil » marche sans Internet une fois le modèle téléchargé.`);
+  // 11 déc. 2026 (audit cycles I5) : délai maximal par demande. Avant, une connexion figée laissait « Le résumé se prépare… » sans fin.
+  // Passé ce délai, la demande est arrêtée ; la transcription (déjà gardée) s'affiche seule, avec un message et « Réessayer » (p16-resultat.js).
+  R.DELAI = 150000;   // 2 min 30 par demande (pour un texte long, chaque morceau est une demande)
+  const enMots = ms => { const s = Math.round(ms / 1000), m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`; };
   async function enLigne(svc, prompt, signal, essai = 0) {
     const key = keyOf(svc), n = ONLINE[svc].name;
     if (!key) throw Erreur(`Il faut une clé ${n} : ajoutez-la dans les Réglages (« Clés des services en ligne »).`, true);
     if (navigator.onLine === false) throw horsLigne();
-    let r, corps = '';
+    let r, corps = '', tropLong = false;
+    const ctl = new AbortController(), suit = () => ctl.abort(), minuteur = setTimeout(() => { tropLong = true; ctl.abort(); }, R.DELAI);
+    if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', suit, { once: true }); }
     try {
       r = svc === 'groq'
-        ? await fetch(GROQ, { method: 'POST', signal, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        ? await fetch(GROQ, { method: 'POST', signal: ctl.signal, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: GROQ_MODELE, temperature: 0.3, max_completion_tokens: Math.max(1200, Math.min(4500, 7600 - Math.ceil((SYSTEME.length + prompt.length) / 3))), reasoning_effort: 'low', include_reasoning: false, messages: [{ role: 'system', content: SYSTEME }, { role: 'user', content: prompt }] }) })
-        : await fetch(ONLINE.claude.url, { method: 'POST', signal, headers: { ...ONLINE.claude.auth(key), 'content-type': 'application/json' },
+        : await fetch(ONLINE.claude.url, { method: 'POST', signal: ctl.signal, headers: { ...ONLINE.claude.auth(key), 'content-type': 'application/json' },
           body: JSON.stringify({ model: CLAUDE_MODELE, max_tokens: 8000, system: SYSTEME, messages: [{ role: 'user', content: prompt }] }) });
       corps = await r.text();
-    } catch (e) { if (e && e.name === 'AbortError') throw e; throw horsLigne(); }
+    } catch (e) {
+      if (tropLong && !(signal && signal.aborted)) throw Erreur(`${n} ne répond pas : rien reçu en ${enMots(R.DELAI)}. Votre transcription est prête et gardée. Vérifiez la connexion, puis touchez « Réessayer ».`);
+      if (e && e.name === 'AbortError') throw e; throw horsLigne(); }
+    finally { clearTimeout(minuteur); if (signal) signal.removeEventListener('abort', suit); }
     let d = null; try { d = JSON.parse(corps); } catch (e) { /* réponse illisible */ }
     if (r.ok && d) { noteCle(svc, 'ok'); const t = svc === 'groq' ? d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content : (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
       if (t) return t; throw Erreur(`${n} a répondu sans texte. Réessayez dans un moment.`); }
@@ -149,7 +165,7 @@ ${FORME}`;
     if (!texte.trim()) throw Erreur('Le texte est vide : rien à résumer.');
     const bouts = morceaux(texte, LIMITE[mode]);
     let rep;
-    if (bouts.length === 1) rep = R.lit((await demande(mode, [`${consigne(rec, j, nom, mots, mode === "groq")}\n\nTranscription :\n${texte}`], signal))[0]);
+    if (bouts.length === 1) rep = R.lit((await demande(mode, [`${consigne(rec, j, nom, mots, mode === "groq", R.motsTexte(rec) < R.COURT)}\n\nTranscription :\n${texte}`], signal))[0]);
     else {
       if (R.enCours) { R.enCours.etape = `Texte long : résumé en ${bouts.length} morceaux, puis synthèse…`; R.maj(); }
       const parts = (await demande(mode, bouts.map((b, k) => `${tete}\n\nCeci est le morceau ${k + 1} sur ${bouts.length} de la transcription :\n${b}`), signal)).map(R.lit);
@@ -194,14 +210,12 @@ ${FORME}`;
   }
 
   // ---------- Ce qui est posé sur la page du texte ----------
-  const ligne = s => s.replace(/« /g, '« ').replace(/ »/g, ' »');
   const phrases = t => (String(t).match(/[^.!?…]+[.!?…]+[»”"]?|[^.!?…]+$/g) || [t]).map(s => s.trim()).filter(Boolean);
-  // Replié par défaut sur les premières lignes (l'écran de l'iPhone) ; « Lire tout le résumé » montre tout, citations comprises.
+  // Replié par défaut sur les premières lignes (l'écran de l'iPhone) ; « Lire tout le résumé » montre tout (11 déc. 2026, soir : plus de citations fortes ici).
   R.cadre = rec => { const r = rec.ai && rec.ai.resume; if (!r || !r.text) return '';
-    const plie = R.plie.has(rec.id), cits = R.citations(rec), secs = R.sections(r), long = r.text.length > 450 || secs.length > 1, tout = !long || R.tout.has(rec.id);
+    const plie = R.plie.has(rec.id), secs = R.sections(r), long = r.text.length > 450 || secs.length > 1, tout = !long || R.tout.has(rec.id);
     const corps = secs.map(x => `${x.titre ? `<p class="restitsec">${esc(x.titre)}</p>` : ''}${x.paragraphes.map(p => `<p class="respar">${esc(p)}</p>`).join('')}`).join('');
-    const cit = cits.length ? `<p class="rescit-t">Citations fortes</p>${cits.map(c => `<p class="rescit"><i>${esc(ligne(`« ${c.texte} »`))}</i>${c.qui ? ` — ${esc(c.qui)}` : ''}</p>`).join('')}` : '';
-    return `<div class="rescadre"><button class="restete" data-act="resPlie" aria-expanded="${!plie}"><span aria-hidden="true">${plie ? '▸' : '▾'}</span> Résumé</button>${plie ? '' : tout ? `<div class="rescorps">${corps}</div>${cit}${long ? '<button class="reslire" data-act="resTout">Réduire le résumé</button>' : ''}` : `<div class="rescorps court">${corps}</div><button class="reslire" data-act="resTout">Lire tout le résumé</button>`}</div>`; };
+    return `<div class="rescadre"><button class="restete" data-act="resPlie" aria-expanded="${!plie}"><span aria-hidden="true">${plie ? '▸' : '▾'}</span> Résumé</button>${plie ? '' : tout ? `<div class="rescorps">${corps}</div>${long ? '<button class="reslire" data-act="resTout">Réduire le résumé</button>' : ''}` : `<div class="rescorps court">${corps}</div><button class="reslire" data-act="resTout">Lire tout le résumé</button>`}</div>`; };
   R.panneau = rec => {
     const E = R.enCours && R.enCours.id === rec.id ? R.enCours : null;
     if (E) return `<div class="respanel" role="group" aria-label="Résumé"><div class="card resattente" role="status"><b>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${ONLINE[E.mode].name}…`}</b><p class="small mut" id="res-etape">${esc(E.etape || '')}</p><p class="small mut">${E.mode === 'local' ? 'Gardez la page ouverte. La première fois, le modèle (environ 1 Go) se télécharge.' : E.mode === 'groq' ? 'Quelques secondes ; pour une longue interview, plusieurs minutes (Groq gratuit limite la quantité de texte par minute).' : 'Quelques secondes à une minute.'}</p><button class="btn soft" data-act="resStop">Arrêter</button></div></div>`;

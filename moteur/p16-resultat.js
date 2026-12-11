@@ -43,9 +43,11 @@
     if (rec.quiOk || enResume(rec) || (window.P16 && P16.attend && P16.attend(rec))) return '';   // relecture Fable (11 déc.) : aussi quand le résumé a été arrêté ou interrompu (app fermée)
     // 11 déc. 2026, soir (demandes) : iPhone = « Valider les noms » en bas du cadre, barre verte pleine largeur (44 px) ; Mac = bouton presque
     // carré, à droite des 2 premières voix (de la 1re citation au bas du 2e champ), centré entre « Journaliste » et le bord droit du cadre.
+    // 11 déc. 2026 (audit navigation G4) : une ligne rappelle le geste caché du double toucher (changer le journaliste), sous le cadre.
+    const astuce = `<p class="p16r-petit p16r-astuce">Astuce : ${PHONE ? 'touchez deux fois' : 'double-cliquez sur'} un passage du texte pour mettre son auteur en gras (journaliste).</p>`;
     const L = lignesNoms(rec, 'p16nom', true), titre = '<b class="p16r-nt">Indiquer le nom des interlocuteurs</b>';
-    if (typeof BUREAU === 'function' && BUREAU()) return `<div class="p16r-noms p16r-mac" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}<div class="p16r-duo"><div class="p16r-duo-g">${L.slice(0, 2).join('')}</div><div class="p16r-duo-d"><button class="p16r-btn sage p16r-valide" data-act="p16Noms">Valider<br>les noms</button></div></div>${L.slice(2).join('')}</div>`;
-    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}${L.join('')}<button class="p16r-btn sage p16r-valide-bas" data-act="p16Noms">Valider les noms</button></div>`;
+    if (typeof BUREAU === 'function' && BUREAU()) return `<div class="p16r-noms p16r-mac" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}<div class="p16r-duo"><div class="p16r-duo-g">${L.slice(0, 2).join('')}</div><div class="p16r-duo-d"><button class="p16r-btn sage p16r-valide" data-act="p16Noms">Valider<br>les noms</button></div></div>${L.slice(2).join('')}${astuce}</div>`;
+    return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}${L.join('')}<button class="p16r-btn sage p16r-valide-bas" data-act="p16Noms">Valider les noms</button>${astuce}</div>`;
   };
   // Une ligne par voix : avatar, première phrase, nom, case « Journaliste » (aussi dans la fiche du haut, prefixe différent pour les id).
   // 11 déc. 2026 : un nom proposé par le résumé Groq (rec.ai.noms, moteur/resume.js : la personne se présente dans l'échange) pré-remplit un
@@ -73,6 +75,9 @@
   window.titreAffiche = rec => titreDe(rec, rec === rec0() ? S.names : undefined);   // aussi pour le Word (moteur/sauvegarde.js)
   // La ligne de la liste (row, moteur/ecrans.js) porte le titre affiché ; d.auto le marque comme « par défaut ».
   { const avant = row; row = rec => { const d = avant(rec); if (rec && rec.meta && estDefaut(rec)) d[1] = d.auto = titreDefaut(rec); return d; }; }
+  // 11 déc. 2026 (audit navigation G6) : les interviews lues au démarrage peuvent l'être AVANT ce fichier (Reel.ready commence plus tôt) :
+  // leur ligne gardait « Interview du … » sans le titre calculé. Elles sont reprises une fois la lecture finie.
+  Promise.resolve(Reel.ready).then(() => { let n = 0; DATA.forEach(d => { if (d && d.rec && d.rec.meta && d.auto === undefined && estDefaut(d.rec)) { d[1] = d.auto = titreDefaut(d.rec); n++; } }); if (n) draw(); }).catch(() => {});
   // Reel.sync recopie d[1] dans rec.meta[1] : pour un titre par défaut, c'est le titre gardé (« Interview du … ») qui est recopié.
   { const avant = Reel.sync; Reel.sync = (...a) => { const d = DATA[S.cur], rec = d && d.rec, auto = !!rec && d.auto !== undefined && d[1] === d.auto && estDefaut(rec);
     if (auto) d[1] = rec.meta[1];
@@ -95,47 +100,59 @@
     let h = '', bloc = null;
     const ferme = () => { if (!bloc) return; const gras = bloc.s === J, nom = !gras && n >= 3 && !bloc.suite;   // 11 déc. : 2 personnes = aucun nom, même sans journaliste
       h += `<p class="${gras ? 'jq' : 'ra'}" data-p16s="${bloc.s}">${nom ? `<span class="nm">${esc(nomDe(bloc.s))} : </span>` : ''}${bloc.x.join(' ')}</p>`; bloc = null; };
+    // 11 déc. 2026, soir (demande) : les citations fortes (rec.ai.citations) sont soulignées en rouge là où elles sont dites (Fichiers.souligne),
+    // même coupées entre deux répliques ; une citation introuvable mot pour mot n'est pas soulignée.
+    const items = [];
     S.segs.forEach((g, i) => { if (g.hors || typeof g.x !== 'string' || !g.x.trim()) return;
-      if (g.ch) { ferme(); h += `<h4>${esc(g.ch)}</h4>`; }
       // 11 déc. 2026 (demande) : sans les tirets de dialogue du service ; chaque réplique qu'ils marquaient ouvre un paragraphe (Fichiers.repliques).
-      Fichiers.repliques([g]).forEach((r, k) => { if (!r.x) return;
-        let suite = false; if (bloc && (bloc.s !== g.s || r.tiret)) { suite = bloc.s === g.s; ferme(); }
-        if (!bloc) bloc = { s: g.s, x: [], suite };
-        bloc.x.push(mk(r.tiret || (!k && ouvreParole(S.segs, i)) ? majuscule(r.x) : r.x) + (r.fr ? ` <span class="tr">${mk(r.fr)}</span>` : '')); }); });
+      Fichiers.repliques([g]).forEach((r, k) => { if (r.x) items.push({ g, ch: !k && g.ch, r, x: r.tiret || (!k && ouvreParole(S.segs, i)) ? majuscule(r.x) : r.x }); }); });
+    const sous = Fichiers.souligne(items.map(it => it.x), Fichiers.citationsDe(rec.ai));
+    items.forEach(({ g, ch, r, x }, n) => {
+      if (ch) { ferme(); h += `<h4>${esc(ch)}</h4>`; }
+      let suite = false; if (bloc && (bloc.s !== g.s || r.tiret)) { suite = bloc.s === g.s; ferme(); }
+      if (!bloc) bloc = { s: g.s, x: [], suite };
+      bloc.x.push(Fichiers.decoupe(x, sous[n]).map(([t, u]) => u ? `<span class="p16r-cit">${mk(t)}</span>` : mk(t)).join('') + (r.fr ? ` <span class="tr">${mk(r.fr)}</span>` : '')); });
     ferme();
     return `<article class="p16r-doc">${verif}<div class="p16r-art">${h}</div></article>`;
   };
 
   // ---------- Onglet « Résumé » ----------
   // Les sections du résumé (moteur/resume.js) ; chaque citation forte retrouvée dans le texte porte son heure (elle relance l'écoute du
-  // passage). Une citation qui n'est pas dans un paragraphe vient sous « Citations fortes ». Sans résumé : la phrase dit où le demander.
+  // passage). 11 déc. 2026, soir (demande) : plus de bloc « Citations fortes » ; les citations sont soulignées dans l'onglet Transcription.
+  // Sans résumé : la phrase dit où le demander.
   const ouEst = (rec, t) => { const n = norm(t).replace(/\s+/g, ' ').trim(); if (n.length < 8) return -1; return S.segs.findIndex(g => !g.hors && typeof g.x === 'string' && norm(g.x).replace(/\s+/g, ' ').includes(n)); };
   const resumeHtml = (rec, q) => {
     const R = resume(rec), mk = x => marked(x, q);
     if (enResume(rec)) { const E = Resume.enCours;
       return `<article class="p16r-doc" role="status"><h4>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${esc((ONLINE[E.mode] || {}).name || E.mode)}…`}</h4><p class="p16r-petit" id="res-etape">${esc(E.etape || '')}</p><button class="p16r-btn soft" data-act="resStop">Arrêter</button></article>`; }
-    const err = Resume.erreur && P.errId === rec.id ? `<p class="p16r-err" role="alert">${esc(Resume.erreur)}</p>` : '';
-    if (!R) return `<article class="p16r-doc">${err}<p class="p16r-petit">Pas encore de résumé : ${tchz()} « ⋯ », puis « Obtenir un nouveau résumé ».</p></article>`;
-    const cits = Resume.citations(rec).map(c => ({ ...c, i: ouEst(rec, c.texte) })), places = new Set();
+    const err = R && Resume.erreur && P.errId === rec.id ? `<p class="p16r-err" role="alert">${esc(Resume.erreur)}</p>` : '';   // sans résumé, le bandeau « Réessayer » (echecResume) le dit déjà
+    // 11 déc. 2026 (audit navigation F5) : un bouton à cet endroit, au lieu de « touchez ⋯, puis… » (deux gestes pour une action évidente).
+    if (!R) return `<article class="p16r-doc">${echecResume(rec) ? '' : err}<p class="p16r-petit">Pas encore de résumé.</p><button class="p16r-btn p16r-faire" data-act="p16Refaire" data-v="r">Faire le résumé</button></article>`;
+    const cits = Resume.citations(rec).map(c => ({ ...c, i: ouEst(rec, c.texte) }));
     let heures = false;
     const para = p => { let t = sansPuce(p), out = '', reste = t;
       for (const c of cits) { const k = c.texte && reste.indexOf(c.texte); if (!c.texte || k < 0 || c.i < 0) continue; const g = S.segs[c.i], lien = tps(g, c.i); if (!lien) continue;
         let fin = k + c.texte.length; const m = reste.slice(fin).match(/^[\s.,;!?…]*[»”"]/); if (m) fin += m[0].length;
-        out += mk(reste.slice(0, fin)) + ' ' + lien; reste = reste.slice(fin); places.add(c); heures = true; }
+        out += mk(reste.slice(0, fin)) + ' ' + lien; reste = reste.slice(fin); heures = true; }
       return out + mk(reste); };
     const corps = Resume.sections(R).map(x => `${x.titre ? `<h4>${mk(x.titre)}</h4>` : ''}${(x.paragraphes || []).map(p => `<p>${para(p)}</p>`).join('')}`).join('');
-    const autres = cits.filter(c => !places.has(c) && c.texte);
-    const bloc = autres.length ? `<h4>Citations fortes</h4>${autres.map(c => { const l = c.i >= 0 ? tps(S.segs[c.i], c.i) : ''; if (l) heures = true; return `<p class="cit">«&nbsp;${mk(c.texte)}&nbsp;»${c.qui ? ` — ${mk(c.qui)}` : ''}${l ? ' ' + l : ''}</p>`; }).join('')}` : '';
     const par = /gpt-oss|groq/i.test(R.model || '') ? 'Groq' : /claude/i.test(R.model || '') ? 'Claude' : 'cet appareil';
-    return `<article class="p16r-doc">${err}${corps}${bloc}<p class="p16r-hint">Résumé fait par ${par} à partir du texte.${heures ? ` Les citations sont recopiées mot pour mot ; ${tchz()} l’heure pour les réécouter.` : ''}</p></article>`;
+    return `<article class="p16r-doc">${err}${corps}<p class="p16r-hint">Résumé fait par ${par} à partir du texte.${heures ? ` Les citations sont recopiées mot pour mot ; ${tchz()} l’heure pour les réécouter.` : ''}</p></article>`;
   };
 
   // 11 déc. 2026, soir (demande : « par défaut, après transcription et résumé, ce soit l'onglet Transcription ») : Transcription d'abord ;
   // le choix fait à la main ne vaut que tant que l'interview reste ouverte (voir « ouverte » plus bas).
   const onglet = rec => P.onglet.get(rec.id) || 't';
+  // 11 déc. 2026 (audit cycles I5) : un résumé qui a échoué (délai dépassé, réseau, clé…) laisse un bandeau au-dessus des onglets, qui reste
+  // tant qu’il n’y a pas de résumé : la raison, et « Réessayer » (même mode que la dernière fois). Avant : un message de 9 s seulement.
+  const echecResume = rec => !resume(rec) && !enResume(rec) && (!!rec.resumeEchec || (!!Resume.erreur && P.errId === rec.id));
+  // 11 déc. 2026 (audit cycles I6) : une retranscription qui n’aboutit pas (clé, réseau…) le dit dans un bandeau qui reste jusqu’à « Fermer ».
+  // Avant : un message de 9 s, puis l’ancien texte sans trace de l’échec (qui ne regardait pas croyait que c’était fait).
+  const bandeauRetr = rec => P.retrEchec && P.retrEchec.id === rec.id ? `<div class="p16r-echec" role="alert"><p><b>La retranscription n’a pas abouti.</b> ${esc(P.retrEchec.t)} L’ancien texte est gardé.</p><button class="p16r-btn soft" data-act="p16RetrOk">Fermer</button></div>` : '';
+  const bandeauEchec = rec => echecResume(rec) ? `<div class="p16r-echec" role="alert"><p><b>Le résumé n’a pas pu être fait.</b> ${esc(Resume.erreur && P.errId === rec.id ? Resume.erreur : 'La transcription, elle, est prête.')}</p>${(() => { const m = window.P16 && P16.rSvc ? P16.rSvc(rec) : 'groq'; return ONLINE[m] && !aCle(m) ? `<button class="p16r-btn soft" data-act="resCle" data-svc="${m}">Ajouter ma clé ${ONLINE[m].name}</button>` : '<button class="p16r-btn soft" data-act="p16ResEncore">Réessayer</button>'; })()}</div>` : '';
   // Le contenu qui défile (id « read » : la recherche de l'appli, prototype.html, le redessine et y cherche ses résultats).
   const contenu = q => { const rec = rec0(); if (!rec) return ''; const o = onglet(rec);
-    return `${cadreNoms(rec)}<div class="p16r-ongrow"><div class="p16r-onglets" role="tablist"><button class="${o === 't' ? 'on' : ''}" data-act="p16Onglet" data-v="t" role="tab" aria-selected="${o === 't'}">Transcription</button><button class="${o === 'r' ? 'on' : ''}" data-act="p16Onglet" data-v="r" role="tab" aria-selected="${o === 'r'}">Résumé</button></div>${boutonsAa()}</div>${o === 'r' ? resumeHtml(rec, q) : transcription(rec, q)}`; };
+    return `${cadreNoms(rec)}${bandeauRetr(rec)}${bandeauEchec(rec)}<div class="p16r-ongrow"><div class="p16r-onglets" role="tablist"><button class="${o === 't' ? 'on' : ''}" data-act="p16Onglet" data-v="t" role="tab" aria-selected="${o === 't'}">Transcription</button><button class="${o === 'r' ? 'on' : ''}" data-act="p16Onglet" data-v="r" role="tab" aria-selected="${o === 'r'}">Résumé</button></div>${boutonsAa()}</div>${o === 'r' ? resumeHtml(rec, q) : transcription(rec, q)}`; };
 
   // 11 déc. 2026 (demande) : le nom de l'interview en grand (2 lignes au plus) ; noms, date et durée sur une petite ligne dessous. Dans la
   // place libérée, le lecteur de « Prêt pour la transcription » (moteur/p16.js, P16.lecteur) : onde, ▶︎/⏸ et curseur à glisser, sur toutes
@@ -151,11 +168,15 @@
     const qui = P.qui(d), dd = [d[3], d[4]].filter(Boolean).join(' · ');
     const info = `${qui ? `<span class="n">${esc(qui)}</span><span class="dd">${dd ? ' · ' : ''}` : '<span class="dd">'}${esc(dd)}</span>`;
     return `<div class="p16r-tete${lec ? ' avec-lec' : ''}"><button class="p16r-head" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="meta">${info}</span></span></button>${lec ? `<div class="p16r-lec">${lec}</div>` : ''}</div>`; };
-  const toast = () => P.toast && P.toast.until > Date.now() ? `<div class="p16r-toast" role="status">${P.toast.ok ? ICS.ok : ''}${esc(P.toast.t)}</div>` : '';
-  const dit = (t, ok = true, ms = 3500) => { P.toast = { t, ok, until: Date.now() + ms }; draw(); clearTimeout(dit.f); dit.f = setTimeout(() => { P.toast = null; draw(); }, ms + 30); };
+  P.toastHtml = () => toast();   // audit I7 : aussi sur « Prêt pour la transcription » (moteur/p16.js)
+  // 11 déc. 2026 (audit navigation G4) : un message peut porter un bouton « Annuler » (P.toast.annule = le geste à faire).
+  const toast = () => P.toast && P.toast.until > Date.now() ? `<div class="p16r-toast" role="status">${P.toast.ok ? ICS.ok : ''}${esc(P.toast.t)}${P.toast.annule ? `<button class="p16r-annule" data-act="${P.toast.annule}">Annuler</button>` : ''}</div>` : '';
+  // Audit cycles M8 (11 déc. 2026) : la minuterie d'un message n'efface que CE message (avant : celle de « Noms enregistrés » effaçait une erreur venue juste après).
+  const dit = (t, ok = true, ms = 3500) => { const m = P.toast = { t, ok, until: Date.now() + ms }; draw(); setTimeout(() => { if (P.toast === m) { P.toast = null; draw(); } }, ms + 30); };
 
   // ---------- Page « Retranscrire mon interview » / « Obtenir un nouveau résumé » (P16, vRefaire) ----------
-  const suggereT = n => window.P16 && P16.suggereT ? P16.suggereT(n) : n === 2 ? 'groq' : 'scribe';
+  // audit cycles I3 : un son trop lourd pour Groq ici (Decoupe.horsGroq, ecrans.js) fait proposer ElevenLabs, comme sur « Prêt pour la transcription ».
+  const suggereT = (n, rec) => { const t = window.P16 && P16.suggereT ? P16.suggereT(n) : n === 2 ? 'groq' : 'scribe'; return t === 'groq' && rec && typeof Decoupe !== 'undefined' && Decoupe.horsGroq(rec) ? 'scribe' : t; };
   const suggereR = () => window.P16 && P16.suggereR ? P16.suggereR() : 'groq';
   // 11 déc. 2026 (demande) : la ligne verte suit le choix des Réglages (P16.pourquoiT / pourquoiR, moteur/p16.js).
   const POURQUOI_T = id => window.P16 && P16.pourquoiT ? P16.pourquoiT(id) : '', POURQUOI_R = window.P16 && P16.DEFAUT || '';
@@ -164,16 +185,18 @@
   // 11 déc. 2026 (décision de l'utilisateur) : « Via mon ordinateur » depuis l'iPhone n'a pas encore de moteur : grisé, avec « bientôt ».
   const BIENTOT = ['computer', 'local'];   // intégration : partout, iPhone (computer) et Mac (local), comme la fenêtre des modèles (p16.js) ; seulement pour la transcription (le résumé « Sur cet appareil » reste)
   const ligne = (m, choisi, sugg, pourquoi) => MODELS.voice.includes(m) && BIENTOT.includes(m[0]) ? `<button class="row p16r-bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${m[1]}</b> <span class="p16r-pastille">bientôt</span><span class="d">${m[2]}</span></span></button>` : `<button class="row ${choisi === m[0] ? 'sel' : ''}" data-act="p16Rf" data-v="${m[0]}" aria-pressed="${choisi === m[0]}"><span class="radio"></span><span style="flex:1"><b>${m[1]}</b><span class="d">${m[2]}</span>${m[0] === sugg && pourquoi ? `<span class="pourquoi">${pourquoi}</span>` : ''}</span></button>`;
+  // 11 déc. 2026 (audit navigation G7) : les deux boutons sont fixes en bas (comme sur les autres écrans) : plus besoin de défiler pour les
+  // trouver ; Échap = Annuler sur le Mac (moteur/navigation.js) ; « et vos corrections » retiré (le texte ne se corrige pas sur cet écran).
   const pageRefaire = (rec, d) => { const k = P.refaire, t = k.t === 't';
-    const sT = suggereT(k.n), choix = k.choix || (t ? sT : suggereR());
+    const sT = suggereT(k.n, rec), choix = k.choix || (t ? sT : suggereR());
     return `<div class="nav titled p16r-rfnav"><button class="round" data-act="p16RfNon" aria-label="Retour">${ic.back}</button><span style="height:38px"></span></div><div class="scroll p16r-rf">
       <h1 class="p16r-titre">${t ? 'Retranscrire mon interview' : 'Obtenir un nouveau résumé'}</h1>
       ${t ? `<p class="q2">Combien de personnes ont parlé, vous compris ?</p><div class="p16r-combien" role="group" aria-label="Nombre de personnes">${[2, 3, 4, 5].map(n => `<button class="${k.n === n ? 'on' : ''}" data-act="p16RfN" data-v="${n}" aria-pressed="${k.n === n}">${n === 5 ? '5+' : n}</button>`).join('')}</div>
         <p class="q2">Choisissez le mode de retranscription</p><div class="alt">${MODELS.voice.map(m => ligne(m, choix, sT, POURQUOI_T(m[0]))).join('')}</div>
-        <p class="p16r-petit">La transcription actuelle et vos corrections seront remplacées.</p>`
+        <p class="p16r-petit">La transcription actuelle sera remplacée.</p>`
       : `<p class="p16r-petit" style="margin-top:8px">En utilisant d’autres modèles pour obtenir de meilleurs résultats.</p><p class="q2">Choisissez le mode de résumé</p><div class="alt">${MODES_R().map(m => ligne(m, choix, suggereR(), POURQUOI_R)).join('')}</div>
         <p class="p16r-petit">Le nouveau résumé remplace l’ancien. Le texte ne change pas.</p>`}
-      <div class="findepage"><button class="p16r-btn" data-act="p16RfGo">${t ? 'Retranscrire mon interview' : 'Obtenir un nouveau résumé'}</button><button class="p16r-btn soft" data-act="p16RfNon" style="margin-top:10px">Annuler</button></div></div>${tabs('home')}`; };
+      </div><div class="findepage p16r-rfpied"><button class="p16r-btn" data-act="p16RfGo">${t ? 'Retranscrire mon interview' : 'Obtenir un nouveau résumé'}</button><button class="p16r-btn soft" data-act="p16RfNon">Annuler</button></div>${tabs('home')}`; };
 
   // ---------- Taille du texte (A− / A+) ----------
   // 11 déc. 2026 (demande : « remets des boutons pour grossir le texte de 14 à 19, avec 14 par défaut ») : transcription et résumé,
@@ -185,18 +208,21 @@
   const boutonsAa = () => { const n = taille(); return `<span class="p16r-aa" role="group" aria-label="Taille du texte : ${n} points"><button data-act="p16TxtMoins" aria-label="Texte plus petit" ${n > TXT_MIN ? '' : 'disabled'}>A−</button><i></i><button data-act="p16TxtPlus" aria-label="Texte plus grand" ${n < TXT_MAX ? '' : 'disabled'}>A+</button></span>`; };
 
   // ---------- L'écran ----------
+  // 11 déc. 2026 (audit navigation G5) : la recherche dans l'interview a son compteur « 1 sur 3 », ses flèches ‹ › et « Rien trouvé » ;
+  // l'écran va au premier résultat (hits(), prototype.html). Avant, le mot était surligné mais rien ne bougeait ni ne le disait.
+  const trouveIci = () => `<span class="p16r-trouve" ${S.find.trim() ? '' : 'hidden'}><button type="button" data-act="prev" aria-label="Résultat précédent">‹</button><b id="count" role="status"></b><button type="button" data-act="next" aria-label="Résultat suivant">›</button></span>`;
   const ancienText = V.text;
   V.text = () => { const d = DATA[S.cur], rec = rec0();
     if (!notre(rec)) return ancienText();
     if (P.refaire && P.refaire.id === rec.id) return pageRefaire(rec, d);
-    return `${toast()}<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}" aria-label="Rechercher dans l’interview"></label></div>
+    return `${toast()}<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}" aria-label="Rechercher dans l’interview">${trouveIci()}</label></div>
       ${tete(d)}<div class="scroll p16r-scroll" id="read">${contenu(norm(S.find.trim()))}</div>
       <div class="p16r-pied"><button class="p16r-btn" data-act="p16Word">${ICS.share}Exporter en Word</button><button class="p16r-more" data-act="p16Plus" aria-label="Autres actions" aria-expanded="${!!(S.sheet && S.sheet.t === 'p16plus')}">${ICS.trois}</button></div>${tabs('home')}`; };
   // La recherche (prototype.html) redessine #read avec segs() : sur notre écran, notre contenu.
   { const avant = segs; segs = function () { return pageDroite() === 'text' && notre(rec0()) && !(P.refaire && P.refaire.id === rec0().id) ? contenu(norm(S.find.trim())) : avant(); }; }
 
   // ---------- Les fenêtres (feuille du bas sur l'iPhone, fenêtre centrée sur le Mac) ----------
-  const fen = (h, label, large) => `<div class="sheet p16r-sheet" data-act="close"><div data-act="none" role="dialog" aria-modal="true" tabindex="-1" aria-label="${label}" class="${large ? 'large' : ''}"><div class="grab"></div>${h}</div></div>`;
+  const fen = (h, label, large) => `<div class="sheet p16r-sheet" data-act="close"><div data-act="none" role="dialog" aria-modal="true" tabindex="-1" aria-label="${label}" class="${large === true ? 'large' : large || ''}"><div class="grab"></div>${h}</div></div>`;
   const apercu = rec => { // ce que contient le Word (Sauve.word, Fichiers.docx) : date, titre, en-tête, résumé, puis l'interview sans nom
     const ligneT = [rec.meta[0], rec.meta[2]].filter(v => v && !v.startsWith('À préciser')).concat(short(rec.ms)).join(' · ');
     const date = new Date(rec.id).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -214,17 +240,19 @@
       <button class="p16r-choix" data-act="p16Refaire" data-v="t"><span><b>Retranscrire mon interview</b></span><span class="chev">›</span></button>
       <button class="p16r-choix" data-act="p16Refaire" data-v="r"><span><b>Obtenir un nouveau résumé</b></span><span class="chev">›</span></button>
       <div class="p16r-rangee"><button class="p16r-btn soft" data-act="close2">Annuler</button><button class="p16r-choix rouge" data-act="p16Suppr"><span><b>Supprimer</b></span></button></div>`, 'Autres actions'),
-    p16suppr: () => fen(`<h2>Supprimer cette interview ?</h2><p class="p16r-petit" style="margin:6px 4px 14px">Elle reste 30 minutes dans « Interviews supprimées » (Réglages), puis elle est effacée pour de bon.</p>
+    p16suppr: () => fen(`<h2>Supprimer cette interview ?</h2><p class="p16r-petit" style="margin:6px 4px 14px">${RECUP_30}</p>
       <div class="p16r-rangee"><button class="p16r-btn soft" data-act="p16Plus">Garder</button><button class="p16r-btn" data-act="delYes" data-i="${S.cur}">Supprimer</button></div>`, 'Supprimer cette interview ?'),
     // P9 : « Exporter en Word » montre d'abord l'aperçu ; pas de bouton « Aperçu », pas de « Enregistrer dans Fichiers ».
     // 11 déc. 2026 (demande) : le 2e bouton dépend de l'appareil (PHONE, moteur/ecrans.js) : « Envoyer par » sur l'iPhone (feuille de
     // partage : AirDrop, Mail…), « Enregistrer sous » sur le Mac (fenêtre de choix de l'emplacement). Si le partage de l'iPhone échoue,
     // le panneau propose « Télécharger le Word » (P.wordRepli) ; l’aperçu y est raccourci pour que les boutons restent visibles.
+    // 11 déc. 2026 (audit navigation B1) : « Annuler » et « Envoyer par » / « Enregistrer sous » restent collés en bas de la fenêtre ;
+    // seul l'aperçu défile au-dessus d'eux (classe p16r-fword). Avant, sur l'iPhone, ils étaient sous le bas de l'écran à l'ouverture.
     p16word: () => { const rec = rec0(); if (!rec) return ''; const n = voix(rec).length, J = journaliste(rec);
       const repli = P.wordRepli && P.wordRepli.id === rec.id ? `<p class="p16r-petit" role="alert" style="margin:8px 4px 0;color:var(--rouge,#B0432B);font-weight:600">${esc(P.wordRepli.t)}</p>` : '';
       const go = repli ? `<button class="p16r-btn" data-act="p16WordDl">${ICS.enreg}Télécharger le Word</button>` : PHONE ? `<button class="p16r-btn" data-act="p16WordGo">${ICS.share}Envoyer par</button>` : `<button class="p16r-btn" data-act="p16WordGo">${ICS.enreg}Enregistrer sous</button>`;
       return fen(`<h2>Aperçu du Word</h2>${n < 3 && J >= 0 ? '<p class="p16r-petit" style="margin:4px 4px 8px">Même mise en page que l’onglet « Transcription ».</p>' : ''}${repli ? apercu(rec).replace('class="p16r-word"', 'class="p16r-word" style="max-height:30vh;overflow:auto"') : apercu(rec)}${repli}
-      <div class="p16r-rangee deux"><button class="p16r-btn soft" data-act="close2">Annuler</button>${go}</div>`, 'Aperçu du Word', true); },
+      <div class="p16r-rangee deux"><button class="p16r-btn soft" data-act="close2">Annuler</button>${go}</div>`, 'Aperçu du Word', 'large p16r-fword'); },
     p16jour: () => { const rec = rec0(); if (!rec) return ''; const J = journaliste(rec), V = vus(rec);
       return fen(`<h2>Qui pose les questions ?</h2><p class="p16r-petit" style="margin:0 4px 6px">Ses phrases sont en gras, dans le texte et dans le Word.</p>
       ${voix(rec).map(s => { const t = majuscule(nu(V.find(x => x.s === s))); return `<button class="p16r-choix ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="coche">${J === s ? ICS.ok : ''}</span><span><b>${esc(nomDe(s))}</b><span class="d">« ${esc(t.length > 60 ? t.slice(0, 58).replace(/[\s,.;:]+\S*$/, '') + '…' : t)} »</span></span></button>`; }).join('')}
@@ -313,6 +341,9 @@
       if (a === 'p16J') { gardeNoms(); const J = journaliste(rec); rec.journaliste = J === +v ? -1 : +v; Reel.sync().catch(fail); draw(); return true; }   // P11 : toucher la case cochée la décoche
       if (a === 'p16Noms') { gardeNoms(); rec.journaliste = journaliste(rec); rec.quiOk = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         Reel.sync().catch(fail).then(() => majCitations(rec)); dit('Noms enregistrés'); return true; }
+      if (a === 'p16RetrOk') { P.retrEchec = null; draw(); return true; }
+      if (a === 'p16ResEncore') { if (Resume.enCours) return true; Resume.mode = (window.P16 && P16.rSvc ? P16.rSvc(rec) : suggereR()); Resume.erreur = ''; P.errId = null; return Reel.action('resValide', el, i); }
+      if (a === 'p16JAnnule') { const k = P.annuleJ; P.annuleJ = null; if (k && k.id === rec.id) { rec.journaliste = k.J; Reel.sync().catch(fail); } dit('Journaliste d’avant remis'); return true; }
       if (a === 'p16Jour') { S.sheet = { t: 'p16jour' }; draw(); return true; }
       if (a === 'p16Plus') { S.sheet = { t: 'p16plus' }; draw(); return true; }
       if (a === 'p16Suppr') { S.sheet = { t: 'p16suppr' }; draw(); return true; }
@@ -326,7 +357,7 @@
       if (a === 'p16RfNon') { P.refaire = null; draw(); return true; }
       if (a === 'p16RfGo') { const k = P.refaire; if (!k) return true;
         if (k.t === 'r') { P.refaire = null; P.onglet.set(rec.id, 'r'); Resume.mode = k.choix || suggereR(); Resume.erreur = ''; return Reel.action('resValide', el, i); }
-        const svc = k.choix || suggereT(k.n);
+        const svc = k.choix || suggereT(k.n, rec);
         // Les cas que l'appli traite déjà par une fenêtre (« Via mon ordinateur » depuis l'iPhone, clé manquante) : la page reste là, dessous.
         S.choix = { id: rec.id, t: 'choix', suite: false, where: svc };
         if (svc === 'computer' || (ONLINE[svc] && !aCle(svc))) return Reel.action('lancer', el, i);
@@ -344,7 +375,8 @@
       const t = Date.now(), cle = [...document.querySelectorAll('.p16r-art p[data-p16s]')].indexOf(p); if (!dernier || dernier.cle !== cle || t - dernier.t > 400) { dernier = { cle, t }; return; }
       dernier = null; const s = +p.dataset.p16s, J = journaliste(rec);
       rec.journaliste = J === s ? -1 : s; try { const sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (x) { /* rien */ }
-      Reel.sync().catch(fail); draw(); dit(J === s ? 'Plus personne en gras' : 'Journaliste changé'); }); }
+      // 11 déc. 2026 (audit navigation G4) : le geste est caché et s'oublie vite : le message garde 6 s un « Annuler » qui remet le journaliste d'avant.
+      P.annuleJ = { id: rec.id, J }; Reel.sync().catch(fail); draw(); dit(J === s ? 'Plus personne en gras' : 'Journaliste changé', true, 6000); P.toast.annule = 'p16JAnnule'; draw(); }); }
   // Les noms tapés valent partout dès que le champ est quitté ; les initiales suivent la frappe.
   document.addEventListener('input', e => { const f = e.target; if (!f.dataset || f.dataset.p16v === undefined) return; f.classList.toggle('vide', !f.value.trim());
     const av = f.closest('.p16r-vrow') && f.closest('.p16r-vrow').querySelector('.p16r-av'); if (av) av.textContent = initiales(f.value.trim() || f.dataset.p16avant || '?'); });
@@ -364,6 +396,7 @@
     const rec = DATA.map(x => x.rec).find(r => r && r.id === k.id); if (!rec) { P.auto = null; return; }
     if (!k.vu && rec.segs === k.segs) return;   // pas encore parti (une question, la langue par exemple, peut précéder le calcul)
     if (rec.segs === k.segs || !rec.segs.length) { P.auto = null; return; }
+    if (P.retrEchec && P.retrEchec.id === rec.id) P.retrEchec = null;   // nouveau texte : l’échec d’avant ne vaut plus
     if (rec.quiOk) { delete rec.quiOk; Base.save(rec).catch(() => {}); }   // relecture Fable (11 déc.) : nouveau texte, donc noms à revalider
     if (rec0() !== rec || Resume.enCours) return;
     P.auto = null; P.onglet.delete(rec.id); setTimeout(() => { if (rec0() !== rec || Resume.enCours) return; Resume.mode = suggereR(); Resume.erreur = ''; Reel.action('resValide', null, S.cur); }, 0); };
@@ -480,7 +513,7 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-doc h4{font:700 calc(var(--p16t,14px) + 2px)/1.3 var(--serif,"New York",ui-serif,Georgia,serif);margin:22px 0 10px;color:var(--ink)}
 .p16r-doc h4:first-child{margin-top:0}
 .p16r-doc p{font-family:var(--serif,"New York",ui-serif,Georgia,serif);font-size:var(--p16t,14px);line-height:1.55;margin:0 0 12px}
-.p16r-doc p.cit{font-style:italic}
+.p16r-art .p16r-cit{text-decoration:underline;text-decoration-color:var(--rouge);text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-skip-ink:auto}body.dark .p16r-art .p16r-cit{text-decoration-color:var(--acc)}
 .p16r-art p{margin-bottom:14px}.p16r-art p.jq{font-weight:700;color:var(--ink)}
 .p16r-art .nm{font-variant:small-caps;letter-spacing:.3px;color:var(--rouge,#B0432B);margin-right:2px}
 .p16r-art .tr{display:block;font-style:italic;color:var(--mut);font-size:.92em}
@@ -493,6 +526,7 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-doc .p16r-hint,.p16r-hint{font:italic 12px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin-top:18px}
 .p16r-doc .p16r-petit,.p16r-petit{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin:10px 2px}
 .p16r-doc .p16r-err{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
+.p16r-echec{margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rouge,#B0432B) 45%,transparent);background:color-mix(in srgb,var(--rouge,#B0432B) 9%,var(--card,#fff));color:var(--ink);font:14px/1.4 var(--ui,-apple-system,sans-serif)}.p16r-echec p{margin:0 0 10px}.p16r-echec b{color:var(--rouge,#B0432B)}body.dark .p16r-echec b{color:var(--rec)}.p16r-echec .p16r-btn{width:auto;padding:0 22px}
 .p16r-noms{background:var(--card);padding:10px 14px 12px;margin:10px 0;border-radius:16px;box-shadow:0 0 0 2px var(--gold-soft,#F8EDD3),0 8px 24px rgba(80,50,20,.06)}
 .p16r-nt{font-size:15px;color:var(--ink)}
 /* 11 déc. 2026, soir (demandes) : iPhone = barre verte pleine largeur en bas du cadre, 44 px ; Mac = bouton presque carré à droite des
@@ -532,6 +566,12 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-more{width:48px;min-height:44px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center;flex:none;color:var(--ink)}
 .p16r-toast{position:absolute;left:50%;top:-4px;transform:translateX(-50%);background:var(--sage,#2C6A4D);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14px;display:flex;gap:10px;align-items:center;z-index:45;max-width:calc(100% - 40px);box-shadow:0 10px 24px rgba(44,106,77,.35);animation:p16rDrop .35s cubic-bezier(.2,.9,.3,1)}
 .p16r-toast:not(:has(svg)){background:var(--ink);font-size:14px;font-weight:600}
+.p16r-toast .p16r-annule{margin-left:6px;padding:6px 12px;min-height:32px;border-radius:10px;border:1.5px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700}
+.p16r-trouve{display:flex;align-items:center;flex:none;font-size:12.5px;color:var(--mut)}.p16r-trouve[hidden]{display:none}.p16r-trouve b{white-space:nowrap;font-weight:600;min-width:18px;text-align:center}
+.p16r-trouve button{width:30px;height:34px;padding:0;margin:-6px 0;font-size:21px;line-height:1;color:var(--acc);background:none;border:0}
+@media (max-width:359px){.find:has(.p16r-trouve:not([hidden])){padding-left:8px;padding-right:6px}.find:has(.p16r-trouve:not([hidden]))>svg{display:none}.p16r-trouve button{width:24px}}
+.p16r-faire{margin-top:12px;width:auto;padding:0 22px}
+.p16r-astuce{margin:8px 2px 0;font-size:12.5px}
 .droite .p16r-toast{top:2px}.screen>.p16r-toast{width:max-content!important;max-width:calc(100% - 40px)!important;margin:0!important}
 @keyframes p16rDrop{from{transform:translate(-50%,-30px);opacity:0}}
 /* Fenêtres P16 : feuille du bas (iPhone), fenêtre centrée de 520 px (Mac), fond #F4F1EE */
@@ -557,6 +597,7 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-rangee>.p16r-btn.soft{min-height:44px;font-size:15px}
 .p16r-rangee.deux{margin-top:14px}.p16r-rangee.deux>:last-child{flex:2}
 .p16r-word{background:#E6E6E6;border-radius:14px;padding:14px 10px;margin-top:6px}
+.sheet.p16r-sheet>div.p16r-fword{display:flex;flex-direction:column;overflow:hidden}.p16r-fword>*{flex:none}.p16r-fword>.p16r-word{flex:0 1 auto;min-height:72px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .p16r-word .wpage{background:#fff;padding:26px 22px 30px;box-shadow:0 2px 10px rgba(0,0,0,.15);font-family:Georgia,serif;color:#000}
 .p16r-word .wnm{font-variant:small-caps;color:#B0432B}
 .p16r-word .wd{text-align:right;font-size:10px;color:#555}
@@ -586,6 +627,7 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .scroll.p16r-rf{padding:0 20px 20px}
 .droite .p16r-rfnav .round{visibility:hidden}
 .p16r-rf .findepage .p16r-btn{min-height:48px;border-radius:14px;font-size:16px}
+.findepage.p16r-rfpied{flex:none;display:flex;flex-direction:column;gap:8px;margin:0;padding:10px 20px 14px;border-top:1px solid var(--line)}.p16r-rfpied .p16r-btn{min-height:46px;border-radius:14px;font-size:16px}
 /* 11 déc. 2026 (demande) : A− A+ discrets à droite des onglets ; 30 px dessinés, 44 px au toucher */
 .p16r-aa{flex:none;display:inline-flex;align-items:center;gap:2px;background:var(--card,#fff);border-radius:999px;box-shadow:0 1px 3px #0002;padding:2px}
 .p16r-aa button{position:relative;min-width:34px;height:30px;min-height:0;padding:0 6px;border:0;border-radius:999px;background:none;font:600 13px var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
@@ -596,13 +638,12 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 
 // ---------- Corrections du relecteur (Fable 5.2, 11 déc. 2026, VERIF-FABLE.md) ----------
 // 1. Une retranscription qui échoue (clé refusée, réseau…) laissait l'ancienne page « Photo / Titre / Lieu / Retranscrire » : on revient
-//    à l'écran de résultat (l'ancien texte et l'ancien résumé sont gardés) et le message de l'app est montré en haut.
+//    à l'écran de résultat (l'ancien texte et l'ancien résumé sont gardés) et le message de l'app est montré en haut.  (Audit I6, 11 déc. : dans un bandeau qui reste, avec « Fermer ».)
 // 2. Un résumé qui échoue ouvrait la transcription sans rien dire (le message n'était que dans l'onglet Résumé) : il est aussi dit en haut.
 // 3. Fermer l'app pendant un résumé : le navigateur demande confirmation, comme pendant une transcription.
 {
   const R = window.P16R, A = window.P16;
-  const dit = (t, ms = 9000) => { R.toast = { t, ok: false, until: Date.now() + ms }; setTimeout(() => { if (R.toast && R.toast.t === t) { R.toast = null; draw(); } }, ms + 60); };
-  const avant = draw; let dejaDit = null;
+  const avant = draw;
   draw = (...a) => {
     const out = avant(...a), rec = current();
     if (!rec || !R || !A) return out;
@@ -610,11 +651,9 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
     if (rec.segs.length && (S.screen === 'process' || S.droite === 'process') && !R.auto && !A.attend(rec) && !(Reel.job && Reel.job.id === rec.id)
       && !(S.choix && S.choix.id === rec.id) && !S.copie && !S.sheet && !(Reel.demandeLangue && Reel.demandeLangue.id === rec.id)) {
       if (S.screen === 'process') S.screen = 'text'; if (S.droite === 'process') S.droite = 'text';
-      if (Reel.warn) { const t = Reel.warn; Reel.warn = ''; dit(t); } encore = true;
+      if (Reel.warn) { const t = Reel.warn; Reel.warn = ''; R.retrEchec = { id: rec.id, t }; } encore = true;   // audit I6 : bandeau qui reste (bandeauRetr), plus un message de 9 s
     }
-    if (!Resume.erreur) dejaDit = null;
-    else if (R.errId === rec.id && !Resume.enCours && dejaDit !== rec.id + Resume.erreur) { dejaDit = rec.id + Resume.erreur;
-      if (R.onglet.get(rec.id) !== 'r') { dit('Le résumé n’a pas pu être fait. ' + Resume.erreur); encore = true; } }
+    // (2. remplacé le 11 déc. 2026, audit cycles I5 : l'échec du résumé est dit par un bandeau qui reste, avec « Réessayer », au-dessus des onglets.)
     if (encore) avant();
     return out;
   };
@@ -626,13 +665,14 @@ document.head.insertAdjacentHTML('beforeend', '<style>.p16r-toast:not(:has(svg))
 // « ⋯ » (Autres actions, Supprimer ?), « Exporter en Word » (aperçu), le « ⋯ » des modèles et les petites fenêtres lancées par
 // « Transcrire et résumer » (clé manquante, via mon ordinateur) : un panneau de la largeur de la barre, coins arrondis, posé 8 px
 // au-dessus d'elle, sur l'iPhone comme dans le panneau droit du Mac. Les grandes pages (Retranscrire…) ne changent pas.
+// 11 déc. 2026 (audit navigation G2) : ancré au-dessus des BOUTONS du bloc fixe, pas de la question du nombre de personnes qui y est passée.
 {
-  const DEPUIS_BAS = ['p16plus', 'p16suppr', 'p16word', 'p16modeles', 'nokey', 'later'], ECART = 8;
+  const DEPUIS_BAS = ['p16plus', 'p16suppr', 'p16word', 'p16modeles', 'nokey', 'later', 'navOccupe'], ECART = 8;
   const ancre = () => {
     const sh = document.querySelector('.sheet'); if (!sh) return;
     const scr = sh.closest('.screen'), barre = scr && scr.querySelector(':scope>.p16r-pied, :scope>.pied.p16pied');
     if (!S.sheet || !DEPUIS_BAS.includes(S.sheet.t) || !barre) { sh.classList.remove('ancre'); return; }
-    const kids = [...barre.children].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height); if (!kids.length) return;
+    const kids = [...barre.children].filter(e => !e.matches(".p16q,.msgnb")).map(e => e.getBoundingClientRect()).filter(b => b.width && b.height); if (!kids.length) return;
     const haut = Math.min(...kids.map(b => b.top)), g = Math.min(...kids.map(b => b.left)), d = Math.max(...kids.map(b => b.right));
     const s = sh.getBoundingClientRect(), plafond = Math.max(s.top, scr.getBoundingClientRect().top) + (BUREAU() ? 16 : 54);
     sh.classList.add('ancre');

@@ -114,7 +114,10 @@ const empreinte = k => { let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) 
 const moisIci = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1); };
 const Compte = {
   lire() { try { return JSON.parse(localStorage.getItem(USAGE) || '{}') || {}; } catch (e) { return {}; } },
-  de(svc) { const k = keyOf(svc); if (!k) return null; const u = Compte.lire()[svc], fp = empreinte(k); return u && u.fp === fp ? u : { fp, sec: 0, mois: moisIci(), secMois: 0 }; },
+  de(svc) { const k = keyOf(svc); if (!k) return null; const u = Compte.lire()[svc], fp = empreinte(k); if (u && u.fp === fp) { if (!u.depuis) { u.depuis = Date.now(); Compte.pose(svc, u); } return u; }
+    const n = { fp, sec: 0, mois: moisIci(), secMois: 0, depuis: Date.now() }; Compte.pose(svc, n); return n; },
+  // 11 déc. 2026 (demande) : « Remettre à zéro » repart de maintenant (le crédit lu chez ElevenLabs et la limite Groq sont gardés).
+  zero(svc) { const u = Compte.de(svc); if (!u) return; u.sec = 0; u.secMois = 0; u.mois = moisIci(); u.depuis = Date.now(); Compte.pose(svc, u); },
   pose(svc, u) { const t = Compte.lire(); t[svc] = u; try { localStorage.setItem(USAGE, JSON.stringify(t)); } catch (e) { /* sans mémoire */ } },
   ajoute(svc, sec) { const u = Compte.de(svc); if (!u || !(sec > 0)) return; if (u.mois !== moisIci()) { u.mois = moisIci(); u.secMois = 0; } u.sec += sec; u.secMois += sec; Compte.pose(svc, u); },
   limites(svc, r) { const h = {}; try { r.headers.forEach((v, n) => { if (/^x-ratelimit-/i.test(n)) h[n.toLowerCase()] = v; }); } catch (e) { return; }
@@ -135,17 +138,19 @@ const Compte = {
     const u = Compte.de(svc); if (!u) return '';
     const nb = n => Number(n).toLocaleString('fr-FR'), jour = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }), heure = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
     const p = (x, mut) => `<p class="small${mut ? ' mut' : ''}" style="margin:6px 0 0;line-height:1.4">${x}</p>`;
-    let t = p(`<b>Temps transcrit avec cette clé :</b> ${Compte.hm(u.sec)}${u.sec ? ` (dont ${Compte.hm(u.mois === moisIci() ? u.secMois : 0)} ce mois-ci)` : ''}`) + p('Durée des sons envoyés avec cette clé, comptée sur cet appareil.', 1);
+    // 11 déc. 2026 (demande) : une phrase simple, avec « depuis quand », et un bouton pour remettre à zéro.
+    let t = p(`<b>Transcrit avec cette clé depuis le ${jour(u.depuis)} :</b> ${Compte.hm(u.sec)}${u.sec && u.mois === moisIci() && u.secMois !== u.sec ? ` (${Compte.hm(u.secMois)} ce mois-ci)` : ''}`)
+      + `<button data-act="compteZero" data-svc="${svc}" style="background:none;border:0;padding:6px 0;cursor:pointer;font-size:13px;text-decoration:underline;color:var(--muted,#7a6f66)">Remettre à zéro</button>`;
     if (svc === 'groq') {
       const l = u.lim, g = n => l && l[n];
       const dans = v => String(v).replace(/(\d+(?:\.\d+)?)h/, '$1 h ').replace(/(\d+(?:\.\d+)?)m(?!s)/, '$1 min ').replace(/(\d+)(?:\.\d+)?s/, '$1 s').trim();
       t += l && g('x-ratelimit-remaining-requests') != null
         ? p(`<b>Limite Groq :</b> encore ${nb(g('x-ratelimit-remaining-requests'))} envoi${+g('x-ratelimit-remaining-requests') > 1 ? 's' : ''}${g('x-ratelimit-limit-requests') ? ` sur ${nb(g('x-ratelimit-limit-requests'))}` : ''}${g('x-ratelimit-reset-requests') ? `, compteur remis à zéro dans ${esc(dans(g('x-ratelimit-reset-requests')))}` : ''}.`) + p(`Dit par Groq lors de la dernière transcription (${heure(l.at)}).`, 1)
-        : p('Groq ne donne pas de solde. Sa limite s’affiche ici après une transcription, s’il l’indique.', 1);
+        : '';
     } else {
       const c = u.credit;
       t += !c ? p(`<b>Crédit ElevenLabs :</b> ${touchez} « ${svc === 'scribe2' ? 'Tester la clé de secours' : 'Tester la clé'} » pour le lire.`, 1)
-        : c.non ? p(`<b>Crédit ElevenLabs :</b> ${c.non === 'droits' ? 'illisible avec cette clé (elle n’a pas le droit de lire le compte ; la transcription n’est pas gênée).' : 'ElevenLabs a refusé de le donner pour cette clé.'}`)
+        : c.non ? (c.non === 'droits' ? '' : p(`<b>Crédit ElevenLabs :</b> ElevenLabs a refusé de le donner pour cette clé.`))
         : p(`<b>Forfait :</b> ${esc(c.tier || '?')} · crédits utilisés ${nb(c.used)} / ${nb(c.limit)}${c.reset ? ` · renouvelé le ${jour(c.reset * 1000)}` : ''}`) + p(`Lu chez ElevenLabs le ${heure(c.at)}.`, 1);
     }
     return `<div class="usagecle" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">${t}</div>`;
@@ -671,6 +676,33 @@ async function pcm(blob) {
   try { return (await context.decodeAudioData(await blob.arrayBuffer())).getChannelData(0); }
   finally { context.close(); }
 }
+// 11 déc. 2026 (audit cycles I3) : un son trop lourd pour un seul envoi (Groq : 25 Mo au plus ; souvent un long fichier importé) est
+// décodé, puis découpé en morceaux de 10 min (WAV 16 kHz mono, environ 19 Mo), envoyés un par un. L'interview gardée ne change pas.
+// Décoder demande de la mémoire : au-delà de MAX_MIN minutes d'un seul bloc, pas de découpage ici, ElevenLabs (pas de limite de poids) est proposé.
+const Decoupe = {
+  MORCEAU: 600, MAX_MIN: PHONE ? 30 : 180,
+  tropLong: part => ((part && part.ms) || 0) > Decoupe.MAX_MIN * 60000,
+  // Vrai quand Groq ne pourrait pas transcrire cette interview ici : une partie de plus de 24 Mo, trop longue pour être découpée.
+  horsGroq: rec => (rec.parts || []).some(p => (p.bytes || 0) > ONLINE.groq.max && Decoupe.tropLong(p)),
+  // Le début du fichier ressemble-t-il à un son ? (MP4/M4A/MOV/3GP, MP3, AAC, WAV, Ogg, FLAC, WebM, AIFF, CAF, AMR)
+  sonConnu: async f => { const b = new Uint8Array(await f.slice(0, 12).arrayBuffer()), t = String.fromCharCode(...b);
+    return /^(ID3|RIFF|OggS|fLaC|FORM|caff|#!AMR)/.test(t) || t.slice(4, 8) === 'ftyp' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) || (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3); },
+  wav: x => { const b = new DataView(new ArrayBuffer(44 + x.length * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+    t(0, 'RIFF'); b.setUint32(4, 36 + x.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, x.length * 2, true);
+    for (let i = 0; i < x.length; i++) b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true);
+    return new Blob([b.buffer], { type: 'audio/wav' }); },
+  async morceaux(rec, k, blob, S0, job) {
+    const ou = `Choisissez ElevenLabs : touchez « ⋯ », puis « Mode de retranscription ».`, mo = Math.round(blob.size / 1e6);
+    if (Decoupe.tropLong(rec.parts[k])) throw new Error(`le son ${Reel.plages(rec, [k + 1])} pèse ${mo} Mo et dure plus de ${Decoupe.MAX_MIN} min : trop long pour être découpé ${selon('sur l’iPhone', 'ici')} avant l’envoi à ${S0.name}, qui n’accepte que 25 Mo par envoi. ${ou}`);
+    job.step = 'Préparation du son : découpage en morceaux de 10 min…'; showStep();
+    let x; try { x = await pcm(blob); } catch (e) { throw new Error(`le son ${Reel.plages(rec, [k + 1])} (${mo} Mo) n’a pas pu être découpé pour ${S0.name}, qui n’accepte que 25 Mo par envoi. ${ou}`); }
+    if (!rec.parts[k].ms) { rec.parts[k].ms = Math.round(x.length / 16); rec.ms = rec.parts.reduce((sum, p) => sum + (p.ms || 0), 0); }
+    const n = 16000 * Math.min(Decoupe.MORCEAU, Math.floor((S0.max - 1000) / 32000)), out = [];   // chaque morceau reste sous la limite du service (32 ko par seconde)
+    for (let a = 0; a < x.length; a += n) { const b = Math.min(x.length, a + n); out.push({ file: new File([Decoupe.wav(x.subarray(a, b))], `partie-${k + 1}-morceau-${out.length + 1}.wav`, { type: 'audio/wav' }), base: a / 16000, s: (b - a) / 16000 }); }
+    return out;
+  }
+};
 // Aucun des moteurs ne dit qui parle. Proposition simple, À VÉRIFIER : un passage qui se termine par une question est
 // attribué à la première voix (celle qui interroge), les autres à la deuxième. La page le dit sous la transcription.
 function guessVoices(segs, combien) { for (const g of segs) g.s = combien === 1 ? 0 : /\?[\s»"”']*$/.test(g.x) ? 0 : 1; }
@@ -790,20 +822,24 @@ async function transcribeOnline(rec, svc, suite) {
       const blob = await Base.audio(rec, k);
       if (Reel.job !== job) return;
       if (blob) {
-        if (S0.max && blob.size > S0.max) throw new Error(`le son ${Reel.plages(rec, [k + 1])} pèse ${Math.round(blob.size / 1e6)} Mo et ${S0.name} n’accepte que 25 Mo par envoi. Les nouveaux enregistrements sont découpés tout seuls ; pour celui-ci, choisissez un autre service.`);
-        job.step = `Envoi à ${S0.name}${n > 1 ? ` : partie ${k + 1} sur ${n}` : ''}`; showStep();
-        const type = (rec.parts[k].type || blob.type || 'audio/mp4').split(';')[0];
-        const ext = type.includes('webm') ? 'webm' : type.includes('wav') ? 'wav' : type.includes('mpeg') ? 'mp3' : type.includes('ogg') ? 'ogg' : 'm4a';
-        const file = new File([blob], `partie-${k + 1}.${ext}`, { type });
+        // 11 déc. 2026 (audit cycles I3) : trop lourd pour un envoi : découpé en morceaux de 10 min (Decoupe) ; reprise au morceau près (P.done).
+        const envois = S0.max && blob.size > S0.max ? await Decoupe.morceaux(rec, k, blob, S0, job) : [{ file: null, base: 0 }];
+        if (Reel.job !== job) return;
+        if (!envois[0].file) { const type = (rec.parts[k].type || blob.type || 'audio/mp4').split(';')[0];
+          const ext = type.includes('webm') ? 'webm' : type.includes('wav') ? 'wav' : type.includes('mpeg') ? 'mp3' : type.includes('ogg') ? 'ogg' : 'm4a';
+          envois[0].file = new File([blob], `partie-${k + 1}.${ext}`, { type }); }
+        for (let j = envois.length > 1 ? P.done || 0 : 0; j < envois.length; j++) {
+        const file = envois[j].file, base = envois[j].base;
+        job.step = `Envoi à ${S0.name}${n > 1 ? ` : partie ${k + 1} sur ${n}` : ''}${envois.length > 1 ? ` (morceau ${j + 1} sur ${envois.length})` : ''}`; showStep();
         const send = async extra => {
           const form = new FormData();
           form.append('file', file);
           for (const [name, value] of extra) form.append(name, value);
           // M3 : délai maximal par envoi (20 Mo au plus, même sur un réseau lent). Passé ce délai, l'envoi est arrêté et c'est dit.
-          const ici = new AbortController(), coupe = () => ici.abort(), timer = setTimeout(() => { job.lent = true; ici.abort(); }, 8 * 60e3);
+          const ici = new AbortController(), coupe = () => ici.abort(), timer = setTimeout(() => { job.lent = true; ici.abort(); }, Math.max(8 * 60e3, file.size / 50));   // audit I3 : un gros fichier (ElevenLabs) a plus de temps : 50 ko/s au moins
           job.abort.signal.addEventListener('abort', coupe);
           try { return await fetch(S0.url, { method: 'POST', headers: S0.auth(key), body: form, signal: ici.signal }); }
-          catch (e) { if (job.lent && !job.abort.signal.aborted) throw new Error(`l’envoi du son ${Reel.plages(rec, [k + 1])} a pris trop de temps. Vérifiez la connexion, puis réessayez : la transcription reprendra à ${mmss(Reel.debut(rec, k))}.`); throw e; }   // 9 déc. 2026 (relecture Fable v26, n° 8) : l'endroit, pas « la partie N »
+          catch (e) { if (job.lent && !job.abort.signal.aborted) throw new Error(`l’envoi du son ${Reel.plages(rec, [k + 1])} a pris trop de temps. Vérifiez la connexion, puis réessayez : la transcription reprendra à ${mmss(Reel.debut(rec, k) + base)}.`); throw e; }   // 9 déc. 2026 (relecture Fable v26, n° 8) : l'endroit, pas « la partie N »
           finally { clearTimeout(timer); job.abort.signal.removeEventListener('abort', coupe); }
         };
         let r;
@@ -813,13 +849,17 @@ async function transcribeOnline(rec, svc, suite) {
             ['timestamp_granularities[]', 'word'], ['timestamp_granularities[]', 'segment']]);
         } else {
           // Le modèle le plus récent d'abord ; s'il est refusé (422), le précédent, cité en exemple dans leur documentation.
-          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word'], ...((suite ? suite.combien : rec.combien) ? [['num_speakers', String(suite ? suite.combien : rec.combien)]] : [])];
-          const essai = async () => { let x = await send(fields('scribe_v3')); if (x.status === 422 || x.status === 400) x = await send(fields('scribe_v2')); return x; };
+          // Audit cycles M6 (11 déc. 2026) : « 5+ » (combien = 5) veut dire 5 ou plus : aucun nombre n'est imposé à ElevenLabs.
+          const nb = suite ? suite.combien : rec.combien;
+          const fields = model => [['model_id', model], ['diarize', 'true'], ['tag_audio_events', 'false'], ['timestamps_granularity', 'word'], ...(nb && nb < 5 ? [['num_speakers', String(nb)]] : [])];
+          // Audit cycles M15 : le modèle accepté est retenu pour les parties suivantes (avant : v3 puis v2 renvoyés à chaque partie).
+          const essai = async () => { if (job.modele) return send(fields(job.modele)); let x = await send(fields('scribe_v3'));
+            if (x.status === 422 || x.status === 400) { x = await send(fields('scribe_v2')); if (x.ok) job.modele = 'scribe_v2'; } else if (x.ok) job.modele = 'scribe_v3'; return x; };
           r = await essai();
           const raison = secours ? await raisonCle(r) : '';
           if (raison) {
             // La clé principale est en cause. 11 déc. 2026 (demande) : rien en silence, l'appli DEMANDE avant d'utiliser la 2e clé.
-            if (r.status === 401) noteCle('scribe', 'refus');
+            if (raison === 'clé invalide') noteCle('scribe', 'refus');   // audit cycles M3 : un crédit épuisé n'est pas une clé refusée
             const oui = await demandeCle(job, raison === 'crédit épuisé'
               ? `Le crédit de la 1re clé ${S0.name} est expiré. Utiliser celui de la 2e clé du même service ?`
               : `La 1re clé ${S0.name} est refusée. Utiliser la 2e clé du même service ?`);
@@ -831,7 +871,7 @@ async function transcribeOnline(rec, svc, suite) {
             key = secours; secours = ''; svcCle = 'scribe2'; job.relais = raison;
             r = await essai();
             const raison2 = await raisonCle(r);
-            if (raison2) { if (r.status === 401) noteCle('scribe2', 'refus');
+            if (raison2) { if (raison2 === 'clé invalide') noteCle('scribe2', 'refus');
               throw new Error(`la clé principale (${raison}) et la clé de secours (${raison2}) ont été refusées. Vérifiez-les dans Réglages, ${S0.name}. La transcription reprendra à ${mmss(Reel.debut(rec, k))}.`); }
           }
         }
@@ -840,22 +880,26 @@ async function transcribeOnline(rec, svc, suite) {
           const non = r.status === 401 || r.status === 403 ? await refus(svc, r) : null;
           if (non && non[0] === 'refus') noteCle(svcCle, 'refus');
           throw new Error(non ? non[1]
+            : r.status === 402 ? `le crédit de votre compte ${S0.name} est épuisé.`   // audit cycles M1 (402 = paiement demandé)
             : r.status === 429 ? `la limite de ${S0.name} est atteinte. Réessayez plus tard : la transcription reprendra à ${mmss(Reel.debut(rec, k))}.`
             : r.status === 413 ? `le son ${Reel.plages(rec, [k + 1])} est trop lourd pour ${S0.name}.`   // 9 déc. 2026 (relecture Fable v26, n° 8)
             : r.status >= 500 ? `${S0.name} est en panne (code ${r.status}). Réessayez dans un moment.`
             : `${S0.name} n’a pas pu lire ce son (code ${r.status}).`);
         }
         if (r.ok) noteCle(svcCle, 'ok');
-        const data = r.ok ? await r.json() : {};
+        let data = {};   // audit cycles M2 : une page d'erreur au lieu de JSON donnait un message technique en anglais
+        if (r.ok) try { data = await r.json(); } catch (e) { throw new Error(`${S0.name} a renvoyé une réponse illisible (peut-être une panne passagère). Réessayez dans un moment : la transcription reprendra à ${mmss(Reel.debut(rec, k) + base)}.`); }
         // 11 déc. 2026 (demande) : la durée de ce son est ajoutée au compteur de la clé qui l'a transcrit ; Groq : ses limites, s'il les dit.
         if (svc === 'groq') Compte.limites('groq', r);
-        if (r.ok) { Compte.ajoute(svcCle, (rec.parts[k].ms || 0) / 1000 || +data.duration || 0); (job.cles = job.cles || new Set()).add(svcCle); }
+        if (r.ok) { Compte.ajoute(svcCle, envois.length > 1 ? envois[j].s : (rec.parts[k].ms || 0) / 1000 || +data.duration || 0); (job.cles = job.cles || new Set()).add(svcCle); }
         // langue reconnue par le service (sert à l'étiquette FR / EN et à proposer la traduction)
         const heard = String(data.language || data.language_code || '').toLowerCase();
         if (heard) detected = langueDe(heard);   // 8 déc. 2026, soir : la vraie langue (avant : tout ce qui n'était pas l'anglais devenait « français »)
         if (!r.ok) { /* partie sautée (B1) */ } else if (svc === 'groq') {
-          const segs = data.segments && data.segments.length ? data.segments : data.text ? [{ start: 0, text: data.text }] : [];
-          const words = Array.isArray(data.words) ? data.words : [];
+          // un morceau (I3) : ses heures partent du début du morceau ; elles sont remises à l'heure de la partie
+          const decale = L => base ? L.map(g => ({ ...g, start: (g.start || 0) + base, ...(typeof g.end === 'number' && { end: g.end + base }) })) : L;
+          const segs = decale(data.segments && data.segments.length ? data.segments : data.text ? [{ start: 0, text: data.text }] : []);
+          const words = decale(Array.isArray(data.words) ? data.words : []);
           found.push(...segs.filter(g => (g.text || '').trim()).map(g => {
             const x = g.text.trim(), seg = { s: 1, t: mmss(offset(k) + (g.start || 0)), x, part: k, start: g.start || 0, ...(g.end > g.start && { e: g.end }) };
             // Heure de début de chaque mot, seulement si Groq rend exactement autant de mots que le texte en contient.
@@ -866,6 +910,8 @@ async function transcribeOnline(rec, svc, suite) {
           }));
         } else {
           found.push(...(Array.isArray(data.words) && data.words.length ? scribeSegments(data.words, k, offset(k), {}) : data.text ? [{ s: 0, t: mmss(offset(k)), x: data.text.trim(), part: k, start: 0 }] : []));
+        }
+        if (j + 1 < envois.length) { P.done = j + 1; await Base.save(rec); if (Reel.job !== job) return; }
         }
       }
       P.part = k + 1; P.done = 0;
@@ -908,6 +954,9 @@ async function transcribeOnline(rec, svc, suite) {
     if (svc === 'groq' && window.Voix) Voix.apres(rec);
     else if (window.Voix) setTimeout(() => Voix.mesure(rec), 0);   // 9 déc. 2026 : ElevenLabs, pas d'écoute ; voix lointaines mesurées si la case est cochée (rien sinon)
     // L'écoute des voix (Voix.apres) efface l'avertissement en démarrant : il est remis juste après, et gardé dans la ligne de la dernière transcription.
+    // Audit cycles M5 (11 déc. 2026) : ElevenLabs a entendu moins de voix que de personnes annoncées : c'est dit, avec la marche à suivre.
+    const entendues = svc === 'scribe' ? new Set(found.map(g => g.s)).size : 0;
+    if (svc === 'scribe' && rec.combien >= 2 && entendues < rec.combien) setTimeout(() => { Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + `${S0.name} n’a distingué que ${entendues} voix sur les ${rec.combien}${rec.combien >= 5 ? ' ou plus' : ''} annoncées : vérifiez qui parle. Pour réessayer, ${touchez} « ⋯ », puis « Retranscrire mon interview ».`; draw(); }, 60);
     if (trous) { rec.timing += ' ' + trous; Base.save(rec).catch(() => {}); }
     if (trous) setTimeout(() => { Reel.warn = (Reel.warn ? Reel.warn + ' ' : '') + trous; draw(); }, 50);
   } catch (e) {
@@ -1351,7 +1400,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${k ? Compte.html(svc) : ''}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '9 décembre 2026, version 26';
+const APP_DATE = '12 décembre 2026, version 31';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1418,11 +1467,16 @@ async function importAudio(files) {
     names: ['Interlocuteur 1', 'Interlocuteur 2', 'Interlocuteur 3'], parts: [], ms: 0, segs: [], marks: [], lang: 'french', ai: {}, done: true };
   try { for (const [k, file] of files.entries()) {
     const part = { type: file.type || 'audio/mp4', ms: 0 };
+    let illisible = false;
     try {
       const a = new Audio(URL.createObjectURL(file));
-      await new Promise(ok => { a.onloadedmetadata = a.onerror = ok; setTimeout(ok, 3000); });
+      await new Promise(ok => { a.onloadedmetadata = ok; a.onerror = () => { illisible = true; ok(); }; setTimeout(ok, 3000); });
       if (isFinite(a.duration) && a.duration > 0) part.ms = Math.round(a.duration * 1000);
     } catch (e) { /* durée inconnue : elle sera mesurée à la transcription */ }
+    // Audit cycles M13 (11 déc. 2026) : un fichier que ce navigateur ne sait pas lire ET dont le début ne ressemble à aucun format de son
+    // connu est refusé dès l'import (avant : accepté, 0 s, erreur seulement à la transcription). Un vrai son que le navigateur ne lit pas
+    // (AMR, CAF…) reste accepté : les services en ligne peuvent le transcrire.
+    if (illisible && !(await Decoupe.sonConnu(file))) throw Object.assign(new Error(`« ${file.name} » n’est pas un son lisible`), { clair: true });
     rec.parts.push(part);
     part.bytes = file.size;
     await Base.chunk({ id, part: k, n: 0, data: await file.arrayBuffer() });
@@ -1433,7 +1487,7 @@ async function importAudio(files) {
     await Base.erase(id).catch(() => {});
     const full = e && e.name === 'QuotaExceededError'; if (full) Sauve.full = true;
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
-    Sauve.restoreNote = { text: full ? 'Il n’y a pas assez de place ' + selon('sur le téléphone', 'sur ' + le_appareil) + ' pour importer ce son. Rien n’a été ajouté.' : (PAS_LU(e) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.'), ok: false };
+    Sauve.restoreNote = { text: e && e.clair ? e.message + '. Rien n’a été ajouté.' : full ? 'Il n’y a pas assez de place ' + selon('sur le téléphone', 'sur ' + le_appareil) + ' pour importer ce son. Rien n’a été ajouté.' : (PAS_LU(e) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (e && e.message) + '. Rien n’a été ajouté.'), ok: false };
     return draw();
   }
   DATA.unshift(row(rec)); talks.unshift(rec.segs);
@@ -1578,6 +1632,7 @@ Reel.action = (a, el, i) => {
     // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
     try { localStorage.setItem(ONLINE[svc].store, v); } catch (x) { return non('La clé n’a pas pu être gardée ' + selon('sur ce téléphone', 'sur ' + le_appareil) + ' : la mémoire de l’appli est pleine ou fermée.'); }
     if (!ONLINE[svc].secours) { Reel.keyDraft = ''; Reel.keyTab = null; } if (f) f.value = f.defaultValue; noteCle(svc, 'attente'); testeCle(svc); return true; }
+  if (a === 'compteZero') { Compte.zero(el.dataset.svc); draw(); return true; }
   if (a === 'keyDel') { const svc = el.dataset.svc; if (el.dataset.sure) { try { localStorage.removeItem(ONLINE[svc].store); } catch (x) { /* sans mémoire */ } Reel.keyAsk = null; if (Reel.keyTest) delete Reel.keyTest[svc]; } else Reel.keyAsk = svc; draw(); return true; }
   // De retour sur l'interview, le service choisi est toujours coché : il ne reste qu'à lancer.
   if (a === 'keyBack') { const b = Reel.retourCle, n = b ? DATA.findIndex(d => d.rec && d.rec.id === b.id) : -1; Reel.retourCle = null;
@@ -1829,6 +1884,9 @@ Reel.rappel = Rappel;
 
 // Au démarrage : retrouver les interviews enregistrées, y compris après une fermeture brutale.
 Reel.ready = (async () => {
+  // Audit cycles M7 (11 déc. 2026) : attendre que TOUS les fichiers du moteur soient chargés (resume.js, p16.js, p16-resultat.js… enveloppent
+  // des fonctions de celui-ci). Avant, la mémoire répondait parfois plus vite : le titre affiché changeait d'une ouverture à l'autre.
+  if (document.readyState === 'loading') await new Promise(ok => document.addEventListener('DOMContentLoaded', ok, { once: true }));
   if (!await Onglet.prendre()) { Reel.ailleurs = true; return draw(); }
   try {
     await Delai(Base.open(), 10000);   // 9 déc. 2026 (analyse Fable B3) : jamais d'écran figé sans message

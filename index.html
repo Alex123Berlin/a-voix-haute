@@ -227,7 +227,7 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 .tag.state{font-size:11px;text-transform:none;letter-spacing:0;padding:5px 8px;border-radius:10px}.tag.todo{background:#b0460c;color:#fff}.tag.read{background:#ffd596;color:#4a2a00}.tag.fine{background:#16794f;color:#fff}
 .etat{display:flex;align-items:center;gap:8px;margin-top:4px}
 .nuage{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--card);color:#b0460c}.nuage.ok{color:var(--ok)}body.dark .nuage:not(.ok){color:#ff9d5c}.nuage svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nuage .halo{stroke:var(--card);stroke-width:6}
-.mag.rows .txt .nuage{position:absolute;right:9px;top:8px}.mag.rows .story:has(.nuage) .subject{padding-right:26px}
+.mag.rows .txt .nuage{position:absolute;right:9px;top:8px}.legende-nuage{display:flex;align-items:center;gap:6px;margin:2px 0 6px;line-height:1.3}.legende-nuage .nuage{flex:none;width:20px;height:20px;background:none;color:var(--rouge,#b0460c)}.legende-nuage .nuage svg{width:17px;height:17px}.mag.rows .story:has(.nuage) .subject{padding-right:26px}
 .pic .nuage{position:absolute;left:6px;top:6px;width:26px;height:26px}.pic .tag.demo~.nuage{top:34px}
 .news .section{margin-top:44px}.news .scroll>.section:first-child{margin-top:16px}
 /* 3 déc. 2026 : toucher deux fois un texte ; la question « Combien de personnes ont parlé ? » */
@@ -347,6 +347,11 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .headcard .pic img,.mag.rows .pic img{position:absolute;inset:0}
 /* Lecture vocale : présent pour elle (et pour la touche Tab d'un ordinateur), invisible sinon. */
 .vo{position:absolute;right:4px;bottom:4px;z-index:3;padding:8px;background:var(--card);color:var(--rec)}.vo:not(:focus-visible){width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vo>svg{display:none}.ask-note{display:block;font-weight:400;margin-top:4px}
+/* 11 déc. 2026 (audit navigation G8) : sur le Mac, une petite corbeille au survol de la ligne (avant : seul le glissé vers la gauche, invisible). */
+.bureau .mag .story:hover .vo,.bureau .mag .story .vo:focus-visible{width:32px;height:32px;padding:0;clip-path:none;overflow:visible;display:grid;place-items:center;border-radius:50%;right:8px;bottom:8px;box-shadow:0 1px 6px #0002}
+.bureau .mag .story .vo>svg{display:block;width:18px;height:18px}.bureau .mag .story .vo>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bureau .mag .story .vo:hover{background:var(--rec);color:#fff}
 /* Page du texte : 44 points à toucher partout, sans qu'une zone en recouvre une autre ni le texte. Les dessins gardent leur taille. */
 .group .headrow{min-height:90px}.relue::before{inset:-6px -6px -10px -8px}.gbin{right:0;bottom:0;width:44px;height:44px}.gbin::before{content:none}.group .headcard .who,.group .headcard .meta{padding-right:40px}
 .outils{gap:2px;padding:3px 14px 0}.outils button{flex:none;width:60px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1.2}.outils button::before{content:none}.outils svg{width:33px;height:23px;padding:2px 7px;border-radius:8px}.outils button.on{background:none;color:var(--acc)}.outils button.on svg{background:var(--accf);color:#fff}
@@ -527,6 +532,15 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 .p16combien{display:flex;gap:6px;margin:8px 0 16px}
 .p16combien button{flex:none;height:30px;min-height:30px;min-width:44px;padding:0 10px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-size:14px;font-weight:700;color:var(--ink)}
 .p16combien button.on{background:var(--ink);color:#fff;box-shadow:none}.p16combien{display:flex}
+/* 11 déc. 2026 (audit navigation G2) : la question du nombre de personnes, dans le bloc fixe du bas ; titre sur deux lignes si besoin ;
+   « Vous allez obtenir » plus serré quand l'écran est court (Safari, petit iPhone). */
+.p16pied .p16q{display:flex;flex-direction:column;gap:6px;margin-bottom:2px}.p16pied .q3{font-size:14px;font-weight:600;margin:0}.p16pied .p16combien{margin:0}
+.p16apres .pagetitre{white-space:normal;text-wrap:balance}
+/* 11 déc. 2026 (audit navigation F1, F7) : les chiffres réagissent au doigt sur 44 px de haut (dessin inchangé) ; sous 340 px de large,
+   « Mes interviews » un peu plus petit pour ne plus toucher le rond rouge. */
+.p16combien button{position:relative}.p16combien button::after{content:"";position:absolute;left:0;right:0;top:-7px;bottom:-7px}
+@media (max-width:339px){.news h1{font-size:23px}}
+@media (max-height:700px){.p16apres .pagetitre.generer{font-size:19px;margin-bottom:5px}.what.obtenir{gap:5px;margin:2px 0}.what.obtenir div{font-size:14px;gap:9px}.what.obtenir .ico{width:18px;height:18px}}
 .p16pied{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 20px 22px}
 .p16pied .btn{min-height:47px;border-radius:16px;font-size:16px;padding:0 12px;white-space:nowrap}
 .p16pied .plusrang{display:flex;gap:8px}.p16pied .plusrang .btn.soft{flex:1}
@@ -537,6 +551,8 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 .p16sheet>div{background:#F4F1EE;padding:10px 16px 30px}
 .acc{display:flex;flex-direction:column;gap:10px}
 .acc-tete{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:10px 16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;color:var(--ink)}
+.p16reprise{margin:12px 2px 0;color:#7a4705}body.dark .p16reprise{color:var(--warn)}   /* audit cycles M4 et M16 : orange foncé en clair (contraste ≥ 4,5:1) */
+.p16copie{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;margin-top:10px;padding:10px 16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;color:var(--ink)}.p16copie .d{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--mut)}.p16copie .chev{color:var(--mut);font-size:20px}   /* audit cycles I7 (11 déc. 2026) : « Envoyer le fichier d’interview » dans le « ⋯ » de « Prêt pour la transcription » */
 .acc-tete b{display:block;font-size:16px}.acc-tete small{display:block;font-size:13.5px;color:var(--mut);margin-top:2px}
 .acc-tete .chev{font-size:22px;color:var(--mut);transition:transform .15s}.acc-tete.ouvert .chev{transform:rotate(90deg)}
 .acc .alt{margin:-4px 0 0;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);overflow:hidden}
@@ -579,6 +595,50 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 .paper .enter.rec{gap:8px;padding:10px 20px;border:2px solid var(--rouge,#c8102e);border-radius:12px;background:var(--rouge,#c8102e);color:#fff;font:700 13px/1 var(--ui,-apple-system,sans-serif);box-shadow:0 4px 12px var(--rouge-ombre,#c8102e44)}.paper .enter.rec:active{background:var(--rouge-presse,var(--rouge))}
 #gone-all .undo{margin:0;padding:12px 14px;background:none;border-radius:0;font-size:15px;border-top:1px solid var(--line)}#gone-all .undo:first-of-type{border-top:0}
 #gone-all .undo b{font-weight:700}#gone-all .undo .reste{display:block;color:var(--mut);font-size:14px}#gone-all .undo button{color:var(--rouge,var(--acc));font-weight:650}
+/* ===== P16 · MODE SOMBRE (12 déc. 2026, audit navigation B2). Une seule règle : en mode sombre, les fonds clairs écrits en dur passent
+   aux couleurs du thème (--card, --bg, --line) et les textes rouges ou verts prennent leur version claire (--acc, --ok). Contraste mesuré
+   sur tous les écrans P16 : au moins 4,5:1 pour le texte. Seul l'aperçu du Word reste une feuille blanche à texte noir, comme du papier.
+   Tout est préfixé par body.dark : le mode clair ne change pas. ===== */
+body.dark{--accf:#B0432B;--rouge-doux:color-mix(in srgb,var(--rouge) 20%,var(--card));--rouge-ombre:color-mix(in srgb,var(--rouge) 40%,transparent);
+ --sage-soft:color-mix(in srgb,var(--ok) 20%,var(--card));--gold-soft:color-mix(in srgb,var(--warn) 22%,var(--card));--v1-soft:#2a3446;--v1:#9db8dc;--gold:var(--warn);
+ --sombre-haut:#34313f;--sombre-filet:#4a4658}
+/* textes rouges et verts : version claire */
+body.dark .tabs button.on,body.dark .what.obtenir .ico,body.dark #gone-all .undo button,body.dark .p16r-art .nm,body.dark .p16r-tps,body.dark .p16r-verif button,
+body.dark .p16r-choix.rouge b,body.dark .p16r-aa button,body.dark .compact .p16lire,body.dark .p16r-lec .p16lire,body.dark .p16r-av.v2{color:var(--acc)}
+body.dark .p16r-doc .p16r-err{color:var(--rec)}
+body.dark .pourquoi,body.dark .p16r-rf .pourquoi,body.dark .p16r-ecoute,body.dark .p16r-av.v3{color:var(--ok)}
+body.dark .p16r-ecoute:hover{background:#ffffff14}body.dark .p16r-ecoute.on{background:var(--sage-soft)}
+/* « Prêt pour la transcription » : chiffres 2 3 4 5+, « ⋯ », message du nombre */
+body.dark .p16combien button,body.dark .p16r-combien button{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--sombre-filet)}
+body.dark .p16combien button.on,body.dark .p16r-combien button.on{background:var(--ink);color:var(--bg);box-shadow:none}
+body.dark .more,body.dark .p16r-more{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--sombre-filet)}
+body.dark .msgnb{color:var(--bg)}
+/* fenêtres du bas (⋯, modèles, aperçu du Word, clé, supprimer) */
+body.dark .p16sheet>div,body.dark .sheet.p16r-sheet>div{background:var(--bg);box-shadow:0 0 0 1px var(--sombre-filet)}
+body.dark .sheet.p16r-sheet .grab{background:var(--sombre-filet)}
+body.dark .acc .alt .row.sel,body.dark .p16r-rf .alt .row.sel{background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+body.dark .radio,body.dark .p16r-rf .radio,body.dark .p16r-choix .coche{border-color:#6f6a80}
+body.dark .p16r-choix,body.dark .p16r-btn.soft{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--sombre-filet)}
+body.dark .p16r-sep{background:var(--line)}
+body.dark .p16r-word{background:var(--line)}   /* la page reste blanche, texte noir (styles .wpage inchangés) */
+/* écran de résultat : onglets, carte de texte, A− A+, cadre des noms */
+body.dark .p16r-onglets{background:var(--card)}
+body.dark .p16r-onglets button.on{background:var(--sombre-haut);color:var(--ink);box-shadow:0 1px 4px #0006}
+body.dark .p16r-doc{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+body.dark .p16r-verif button{background:var(--card)}
+body.dark .p16r-aa i{background:#fff3}
+body.dark .p16r-head .pic{background:var(--line)}
+body.dark .p16r-noms{box-shadow:0 0 0 2px var(--gold-soft)}
+body.dark .p16r-champj input{background:var(--bg);border-color:var(--sombre-filet)}
+body.dark .p16r-champj input.vide{border-color:#9a7a3a;background:color-mix(in srgb,var(--warn) 8%,var(--bg))}
+body.dark .p16r-champj input:focus{border-color:var(--acc)}
+body.dark .p16r-jcase .bx{box-shadow:inset 0 0 0 1.5px #8a8599}
+body.dark .p16r-jcase.on .bx{color:var(--bg)}
+/* illustration « page » des interviews sans photo, attente */
+body.dark .illu,body.dark .story .pic .illu{background:#2a2733}
+body.dark .illu .page{background:#3a3646;box-shadow:0 0 0 1px #4a4658,2px 3px 0 -1px #322e3c,4px 6px 0 -2px #2a2733}
+body.dark .illu .page i:not(:first-child){background:#5a5468}
+body.dark .p16attente .dot{border-color:var(--sombre-filet)}
 </style>
 </head>
 <body>
@@ -756,7 +816,14 @@ const STATE = {'suite à transcrire':['Suite à transcrire','todo'],'à transcri
 // 11 déc. 2026 (P16, validée) : dans la liste, une seule petite étiquette à droite de la date : « ✓ Résumé prêt » quand le résumé existe
 // (rec.ai.resume, moteur/resume.js) ; pendant une transcription, « Transcription… ». Plus de « Relue » / « À relire » dans la liste.
 const aResume = d => !!(d.rec&&d.rec.ai&&d.rec.ai.resume&&d.rec.ai.resume.text)
-const etatPetit = d => { const J=window.Reel&&Reel.job; return J&&J.kind=='transcribe'&&d.rec&&J.id===d.rec.id?'<span class="tag state todo petit">Transcription…</span>':aResume(d)?'<span class="tag state fine petit">✓ Résumé prêt</span>':'' }
+// 11 déc. 2026 (audit navigation G6) : « À transcrire » pour une interview enregistrée sans texte (rien ne le disait dans la liste).
+// 11 déc. 2026 (audit navigation G9) : la même phrase dans les trois questions « Supprimer cette interview ? » (liste, interview, fenêtre).
+const RECUP_30 = 'Vous pourrez la récupérer pendant 30 minutes, dans Réglages › Interviews supprimées.'
+const etatPetit = d => { const J=window.Reel&&Reel.job; return J&&J.kind=='transcribe'&&d.rec&&J.id===d.rec.id?'<span class="tag state todo petit">Transcription…</span>':aResume(d)?'<span class="tag state fine petit">✓ Résumé prêt</span>':d.rec&&!d.rec.segs.length&&!(window.P16&&P16.attend&&P16.attend(d.rec))?'<span class="tag state todo petit">À transcrire</span>':'' }
+// 11 déc. 2026 (audit navigation G6) : tant que l'interview a le titre par défaut (d.auto, moteur/p16-resultat.js), l'heure suit la date :
+// plusieurs « Interview » du même jour se distinguent. Sous 360 px de large, la date perd l'année (« 10 déc. ») : elle n'est plus coupée (F7). Et une ligne explique le nuage barré, en tête de liste, s'il y en a un.
+const heureSi = d => d.rec&&d.auto!==undefined&&d[1]===d.auto?` · ${new Date(d.rec.id).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`:''
+const legendeNuage = r => r.some(([d])=>d.rec&&!sorti(d.rec))?`<p class="small mut legende-nuage">${cloud({rec:{}})} ${(x=>typeof PHONE=='boolean'&&!PHONE&&typeof enLogiciel=='function'?enLogiciel(x):x)('Nuage barré : pas encore de copie hors de l’appli (Word ou fichier d’interview).')}</p>`:''
 // 11 déc. 2026 (P16, illustration de P5) : une petite page de texte tant que l'interview n'a pas de texte ; ensuite sa photo (règle de l'app).
 const ILLU = '<span class="illu" aria-hidden="true"><span class="page"><i></i><i></i><i></i><i></i></span></span>'
 const vignette = d => d.rec&&!d.rec.segs.length ? ILLU : `<img src="${esc(d[9])}" alt="">`
@@ -877,13 +944,16 @@ function segs(){ const q=norm(S.find.trim()); vu0=S.segs.findIndex(g=>!g.hors)
   return S.segs.map((g,i)=>g.hors?'':`${g.ch?`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i!==vu0?'':'<div class="chap" aria-hidden="true"></div>'}${i===vu0&&window.Reel&&Reel.quiCarte?Reel.quiCarte():''}${i===vu0&&window.Reel&&Reel.loinHaut?Reel.loinHaut():''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview</p>`+(window.Reel&&Reel.loinBas?Reel.loinBas():'')
 }
 // résultats de la recherche dans l'interview : compteur et passage d'un résultat à l'autre
+const surN=(k,n)=>innerWidth<360?`${k}/${n}`:`${k} sur ${n}`   // 11 déc. 2026 (audit G5) : « 1 sur 3 », « 1/3 » sur un petit iPhone (place du champ)
 function hits(move){ const read=document.getElementById('read'); if(!read) return
   const all=[...read.querySelectorAll('.hitw')], c=document.getElementById('count'); if(!c) return
   c.parentNode.hidden=!S.find.trim()
-  if(!all.length){ c.textContent=S.find.trim()?'0':''; return }
+  if(!all.length){ c.textContent=S.find.trim()?'Rien trouvé':''; return }   // 11 déc. 2026 (audit navigation G5) : « Rien trouvé », « 1 sur 3 »
   S.hit=((move===undefined?0:S.hit+move)+all.length)%all.length
-  all.forEach((m,i)=>m.classList.toggle('now',i==S.hit)); c.textContent=`${S.hit+1}/${all.length}`
-  read.scrollTop += all[S.hit].getBoundingClientRect().top/zoom() - read.getBoundingClientRect().top/zoom() - 120 }
+  all.forEach((m,i)=>m.classList.toggle('now',i==S.hit)); c.textContent=surN(S.hit+1,all.length)
+  // 11 déc. 2026 (audit navigation G5) : facteur mesuré sur la zone du texte (zoom() lisait le zoom posé par fit(), annulé par le CSS sur l’iPhone : décalage en 320×568).
+  const z=read.offsetHeight?read.getBoundingClientRect().height/read.offsetHeight:1
+  read.scrollTop += (all[S.hit].getBoundingClientRect().top - read.getBoundingClientRect().top)/z - Math.min(120, read.clientHeight/3) }
 // 7 déc. 2026 (demande) : sur l'ordinateur, la page de l'interview (colonne de droite) est agrandie (facteur mesuré par zoomDroite).
 const zoom = () => document.querySelector('.droite .phone')?zoomDroite():+(document.querySelector('.phone').style.zoom||1)   // 7 déc. 2026 (relecture) : facteur mesuré
 // repères de lecture : curseur sur le côté, bulle « chapitre · minute », retour au début
@@ -910,9 +980,9 @@ function rowsList(){
   if(!r.length) return `<div class="center" style="padding-top:30px">${ART.empty}<h2 style="margin-top:12px">Rien trouvé</h2><p class="mut small">Essayez un nom, un sujet, un lieu ou un mot prononcé.</p></div>`
   const groups = {}; r.forEach(x=>{(groups[x[0][5]]??=[]).push(x)})
   const card = ([d,i],lead) => S.del===i
-    ? `<div class="story ask-box"><p tabindex="-1" style="outline:0">Supprimer cette interview ?</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
-    : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic">${vignette(d)}${d.rec?'':'<span class="tag demo">Démo</span>'}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${esc(window.P16R&&P16R.qui?P16R.qui(d):d[0].startsWith('À préciser')?'':d[0])}</span><span class="meta"><span class="d">${d[3]} · ${d[4]}</span>${etatPetit(d)}</span>${cloud(d)}${excerpt(d,said(i))}</span></button><button class="vo" data-act="del" data-i="${i}">Supprimer « ${esc(d[1])} »</button></article>`
-  return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
+    ? `<div class="story ask-box"><p tabindex="-1" style="outline:0">Supprimer cette interview ?<span class="mut ask-note">${RECUP_30}</span></p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
+    : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic">${vignette(d)}${d.rec?'':'<span class="tag demo">Démo</span>'}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${esc(window.P16R&&P16R.qui?P16R.qui(d):d[0].startsWith('À préciser')?'':d[0])}</span><span class="meta"><span class="d">${innerWidth<360?d[3].replace(/ \d{4}$/,''):d[3]}${heureSi(d)} · ${d[4]}</span>${etatPetit(d)}</span>${cloud(d)}${excerpt(d,said(i))}</span></button><button class="vo" data-act="del" data-i="${i}" aria-label="Supprimer « ${esc(d[1])} »" title="Supprimer">${ic.trash}<span>Supprimer « ${esc(d[1])} »</span></button></article>`
+  return legendeNuage(r)+Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
 }
 const V = {
 // 8 déc. 2026 (demande, lignes 9 et 10) : sous « Transcrire » et « Transférer », les phrases choisies par l’utilisateur.
@@ -966,7 +1036,7 @@ function sheet(){
   if(k.t=='meta') h=`<h2>La fiche de l’interview</h2><div style="height:12px"></div>${fiche(DATA[S.cur])}${DATA[S.cur].rec&&DATA[S.cur].rec.timing?`<p class="small mut" style="margin:0 2px 12px">${esc(DATA[S.cur].rec.timing)}</p>`:''}<button class="btn" data-act="saveMeta">Terminé</button>`
   if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite\u00a0?':'Supprimer cet enregistrement\u00a0?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'Vous pourrez le récupérer pendant 30 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
   // 8 déc. 2026 (relecture) : la phrase dit vrai (corbeille de 30 minutes depuis le 9 déc.), comme pour « Supprimer cet enregistrement ? ».
-  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">Vous pourrez la récupérer pendant 30 minutes. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
+  if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">${RECUP_30} ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
   return fenetre(h)
 }
 // Toute fenêtre est annoncée comme telle, avec son titre, et la lecture vocale ne lit plus ce qui est derrière.
@@ -1019,7 +1089,8 @@ function ouvrePremiere(){ if(OUVERTURE_BUREAU!='premiere'||!BUREAU()||S.droite||
 const VIDE_DROITE = () => { const v=(t,u)=>`<div class="videdroite">${mark(44)}<b>${t}</b><span>${u}</span></div>`
   if(S.gauche=='welcome') return v('Bienvenue','Cliquez sur le bouton rouge à gauche pour enregistrer une interview.')   // 8 déc. 2026, soir (demande)
   // 11 déc. 2026 (demande) : « Enregistrer une interview », d'où qu'on vienne : la droite dit que l'on est prêt ; une fois démarré, qu'on enregistre.
-  if(S.gauche=='record') return S.live?v('Enregistrement en cours','Appuyez sur Sauvegarder pour terminer.'):v('Prêt pour l’enregistrement','Appuyez sur le bouton lecture pour démarrer')
+  // 11 déc. 2026 (audit navigation F4) : en pause, la droite le dit aussi (avant : « Enregistrement en cours » pendant la pause).
+  if(S.gauche=='record') return S.live&&S.paused?v('En pause','Appuyez sur Reprendre pour continuer, ou sur Sauvegarder pour terminer.'):S.live?v('Enregistrement en cours','Appuyez sur Sauvegarder pour terminer.'):v('Prêt pour l’enregistrement','Appuyez sur le bouton lecture pour démarrer')
   if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Vous pouvez notamment effectuer les mises à jour du logiciel.')   // 8 déc. 2026, soir (demande)
   return DATA.length?v('Choisissez une interview dans la liste','Vous pourrez la lire, la retravailler et l’exporter.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
 // Les deux colonnes. Chaque page est dessinée avec S.screen = sa page (le temps du dessin), pour qu'elle s'affiche comme sur l'iPhone.
@@ -1063,7 +1134,7 @@ function draw(){
   draw.sheet=S.sheet; draw.segs=pageDroite()=='text'?[...S.segs]:null; draw.pd=pageDroite()
   typed.forEach(([id,v])=>{const e=document.getElementById(id); if(e) e.value=v})
   if(at){const e=document.getElementById(at[0]); if(e){ e.focus({preventScroll:true}); try{e.setSelectionRange(at[1],at[2])}catch(x){} }}
-  queueMicrotask(()=>{ if(pageDroite()=='text'){ wireReader(); chapIci(); const c=document.getElementById('count'); if(c&&S.find) c.textContent=`${document.querySelectorAll('.hitw').length}` } })
+  queueMicrotask(()=>{ if(pageDroite()=='text'){ wireReader(); chapIci(); const c=document.getElementById('count'), n=document.querySelectorAll('#read .hitw').length; if(c&&S.find.trim()) c.textContent=n?surN(Math.min(S.hit,n-1)+1,n):'Rien trouvé' } })
   stage.dataset.v=S.screen
   if(stage.querySelector('[data-col]')) garde.forEach(([col,page,tops])=>{ const c=stage.querySelector(`[data-col="${col}"]`); if(c&&c.dataset.page===page) c.querySelectorAll('.scroll').forEach((e,i)=>e.scrollTop=tops[i]||0) })
   else if(before==S.screen) document.querySelectorAll('.scroll').forEach((e,i)=>e.scrollTop=keep[i]||0)
@@ -1224,6 +1295,7 @@ draw()
 <script src="moteur/resume.js"></script>
 <script src="moteur/p16.js"></script>
 <script src="moteur/p16-resultat.js"></script>
+<script src="moteur/navigation.js"></script>
 <script>
 // Dernier contrôle : tout est chargé ? Sinon l'appli se bloque et le dit, au lieu de laisser croire qu'elle enregistre.
 // 8 déc. 2026 (relecture) : le mode Avion n'est cité que sur l'iPhone (PHONE vient de moteur/ecrans.js, qui peut manquer ici).

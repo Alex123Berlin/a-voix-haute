@@ -125,6 +125,7 @@ const Base = {
         i.parts[p.part].ms = Math.max(i.parts[p.part].ms || 0, p.ms);
         delete i.parts[p.part].bytes;   // sera mesuré : les derniers morceaux ont pu arriver après la fiche
         i.ms = i.parts.reduce((sum, x) => sum + (x.ms || 0), 0);
+        i.interrompu = Date.now();   // audit cycles M16 (11 déc. 2026) : l'app a été fermée en plein enregistrement ; dit sur « Prêt pour la transcription » (p16.js)
         await Base.save(i);
       }
       await Base.run('progress', 'readwrite', s => s.delete(p.id));
@@ -513,7 +514,7 @@ const Lecteur = {
 
 // ---------- Fichiers à exporter ----------
 const Fichiers = {
-  xml: v => String(v).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''),
+  xml: v => String(v).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ''),   // audit cycles M9 : U+FFFE et U+FFFF sont interdits en XML (Word illisible)
   // Une seule voix : son nom (s'il a été donné) est écrit une fois, au premier passage ; « Interlocuteur 1 » jamais.
   who: (segs, names, i) => !segs.every(g => g.s === segs[0].s) ? names[segs[i].s] : i || /^(Interlocuteur|Voix) ?\d*$/.test(names[segs[0].s]) ? '' : names[segs[0].s],
   text: (title, intro, segs, names) => [title, intro, ''].concat(segs.map((g, i) => `[${g.t}]${Fichiers.who(segs, names, i) && ` ${Fichiers.who(segs, names, i)} :`}\n${g.x}${g.fr ? `\nTraduction : ${g.fr}` : ''}\n`)).join('\n'),
@@ -563,6 +564,34 @@ const Fichiers = {
     }
     return out;
   },
+  // 11 déc. 2026, soir (demande : « autant mettre les citations fortes en rouge ou soulignées dans la transcription ») : où se trouvent les
+  // citations (rec.ai.citations, déjà vérifiées mot pour mot par Resume.verifie) dans une suite de morceaux de texte affichés. Comparaison
+  // sans majuscules, apostrophes ’/' et guillemets égalisés, espaces réunis, tirets de dialogue (— – ou « - » isolé) comptés comme espaces ;
+  // les morceaux se suivent (séparés par un espace), donc une citation coupée entre deux répliques est retrouvée sur les deux.
+  // Rendu : pour chaque morceau, la liste des [début, fin] à souligner. Une citation introuvable n'est pas soulignée.
+  citationsDe(ai) { const t = ai && ai.citations && typeof ai.citations.text === 'string' ? ai.citations.text : '';
+    return t.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^«\s*(.*?)\s*»(?:\s*—\s*.*)?$/); return m ? m[1] : l; }); },
+  souligne(morceaux, cits) {
+    const flux = [], ou = [];   // le texte comparable, et pour chaque caractère : [morceau, position]
+    const pousse = (c, k, i) => { if (c === ' ') { if (!flux.length || flux[flux.length - 1] === ' ') return; } flux.push(c); ou.push([k, i]); };
+    const comparable = (x, k) => { x = String(x || ''); for (let i = 0; i < x.length; i++) { let c = x[i]; const l = c.toLowerCase();
+      if (l.length === 1) c = l;
+      if (/[’‘`ʼ]/.test(c)) c = '\''; else if (/[«»“”"—–\s  ]/.test(c) || (c === '-' && (!flux.length || flux[flux.length - 1] === ' ') && /^\s/.test(x[i + 1] || ' '))) c = ' ';
+      pousse(c, k, i); } };
+    morceaux.forEach((x, k) => { comparable(x, k); pousse(' ', k, -1); });
+    const texte = flux.join(''), res = morceaux.map(() => []);
+    for (const cit of cits || []) {
+      const garde = flux.length; comparable(cit, -1); let n = flux.splice(garde).join('').replace(/^[\s.,;:!?…-]+|[\s,;:…-]+$/g, ''); ou.splice(garde);
+      if (n.length < 8) continue; const a = texte.indexOf(n); if (a < 0) continue;
+      for (let i = a; i < a + n.length; i++) { const [k, p] = ou[i]; if (p < 0) continue; const r = res[k], d = r[r.length - 1];
+        if (d && d[1] >= p) d[1] = Math.max(d[1], p + 1); else r.push([p, p + 1]); }
+    }
+    // Pas d'espace souligné en bord de passage ; passages qui se chevauchent réunis.
+    return res.map((r, k) => { const x = String(morceaux[k] || ''); return r.map(([d, f]) => { while (d < f && /\s/.test(x[d])) d++; while (f > d && /\s/.test(x[f - 1])) f--; return [d, f]; }).filter(([d, f]) => f > d)
+      .sort((u, v) => u[0] - v[0]).reduce((o, z) => { const d = o[o.length - 1]; if (d && z[0] <= d[1]) d[1] = Math.max(d[1], z[1]); else o.push(z); return o; }, []); });
+  },
+  // Découpe un texte selon ces passages : [[texte, souligné ?], …].
+  decoupe(x, r) { const out = []; let i = 0; for (const [d, f] of r || []) { if (d > i) out.push([x.slice(i, d), false]); out.push([x.slice(d, f), true]); i = f; } if (i < x.length || !out.length) out.push([x.slice(i), false]); return out; },
   presse(segs, journaliste) {
     segs = Fichiers.repliques(segs.filter(g => g && typeof g.x === 'string' && g.x.trim())).filter(g => g.x).map(g => ({ ...g, x: g.x.trim(), fr: typeof g.fr === 'string' ? g.fr.trim() : g.fr }));
     const tours = new Map(), asks = new Map(), q = x => /\?[\s»"”')!?.…]*$/.test(x);   // « ? », « ?! », « ?… »
@@ -592,7 +621,8 @@ const Fichiers = {
   // 10 déc. 2026 (demande, écran validé maquettes/affichage-presse-4.html) : 6e argument = rec.journaliste (voir presse) ; chaque nouveau
   // bloc de réponse commençait par le nom en gras ; depuis la demande du 10 déc. (v28), plus aucun nom : voir ci-dessous.
   // 10 déc. 2026 (demande, maquettes/options-resumer.html) : 7e argument facultatif = rec.ai ; s'il a un résumé (moteur/resume.js), il vient
-  // en italique sous le titre, puis les citations fortes, puis un trait, puis l'interview.
+  // en italique sous le titre, puis un trait, puis l'interview. 11 déc. 2026, soir (demande) : plus de bloc « Citations fortes » ; les citations
+  // sont soulignées en rouge dans l'interview (Fichiers.souligne).
   docx(title, intro, segs, names, date = '', journaliste, ai) {
     const font = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
     const run = (text, style = '') => `<w:r><w:rPr>${font}${style}</w:rPr><w:t xml:space="preserve">${Fichiers.xml(text)}</w:t></w:r>`;
@@ -602,6 +632,10 @@ const Fichiers = {
     // 11 déc. 2026 (décision de l'utilisateur) : avec 3 personnes ou plus, « Nom : » devant chaque prise de parole d'un invité, comme à l'écran ;
     // avec 2 personnes, aucun nom. Le journaliste n'est jamais nommé (il reste en gras).
     const nVoix = new Set(blocs.filter(b => !b.titre).map(b => b.s)).size, nomDe = s => ((names && names[s]) || '').trim() || `Interlocuteur ${s + 1}`;
+    const texteDe = (b, n) => { const av = blocs.slice(0, n).reverse().find(x => !x.titre), x = b.x.join(' ');
+      return (!av || av.s !== b.s || b.tiret) && typeof majuscule === 'function' ? majuscule(x) : x; };
+    const textes = blocs.map((b, n) => b.titre ? '' : texteDe(b, n)), sous = Fichiers.souligne(textes, Fichiers.citationsDe(ai));
+    const runs = (n, style) => Fichiers.decoupe(textes[n], sous[n]).map(([t, u]) => run(t, style + (u ? '<w:u w:val="single" w:color="B0432B"/>' : ''))).join('');
     const body = [...(date ? [pa('right', 0, 240, run(date, '<w:color w:val="777777"/><w:sz w:val="20"/>'))] : []), pa('center', 0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
       ...intro.split('\n').filter(l => l.trim()).map(l => pa('center', 0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
       ...Fichiers.resumeWord(ai, run, p),
@@ -611,10 +645,10 @@ const Fichiers = {
         // quand une AUTRE voix prend la parole à la suite d'une réponse, sans question ni chapitre entre les deux (sans journaliste : à
         // chaque changement de voix).
         const av = blocs.slice(0, n).reverse().find(x => !x.titre), colle = blocs[n - 1] && !blocs[n - 1].titre;
-        const ouvre = !av || av.s !== b.s || b.tiret, vide = colle && !b.q && !av.q && av.s !== b.s;
+        const vide = colle && !b.q && !av.q && av.s !== b.s;
         return (vide ? p(0, 160) : '') + p(b.q && !b.suite ? 280 : 0, 160,
           ...(nVoix >= 3 && !b.q && !b.suite ? [run(nomDe(b.s) + ' : ', '<w:smallCaps/><w:color w:val="B0432B"/><w:sz w:val="22"/>')] : []),
-          run(ouvre && typeof majuscule === 'function' ? majuscule(b.x.join(' ')) : b.x.join(' '), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
+          runs(n, (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
           b.fr.some(Boolean) ? '<w:r><w:br/></w:r>' + run('Traduction : ' + b.fr.map(t => t || '[…]').join(' '), '<w:i/><w:color w:val="555555"/><w:sz w:val="22"/>') : ''); })].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     return new Blob(Fichiers.zip([
@@ -623,19 +657,20 @@ const Fichiers = {
       ['word/document.xml', `${head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`]
     ]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   },
-  // Le résumé (rec.ai, moteur/resume.js) en tête du Word : un titre « Résumé », les titres de section en gras, les paragraphes, les
-  // citations fortes, puis un saut de page avant l'interview (demande du 10 déc. 2026). Rien sans résumé.
+  // Le résumé (rec.ai, moteur/resume.js) en tête du Word : un titre « Résumé », les titres de section en gras, les paragraphes
+  // (11 déc. 2026, soir : plus les citations fortes, soulignées dans l'interview), puis, sur une nouvelle page, le titre « Transcription »
+  // avant l'interview (demande du 10 déc. 2026). Rien sans résumé.
   resumeWord(ai, run, p) {
     const r = ai && ai.resume && typeof ai.resume.text === 'string' && ai.resume.text.trim(); if (!r) return [];
     // Sections gardées, sinon relues dans le texte simple (« ## Titre » puis paragraphes ; ancien format = un seul paragraphe).
-    const secs = Array.isArray(ai.resume.sections) && ai.resume.sections.length ? ai.resume.sections : typeof Resume === 'object' && Resume.sections ? Resume.sections(ai.resume) : [{ titre: '', paragraphes: [r] }];
-    const cits = ai.citations && typeof ai.citations.text === 'string' ? ai.citations.text.split('\n').map(l => l.trim()).filter(Boolean) : [];
-    const retrait = x => x.replace('<w:pPr>', '<w:pPr><w:pBdr><w:left w:val="single" w:sz="12" w:space="8" w:color="BBBBBB"/></w:pBdr><w:ind w:left="240"/>');
+    const secs0 = Array.isArray(ai.resume.sections) && ai.resume.sections.length ? ai.resume.sections : typeof Resume === 'object' && Resume.sections ? Resume.sections(ai.resume) : [{ titre: '', paragraphes: [r] }];
+    // Audit cycles M11 (11 déc. 2026) : un résumé mal formé (fichier importé, ancien format) ne bloque plus le Word : sections et paragraphes
+    // sont relus prudemment (un paragraphe seul devient une liste ; le reste est ignoré).
+    const secs = (Array.isArray(secs0) ? secs0 : []).filter(x => x && typeof x === 'object').map(x => ({ titre: typeof x.titre === 'string' ? x.titre : '', paragraphes: [].concat(x.paragraphes == null ? [] : x.paragraphes).filter(t => typeof t === 'string' || typeof t === 'number') }));
     return [p(240, 120, run('Résumé', '<w:b/><w:sz w:val="30"/>')),
       ...secs.flatMap(x => [...(x.titre ? [p(200, 80, run(String(x.titre), '<w:b/><w:sz w:val="24"/>'))] : []), ...(x.paragraphes || []).map(t => p(0, 120, run(String(t), '<w:sz w:val="22"/>')))]),
-      ...(cits.length ? [p(200, 80, run('Citations fortes', '<w:b/><w:sz w:val="24"/>'))] : []),
-      ...cits.map(c => retrait(p(0, 60, run(c, '<w:i/><w:color w:val="444444"/><w:sz w:val="21"/>')))),
-      '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'];
+      // 11 déc. 2026, soir (demande) : la transcription commence sur une nouvelle page, sous un titre « Transcription » du même style que « Résumé ».
+      p(0, 120, run('Transcription', '<w:b/><w:sz w:val="30"/>')).replace('<w:pPr>', '<w:pPr><w:pageBreakBefore/>')];
   },
   download(blob, name) {
     const a = document.createElement('a');

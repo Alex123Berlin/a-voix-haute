@@ -26,7 +26,11 @@
   P.bientot = id => id === 'computer' || id === 'local';
   P.BIENTOT = '<span class="bientot-tag">bientôt</span>';
   const T_IDS = () => MODELS.voice.map(m => m[0]).filter(id => !P.bientot(id));
-  P.tSvc = rec => rec.p16t && T_IDS().includes(rec.p16t) ? rec.p16t : P.suggereT(rec.combien);
+  // 11 déc. 2026 (audit cycles I3) : un son de plus de 24 Mo trop long pour être découpé sur cet appareil (Decoupe, ecrans.js) : Groq ne
+  // pourrait pas le prendre ; la règle propose alors ElevenLabs (pas de limite de poids), avec sa raison dans « ⋯ ».
+  const horsGroq = rec => typeof Decoupe !== 'undefined' && Decoupe.horsGroq(rec);
+  P.suggereRec = rec => { const t = P.suggereT(rec.combien); return t === 'groq' && horsGroq(rec) ? 'scribe' : t; };
+  P.tSvc = rec => rec.p16t && T_IDS().includes(rec.p16t) ? rec.p16t : P.suggereRec(rec);
   P.rSvc = rec => rec.p16r && Resume.MODES.some(m => m[0] === rec.p16r) ? rec.p16r : P.suggereR();
   const COURT_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'Mon ordinateur', local: 'Mon ordinateur' }, COURT_R = { groq: 'Groq', local: 'Sur cet appareil' };
   const NOM_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'sur votre Mac', local: 'sur cet ordinateur' }, NOM_R = { groq: 'Groq', local: 'sur cet appareil' };
@@ -49,16 +53,31 @@
   const CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg>';
 
   // ---------- La forme d'onde : calculée sur le vrai son de l'interview (sur l'appareil, rien n'est envoyé) ----------
-  // 90 barres. Tant que le calcul n'est pas fini (ou s'il échoue), une ligne plate : jamais une onde inventée.
+  // 90 barres. Tant que le calcul n'est pas fini (ou s'il échoue), une ligne plate. Seule exception : l'illustration des sons trop longs (plus bas).
   const N_BARRES = 90;
+  // 11 déc. 2026 (audit cycles I4) : décoder un long son prend beaucoup de mémoire (Safari peut fermer la page, à chaque ouverture).
+  // Au-delà de ONDE_MIN minutes ou ONDE_MO Mo d'un seul bloc (souvent un fichier importé), rien n'est décodé.
+  // 12 déc. 2026 (demande de l'utilisateur) : pas de ligne plate pour ces parties, mais une onde d'ILLUSTRATION, même dessin et même couleur que
+  // la vraie : des barres de hauteurs variées, toujours les mêmes pour une interview (tirées de son numéro), sans lire le son. Le curseur et le
+  // toucher dans l'onde marchent comme avant, sur toute la durée. Les enregistrements de l'app (parties de 10 min) ne sont pas touchés.
+  const ONDE_MIN = 15, ONDE_MO = 25;
+  // Hauteurs d'illustration : un tirage fixe (mulberry32) à partir du numéro de l'interview et de la partie, adouci d'une barre à l'autre.
+  P.ondeIllustration = (id, k, n) => { let t = (Number(id) % 2147483647 + k * 7919) >>> 0; const r = () => { t = (t + 0x6D2B79F5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    let v = 0.5; return Array.from({ length: n }, () => (v = Math.min(0.95, Math.max(0.2, v * 0.45 + (0.2 + r() * 0.75) * 0.55)))); };
+  P.ondeTropLourde = (part, taille) => ((part && part.ms) || 0) > ONDE_MIN * 60000 || (taille || (part && part.bytes) || 0) > ONDE_MO * 1e6;
   async function calculeOnde(rec) {
     if (P.onde[rec.id] || P.ondeEnCours[rec.id] || !rec.parts || !rec.parts.length) return;
     P.ondeEnCours[rec.id] = true;
     try {
       const total = rec.parts.reduce((n, p) => n + (p.ms || 0), 0) || rec.parts.length, pics = new Array(N_BARRES).fill(0);
       let avant = 0;
+      const illustre = k => { const part = rec.parts[k].ms || 0, d0 = avant / total, d1 = (avant + (part || total / rec.parts.length)) / total, b0 = Math.floor(d0 * N_BARRES), b1 = Math.min(N_BARRES, Math.ceil(d1 * N_BARRES)), h = P.ondeIllustration(rec.id, k, Math.max(0, b1 - b0));
+        for (let b = b0; b < b1; b++) faux[b] = Math.max(faux[b] || 0, h[b - b0]); avant += part; };
+      const faux = [];
       for (let k = 0; k < rec.parts.length; k++) {
+        if (P.ondeTropLourde(rec.parts[k])) { illustre(k); continue; }
         const blob = await Base.audio(rec, k); if (!blob) continue;
+        if (P.ondeTropLourde(rec.parts[k], blob.size)) { illustre(k); continue; }
         const x = await pcm(blob), part = rec.parts[k].ms || (x.length / 16), d0 = avant / total, d1 = (avant + part) / total;
         for (let b = Math.floor(d0 * N_BARRES); b < Math.min(N_BARRES, Math.ceil(d1 * N_BARRES)); b++) {
           const a = Math.max(0, Math.floor(((b / N_BARRES) - d0) / (d1 - d0) * x.length)), z = Math.min(x.length, Math.floor((((b + 1) / N_BARRES) - d0) / (d1 - d0) * x.length));
@@ -67,8 +86,8 @@
         }
         avant += part;
       }
-      const max = Math.max(...pics) || 1;
-      P.onde[rec.id] = pics.map(v => v / max);
+      const max = Math.max(...pics) || 1;   // les vraies parties à leur échelle ; l'illustration (entre 0,2 et 0,95) telle quelle
+      P.onde[rec.id] = pics.map((v, b) => faux[b] !== undefined ? Math.max(faux[b], v / max) : v / max);
     } catch (e) { P.onde[rec.id] = null; }
     P.ondeEnCours[rec.id] = false;
     const z = document.querySelector(`:is(.p16apres,.p16r-tete) .ondelec[data-id="${rec.id}"]`); if (z) z.outerHTML = onde(rec);
@@ -106,27 +125,35 @@
   P.lecteur = rec => { if (!P.onde[rec.id]) setTimeout(() => calculeOnde(rec), 0); return onde(rec); };
 
   // ---------- « Prêt pour la transcription » ----------
+  // 11 déc. 2026 (audit navigation G2) : la question « Combien de personnes… » et ses chiffres sont dans le bloc fixe du bas, juste au-dessus de
+  // « Transcrire et résumer » : toujours visibles, même sur un petit iPhone (avant, en 320×568, ils étaient cachés sous les boutons).
   const titreDe = rec => (DATA[S.cur] && DATA[S.cur][1]) || titreAuto(rec.id);
+  // Audit cycles M4 (11 déc. 2026) : une transcription interrompue (app fermée en route) le dit ; « Transcrire et résumer » la reprend là où
+  // elle s'est arrêtée, sans renvoyer ce qui est déjà fait (rec.partial, moteur/ecrans.js).
+  const reprise = rec => { const p = rec.partial; if (!p || !(p.part > 0 || p.done > 0 || (p.segs && p.segs.length))) return '';
+    const morceau = ONLINE[p.model] && typeof Decoupe !== 'undefined' ? (p.done || 0) * Decoupe.MORCEAU : 0, a0 = Reel.debut(rec, Math.min(p.part || 0, rec.parts.length - 1)) + morceau, a = rec.ms > 0 ? Math.min(a0, rec.ms / 1000) : a0;
+    return `<p class="small p16reprise" role="status">Transcription interrompue : « Transcrire et résumer » la reprendra à ${mmss(a)}. Ce qui est déjà transcrit est gardé.</p>`; };
+  // Audit cycles M16 (11 déc. 2026) : un enregistrement coupé par la fermeture de l'app (Base.recover, moteur.js) le dit.
+  const coupe = rec => rec.interrompu && !rec.segs.length ? `<p class="small p16reprise" role="status">Enregistrement interrompu : l’app a été fermée pendant l’enregistrement. Le son est gardé jusqu’à ${mmss((rec.ms || 0) / 1000)} ; les toutes dernières secondes peuvent manquer.</p>` : '';
   const pageApres = rec => {
     const n = rec.combien, msg = P.msg[rec.id];
     if (!P.onde[rec.id]) setTimeout(() => calculeOnde(rec), 0);
-    return `${nav('home', '')}<div class="scroll apres p16apres">
+    return `${window.P16R && P16R.toastHtml ? P16R.toastHtml() : ''}${nav('home', '')}<div class="scroll apres p16apres">
     <h1 class="pagetitre">Prêt pour la transcription</h1>
     <div class="card compact"><span class="illuc">${ILLU}</span><div class="nomonde"><label class="nomligne">${CRAYON}<input id="m1" class="p16nom" value="${esc(titreDe(rec))}" aria-label="Nom de l’interview" maxlength="120" enterkeyhint="done" autocomplete="off"></label>${onde(rec)}</div></div>
-    <i class="ressort"></i>
+    ${coupe(rec)}${reprise(rec)}<i class="ressort"></i>
     <h2 class="pagetitre generer">Vous allez obtenir :</h2>
     <div class="what obtenir">
       <div>${IC_TEXTE}<span>Une transcription de l’interview</span></div>
-      <div>${IC_RESUME}<span>Un résumé de 3 à 4 pages</span></div>
+      <div>${IC_RESUME}<span>Un résumé, de quelques lignes à 4 pages</span></div>
       <div>${IC_WORD}<span>Un Word prêt à télécharger</span></div>
     </div>
-    <i class="ressort"></i>
-    <p class="q3">Combien de personnes ont parlé, vous compris ?</p>
-    <div class="combien p16combien" role="group" aria-label="Nombre de personnes">${[2, 3, 4, 5].map(k => `<button class="${n === k ? 'on' : ''}" data-act="p16nb" data-v="${k}" aria-pressed="${n === k}">${k === 5 ? '5+' : k}</button>`).join('')}</div>
     <i class="ressort bas"></i>
     ${message()}
   </div>
   <div class="pied p16pied">${msg ? '<p class="msgnb" role="status">Indiquez d’abord combien de personnes ont parlé</p>' : ''}
+    <div class="p16q"><p class="q3">Combien de personnes ont parlé, vous compris ?</p>
+    <div class="combien p16combien" role="group" aria-label="Nombre de personnes">${[2, 3, 4, 5].map(k => `<button class="${n === k ? 'on' : ''}" data-act="p16nb" data-v="${k}" aria-pressed="${n === k}">${k === 5 ? '5+' : k}</button>`).join('')}</div></div>
     <button class="btn" data-act="p16go">Transcrire et résumer</button>
     <div class="plusrang"><button class="btn soft" data-go="home">Plus tard</button><button class="more" data-act="p16modeles" aria-label="Choix des modèles">${TROIS}</button></div></div>${tabs('home')}`;
   };
@@ -170,21 +197,26 @@
   P.reglages = () => '';
 
   // ---------- La fenêtre « ⋯ » des modèles, en accordéon ----------
-  const ligne = (kind, id, titre, desc, choisi, suggere) => {
+  const ligne = (kind, id, titre, desc, choisi, suggere, rec) => {
     if (kind === 't' && P.bientot(id)) return `<button class="row bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${titre}</b>${P.BIENTOT}<span class="d">${desc}</span></span></button>`;
     const cle = ONLINE[id] && !aCle(id) ? `<span class="d" style="color:var(--warn)">🔑 ${ONLINE[id].faut}</span>` : '';
-    const why = id === suggere ? (kind === 't' ? P.pourquoiT(id) : P.pourquoiR()) : '';
+    const why = id === suggere ? (kind === 't' ? (rec && id === 'scribe' && horsGroq(rec) ? 'Suggéré : ce son est trop lourd pour Groq (25 Mo au plus par envoi).' : P.pourquoiT(id)) : P.pourquoiR()) : '';
     return `<button class="row ${choisi === id ? 'sel' : ''}" data-act="p16${kind}" data-v="${id}" aria-pressed="${choisi === id}"><span class="radio"></span><span style="flex:1"><b>${titre}</b><span class="d">${desc}</span>${cle}${why ? `<span class="pourquoi">${why}</span>` : ''}</span></button>`;
   };
+  // 11 déc. 2026 (audit cycles I7) : avant la transcription (souvent sur le terrain, sans réseau), le son n'est que dans la mémoire du
+  // navigateur. Le « ⋯ » de cette page propose donc aussi « Envoyer le fichier d’interview » : le même geste que dans le « ⋯ » de l'écran de
+  // résultat (P16R, « p16Fichier » : AirDrop, Fichiers, Drive… sur l'iPhone ; « Enregistrer sous » sur le Mac). Il compte comme copie de sécurité.
+  const copie = rec => rec.parts && rec.parts.length && window.P16R ? `<button class="row p16copie" data-act="p16Fichier"><span style="flex:1"><b>Envoyer le fichier d’interview</b><span class="d">Une copie de sécurité du son, hors de l’app${selon(' (AirDrop, Fichiers…), même sans réseau', '')}.</span></span><span class="chev" aria-hidden="true">›</span></button>` : '';
   const fenetreModeles = rec => {
     const t = P.tSvc(rec), r = P.rSvc(rec);
     const tete = (k, titre, choix) => `<button class="acc-tete ${P.acc === k ? 'ouvert' : ''}" data-act="p16acc" data-v="${k}" aria-expanded="${P.acc === k}"><span><b>${titre}</b><small>${choix}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
     return `<div class="sheet p16sheet" data-act="close"><div data-act="none" role="dialog" aria-modal="true" aria-label="Choix des modèles" tabindex="-1"><div class="grab"></div><div class="acc">
       ${tete('t', 'Mode de retranscription', COURT_T[t])}
-      ${P.acc === 't' ? `<div class="alt">${MODELS.voice.map(m => ligne('t', m[0], m[1], m[2], t, P.suggereT(rec.combien))).join('')}</div>` : ''}
+      ${P.acc === 't' ? `<div class="alt">${MODELS.voice.map(m => ligne('t', m[0], m[1], m[2], t, P.suggereRec(rec), rec)).join('')}</div>` : ''}
       ${tete('r', 'Mode de résumé', COURT_R[r])}
       ${P.acc === 'r' ? `<div class="alt">${Resume.MODES.map(m => ligne('r', m[0], m[1], m[2], r, P.suggereR())).join('')}</div>` : ''}
-      </div><button class="btn" data-act="close2" style="margin-top:14px">Valider</button></div></div>`;
+      </div>${copie(rec)}<button class="btn" data-act="close2" style="margin-top:14px">Valider</button>
+      <button class="btn soft p16suppr" data-act="delHere" style="margin-top:8px;color:var(--rec)">Supprimer l’interview</button></div></div>`;   // 11 déc. 2026 (audit navigation G8) : supprimer sans passer par le glissé de la liste
   };
   const avantSheet = sheet;
   sheet = () => { const rec = current(); if (S.sheet && S.sheet.t === 'p16modeles' && rec) return fenetreModeles(rec); return avantSheet(); };
@@ -194,7 +226,9 @@
     const t = P.tSvc(rec), r = P.rSvc(rec);
     rec.where = t;
     if (t === 'computer') { await Base.save(rec).catch(fail); S.sheet = { t: 'later' }; return draw(); }   // iPhone : la marche à suivre existante (AirDrop vers le Mac)
-    for (const svc of [t, r]) if (ONLINE[svc] && !aCle(svc)) { S.sheet = { t: 'nokey', svc }; return draw(); }
+    // 11 déc. 2026 (audit cycles I2) : seule la clé de la TRANSCRIPTION bloque le départ. Sans clé du résumé (Groq), le texte est fait quand même ;
+    // le résumé échoue ensuite avec « Il faut une clé Groq… » et l’écran de résultat propose « Ajouter ma clé Groq » (p16-resultat.js).
+    if (ONLINE[t] && !aCle(t)) { S.sheet = { t: 'nokey', svc: t }; return draw(); }
     P.enchaine[rec.id] = r; P.attente[rec.id] = true; S.choix = null; S.copie = 0; S.sheet = null;
     draw();
     P.part = P.part || {}; P.part[rec.id] = true;   // tant que transcribe() n’a pas rendu la main, le texte n’est pas encore posé
@@ -236,7 +270,7 @@
         P.msg[rec.id] = false; P.lancer(rec); return true; }
       if (a === 'p16modeles') { P.acc = null; S.sheet = { t: 'p16modeles' }; draw(); return true; }
       if (a === 'p16acc') { P.acc = P.acc === v ? null : v; draw(); return true; }
-      if (a === 'p16t') { if (v === P.suggereT(rec.combien)) delete rec.p16t; else rec.p16t = v; P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
+      if (a === 'p16t') { if (v === P.suggereRec(rec)) delete rec.p16t; else rec.p16t = v; P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
       if (a === 'p16r') { if (v === P.suggereR()) delete rec.p16r; else rec.p16r = v; P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
       if (a === 'p16stop') { delete P.enchaine[rec.id]; delete P.attente[rec.id];
         if (enCoursT(rec)) stopJob('Calcul arrêté.'); if (enCoursR(rec) && Resume.enCours.arret) Resume.enCours.arret();

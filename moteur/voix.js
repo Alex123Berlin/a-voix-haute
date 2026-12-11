@@ -381,13 +381,13 @@ Voix.ecouter = async (rec, seul, suite) => {
   } catch (e) {
     if (Reel.job !== job) return 'coupe';
     stopJob();
-    Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? `L’écoute des voix a besoin d’Internet la première fois (18 Mo). Pour changer qui parle, ${touchez} le crayon, puis le nom.` : `L’appareil n’a pas pu écouter les voix. Pour changer qui parle, ${touchez} le crayon, puis le nom.`;
+    Reel.warn = /fetch|Load failed|NetworkError|indisponible/i.test(e.message) ? `L’écoute des voix a besoin d’Internet la première fois (18 Mo) : qui parle reste deviné. Pour mieux le distinguer, ${touchez} « ⋯ », puis « Retranscrire mon interview » et choisissez ElevenLabs.` : `L’appareil n’a pas pu écouter les voix : qui parle reste deviné. Pour mieux le distinguer, ${touchez} « ⋯ », puis « Retranscrire mon interview » et choisissez ElevenLabs.`;
     console.warn('Écoute des voix :', e);
   }
   draw();
 };
 // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js). 8 déc. 2026 (relecture) : « le MacBook », « cliquez sur », « l’appli ».
-if (coupe) Reel.warn = 'La dernière écoute des voix a été interrompue : l’appli a été fermée, ou ' + selon('le téléphone', le_appareil) + ` a manqué de mémoire. Le texte est gardé. Pour changer qui parle, ${touchez} le crayon, puis le nom.`;
+if (coupe) Reel.warn = 'La dernière écoute des voix a été interrompue : l’appli a été fermée, ou ' + selon('le téléphone', le_appareil) + ` a manqué de mémoire. Le texte est gardé ; qui parle reste deviné. Pour mieux le distinguer, ${touchez} « ⋯ », puis « Retranscrire mon interview » et choisissez ElevenLabs.`;
 // Tout arrêt voulu (bouton « Arrêter », autre calcul, suppression) efface la trace : ce n'est pas une panne.
 const plainStop = stopJob;
 stopJob = note => { if (Reel.job && Reel.job.kind === 'voix') garde(''); plainStop(note); };
