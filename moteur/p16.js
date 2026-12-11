@@ -10,8 +10,12 @@
   const P = window.P16 = { msg: {}, msgT: 0, acc: null, enchaine: {}, attente: {}, onde: {}, ondeEnCours: {} };
   // ---------- La règle et les choix gardés sur l'interview ----------
   // rec.combien : nombre de personnes ; rec.p16t / rec.p16r : un choix fait à la main dans « ⋯ » (absent = la règle).
-  P.suggereT = n => (n || 2) <= 2 ? 'groq' : 'scribe';
-  P.suggereR = () => 'groq';
+  // 11 déc. 2026 (demande) : le choix par défaut se fait dans les Réglages (Reel.settings.voice : scribe, groq ou auto ;
+  // Reel.settings.resume : groq ou local). « auto » = l'ancienne règle (2 personnes : Groq ; 3 et plus : ElevenLabs).
+  P.defT = () => Reel.settings.voice === 'auto' || (MODELS.voice.some(m => m[0] === Reel.settings.voice) && !P.bientot(Reel.settings.voice)) ? Reel.settings.voice : 'scribe';
+  P.defR = () => Resume.MODES.some(m => m[0] === Reel.settings.resume) ? Reel.settings.resume : 'groq';
+  P.suggereT = n => P.defT() === 'auto' ? ((n || 2) <= 2 ? 'groq' : 'scribe') : P.defT();
+  P.suggereR = () => P.defR();
   // 11 déc. 2026 (décision) : « Via mon ordinateur » est grisé, avec « bientôt », partout où il apparaît (iPhone : computer ; Mac : local).
   P.bientot = id => id === 'computer' || id === 'local';
   P.BIENTOT = '<span class="bientot-tag">bientôt</span>';
@@ -21,8 +25,11 @@
   const COURT_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'Mon ordinateur', local: 'Mon ordinateur' }, COURT_R = { groq: 'Groq', local: 'Sur cet appareil' };
   const NOM_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'sur votre Mac', local: 'sur cet ordinateur' }, NOM_R = { groq: 'Groq', local: 'sur cet appareil' };
   // Lignes vertes de P16 (sous le choix suggéré)
-  const POURQUOI_T = { groq: 'Suggéré avec 2 personnes : gratuit et rapide.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' };
-  const POURQUOI_R = 'Gratuit, avec la même clé Groq que la transcription.';
+  // 11 déc. 2026 (demande) : la ligne verte suit le réglage ; en mode Automatique, les phrases de la règle restent.
+  const POURQUOI_AUTO = { groq: 'Suggéré avec 2 personnes : gratuit et rapide.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' };
+  P.DEFAUT = 'Votre choix par défaut (Réglages).';
+  P.pourquoiT = id => P.defT() === 'auto' ? POURQUOI_AUTO[id] || '' : P.DEFAUT;
+  P.pourquoiR = () => P.DEFAUT;
 
   // ---------- Petits dessins de P16 ----------
   const ILLU = '<span class="illu" aria-hidden="true"><span class="page"><i></i><i></i><i></i><i></i></span></span>';
@@ -58,7 +65,7 @@
       P.onde[rec.id] = pics.map(v => v / max);
     } catch (e) { P.onde[rec.id] = null; }
     P.ondeEnCours[rec.id] = false;
-    const z = document.querySelector(`.p16apres .ondelec[data-id="${rec.id}"]`); if (z) z.outerHTML = onde(rec);
+    const z = document.querySelector(`:is(.p16apres,.p16r-tete) .ondelec[data-id="${rec.id}"]`); if (z) z.outerHTML = onde(rec);
   }
   // 11 déc. 2026 (demande) : la forme d'onde reste telle quelle ; s'y ajoutent un bouton ▶︎/⏸ (le geste « play » de l'appli, Lecteur)
   // et un curseur posé sur l'onde : toucher ou glisser place la lecture, sur toute la durée (toutes les parties). La partie déjà jouée
@@ -71,7 +78,7 @@
     const pc = tot ? at / tot * 100 : 0, lit = rec.parts && rec.parts.length;
     return `<div class="ondelec" data-id="${rec.id}" style="--p:${pc.toFixed(2)}%">${lit ? `<button class="p16lire" data-act="play" aria-label="${joue ? 'Mettre en pause' : 'Écouter l’enregistrement'}">${joue ? ic.pause : ic.play}</button>` : ''}<div class="ondezone"${lit ? ` role="slider" tabindex="0" aria-label="Position dans l’enregistrement" aria-valuemin="0" aria-valuemax="${Math.round(tot)}" aria-valuenow="${Math.round(at)}" aria-valuetext="${mmss(at)} sur ${mmss(tot)}"` : ''}><svg class="onde" viewBox="0 0 360 24" preserveAspectRatio="none" role="img" aria-label="Variations sonores de l’interview">${b}</svg><svg class="onde jouee" viewBox="0 0 360 24" preserveAspectRatio="none" aria-hidden="true">${b}</svg>${lit ? '<i class="curseur" aria-hidden="true"></i>' : ''}</div>${lit ? `<input id="seek" type="range" hidden min="0" max="${tot.toFixed(1)}" step="0.1" value="${at}" data-off="${off}" tabindex="-1" aria-hidden="true"><span id="pos" hidden></span>` : ''}</div>`; };
   // Pendant la lecture : la partie jouée, le curseur et le bouton suivent (Lecteur.onChange, appelé par le son).
-  const majOnde = () => { const z = document.querySelector('.p16apres .ondelec'), seek = document.getElementById('seek'); if (!z || !seek) return;
+  const majOnde = () => { const z = document.querySelector(':is(.p16apres,.p16r-tete) .ondelec'), seek = document.getElementById('seek'); if (!z || !seek) return;
     const tot = +seek.max, at = Math.min(tot, +seek.value), b = z.querySelector('.p16lire'), r = z.querySelector('.ondezone'), a = Lecteur.audio, joue = !!a && !a.paused && Lecteur.key.startsWith(z.dataset.id + '/');
     z.style.setProperty('--p', (tot ? at / tot * 100 : 0).toFixed(2) + '%');
     if (r) { r.setAttribute('aria-valuenow', Math.round(at)); r.setAttribute('aria-valuetext', `${mmss(at)} sur ${mmss(tot)}`); }
@@ -81,13 +88,16 @@
   const place = (z, t) => { const seek = document.getElementById('seek'); if (!seek) return; seek.value = Math.max(0, Math.min(+seek.max, t)); majOnde(); seek.dispatchEvent(new Event('input', { bubbles: true })); };
   const placeX = (z, x) => { const r = z.getBoundingClientRect(), seek = document.getElementById('seek'); if (!seek || !r.width) return; place(z, Math.max(0, Math.min(1, (x - r.left) / r.width)) * +seek.max); };
   let glisse = null;
-  document.addEventListener('pointerdown', e => { const z = e.target.closest && e.target.closest('.p16apres .ondezone[role="slider"]'); if (!z || e.button > 0) return;
+  document.addEventListener('pointerdown', e => { const z = e.target.closest && e.target.closest(':is(.p16apres,.p16r-tete) .ondezone[role="slider"]'); if (!z || e.button > 0) return;
     e.preventDefault(); glisse = { z, id: e.pointerId }; try { z.setPointerCapture(e.pointerId); } catch (_) {} placeX(z, e.clientX); });
   document.addEventListener('pointermove', e => { if (glisse && e.pointerId === glisse.id && glisse.z.isConnected) placeX(glisse.z, e.clientX); });
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => { if (glisse && e.pointerId === glisse.id) glisse = null; });
-  document.addEventListener('keydown', e => { const z = e.target.closest && e.target.closest('.p16apres .ondezone[role="slider"]'), seek = document.getElementById('seek'); if (!z || !seek) return;
+  document.addEventListener('keydown', e => { const z = e.target.closest && e.target.closest(':is(.p16apres,.p16r-tete) .ondezone[role="slider"]'), seek = document.getElementById('seek'); if (!z || !seek) return;
     const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]; if (d === undefined && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault(); place(z, e.key === 'Home' ? 0 : e.key === 'End' ? +seek.max : +seek.value + d); });
+
+  // 11 déc. 2026 (demande) : le même lecteur (onde, ▶︎/⏸, curseur) sert aussi dans la fiche du haut de l'écran de résultat (moteur/p16-resultat.js).
+  P.lecteur = rec => { if (!P.onde[rec.id]) setTimeout(() => calculeOnde(rec), 0); return onde(rec); };
 
   // ---------- « Prêt pour la transcription » ----------
   const titreDe = rec => (DATA[S.cur] && DATA[S.cur][1]) || titreAuto(rec.id);
@@ -148,11 +158,26 @@
     return avantProcess();   // interview déjà transcrite (Retranscrire) ou copie en cours : pages de l'app, inchangées
   };
 
+  // ---------- Réglages : « Transcription par défaut » et « Résumé par défaut » (11 déc. 2026, demande) ----------
+  // Même dessin que la fenêtre « ⋯ » (rond rouge = choisi). Le « ⋯ » d'une interview peut toujours changer pour elle seule.
+  P.reglages = () => {
+    const rang = (act, id, titre, desc, choisi) => act === 'p16defT' && P.bientot(id)
+      ? `<button class="row bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${titre}</b>${P.BIENTOT}<span class="d">${desc}</span></span></button>`
+      : `<button class="row ${choisi === id ? 'sel' : ''}" data-act="${act}" data-v="${id}" aria-pressed="${choisi === id}"><span class="radio"></span><span style="flex:1"><b>${titre}</b><span class="d">${desc}</span></span></button>`;
+    const T = [['scribe', 'ElevenLabs', 'Plus précis, reconnaît qui parle. 4 h 30 par mois.'], ['groq', 'Groq', 'Gratuit et rapide, distingue mal les voix.'],
+      ['auto', 'Automatique (2 personnes : Groq ; 3 et plus : ElevenLabs)', 'L’appli choisit selon le nombre de personnes.'],
+      [PHONE ? 'computer' : 'local', 'Via mon ordinateur (confidentiel)', 'Rien ne part sur Internet.']];
+    const R = [['groq', 'Groq', 'Gratuit et rapide, avec la même clé Groq.'], ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil ; plus lent, résumé plus simple.']];
+    return `<h3 class="section">Transcription par défaut</h3><div class="acc p16defaut"><div class="alt">${T.map(m => rang('p16defT', m[0], m[1], m[2], P.defT())).join('')}</div></div>
+  <h3 class="section">Résumé par défaut</h3><div class="acc p16defaut"><div class="alt">${R.map(m => rang('p16defR', m[0], m[1], m[2], P.defR())).join('')}</div></div>
+  <p class="small mut" style="margin:6px 20px 0">Proposé pour chaque nouvelle interview ; le bouton « ⋯ » permet de changer pour une seule.</p>`;
+  };
+
   // ---------- La fenêtre « ⋯ » des modèles, en accordéon ----------
   const ligne = (kind, id, titre, desc, choisi, suggere) => {
     if (kind === 't' && P.bientot(id)) return `<button class="row bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${titre}</b>${P.BIENTOT}<span class="d">${desc}</span></span></button>`;
     const cle = ONLINE[id] && !keyOf(id) ? `<span class="d" style="color:var(--warn)">🔑 ${ONLINE[id].faut}</span>` : '';
-    const why = id === suggere ? (kind === 't' ? POURQUOI_T[id] : POURQUOI_R) : '';
+    const why = id === suggere ? (kind === 't' ? P.pourquoiT(id) : P.pourquoiR()) : '';
     return `<button class="row ${choisi === id ? 'sel' : ''}" data-act="p16${kind}" data-v="${id}" aria-pressed="${choisi === id}"><span class="radio"></span><span style="flex:1"><b>${titre}</b><span class="d">${desc}</span>${cle}${why ? `<span class="pourquoi">${why}</span>` : ''}</span></button>`;
   };
   const fenetreModeles = rec => {
@@ -202,7 +227,8 @@
   // ---------- Les gestes ----------
   { const avant = Reel.action;
     Reel.action = (a, el, i) => {
-      if ((a === 'where' || a === 'model' || a === 'p16t') && el && el.dataset && P.bientot(el.dataset.v)) return true;   // « bientôt » : rien ne se passe
+      if ((a === 'where' || a === 'model' || a === 'p16t' || a === 'p16defT') && el && el.dataset && P.bientot(el.dataset.v)) return true;   // « bientôt » : rien ne se passe
+      if (a === 'p16defT' || a === 'p16defR') { Reel.settings[a === 'p16defT' ? 'voice' : 'resume'] = el.dataset.v; remember(); draw(); return true; }   // Réglages : gardé dans localStorage
       if (!/^p16[a-z]/.test(a)) return avant(a, el, i);
       const rec = current(); if (!rec) return true;
       const v = el.dataset.v;

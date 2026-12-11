@@ -33,11 +33,16 @@ const MODELS = {
 const Reel = window.Reel = { job: null, warn: '', examples: true, settings: { demo: true, places: true, voice: 'groq' } };
 try { Object.assign(Reel.settings, JSON.parse(localStorage.getItem('a-voix-haute') || '{}')); } catch (e) {}
 // 2 déc. 2026 : la transcription en ligne (Groq) devient le choix par défaut, une fois, y compris pour un réglage déjà enregistré.
-if (!(Reel.settings.v >= 2) || !MODELS.voice.some(m => m[0] === Reel.settings.voice)) Reel.settings.voice = 'groq';
+if (!(Reel.settings.v >= 2) || !(Reel.settings.voice === 'auto' || MODELS.voice.some(m => m[0] === Reel.settings.voice))) Reel.settings.voice = 'groq';
+// 11 déc. 2026 (demande) : ElevenLabs devient la transcription par défaut, une fois ; ensuite, le choix fait dans les Réglages
+// (ElevenLabs, Groq ou « auto » : 2 personnes → Groq, 3 et plus → ElevenLabs ; voir P16.suggereT, moteur/p16.js). Résumé : Reel.settings.resume.
+if (!(Reel.settings.v >= 5)) Reel.settings.voice = 'scribe';
+if (!['groq', 'scribe', 'auto'].includes(Reel.settings.voice)) Reel.settings.voice = 'scribe';
+if (!['groq', 'local'].includes(Reel.settings.resume)) Reel.settings.resume = 'groq';
 // Les interviews de démonstration et la photo du lieu (Wikipédia) restent toujours actives : leurs interrupteurs ont été
 // retirés des Réglages à la demande du propriétaire, qui veut garder les deux (2 déc. 2026).
 // 6 déc. 2026 (demande) : plus d'interviews de démonstration. Seule l'adresse « ?demo » les remontre (essais d'écran).
-Reel.settings.demo = /[?&]demo\b/.test(location.search); Reel.settings.places = true; Reel.settings.v = 4;
+Reel.settings.demo = /[?&]demo\b/.test(location.search); Reel.settings.places = true; Reel.settings.v = 5;
 if (Reel.settings.dark) document.body.classList.add('dark');
 // La clé Groq est saisie dans Réglages et ne quitte cet appareil que pour appeler Groq. Elle n'est jamais dans le code.
 // Les deux services en ligne. Chaque clé est saisie dans Réglages, gardée sur cet appareil, jamais dans le code.
@@ -93,7 +98,7 @@ async function testeCle(svc) {
   if (pageGauche() === 'settings') draw();   // 7 déc. 2026 : sur l'ordinateur, les Réglages peuvent être à gauche pendant qu'on agit à droite
 }
 // Où transcrire CETTE interview : le choix fait sur sa page, sinon celui des Réglages.
-const whereFor = rec => MODELS.voice.some(m => m[0] === rec.where) ? rec.where : Reel.settings.voice;
+const whereFor = rec => MODELS.voice.some(m => m[0] === rec.where) ? rec.where : window.P16 ? P16.suggereT(rec.combien) : Reel.settings.voice === 'auto' ? 'groq' : Reel.settings.voice;
 const LOCAL_MODEL = PHONE ? 'Xenova/whisper-tiny' : 'Xenova/whisper-small';
 const voiceFor = rec => ONLINE[whereFor(rec)] ? whereFor(rec) : LOCAL_MODEL;
 const remember = () => { try { localStorage.setItem('a-voix-haute', JSON.stringify(Reel.settings)); } catch (e) {} };
@@ -1223,6 +1228,7 @@ V.settings = () => {
   return `<div class="news"><div style="padding:6px 20px 10px"><h1>Réglages</h1></div><div class="scroll">
   ${HorsLigne.row()}
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
+  ${window.P16 && P16.reglages ? P16.reglages() : '' /* 11 déc. 2026 (demande) : transcription et résumé par défaut */}
   ${reglages}
   <div id="gone-all">${Corbeille.rubrique() /* 9 déc. 2026 (demande) : toutes les supprimées, sous « Sauvegarde » (où était la corbeille) */}</div>
   ${place ?`<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}

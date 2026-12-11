@@ -93,18 +93,20 @@
   const contenu = q => { const rec = rec0(); if (!rec) return ''; const o = onglet(rec);
     return `${cadreNoms(rec)}<div class="p16r-onglets" role="tablist"><button class="${o === 't' ? 'on' : ''}" data-act="p16Onglet" data-v="t" role="tab" aria-selected="${o === 't'}">Transcription</button><button class="${o === 'r' ? 'on' : ''}" data-act="p16Onglet" data-v="r" role="tab" aria-selected="${o === 'r'}">Résumé</button></div>${o === 'r' ? resumeHtml(rec, q) : transcription(rec, q)}`; };
 
-  const tete = d => `<div class="p16r-tete"><button class="p16r-head" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${esc(d[1])}</span>${d[0].startsWith('À préciser') ? '' : `<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${lire(rec0())}</div>`;
-  // 11 déc. 2026 (décision de l'utilisateur) : une petite icône ▶︎ dans la fiche du haut lit l'enregistrement ; un 2e toucher met en pause (⏸).
-  // Pas de barre. Moteur : le geste « play » de l'appli (moteur/ecrans.js, Lecteur).
-  const joue = rec => !!rec && !!Lecteur.audio && !Lecteur.audio.paused && Lecteur.key.startsWith(rec.id + '/');
-  const lire = rec => rec && rec.parts && rec.parts.length ? `<button class="p16r-lire" data-act="p16Lire" aria-label="${joue(rec) ? 'Mettre en pause' : 'Écouter l’enregistrement'}">${joue(rec) ? ic.pause : ic.play}</button>` : '';
+  // 11 déc. 2026 (demande) : le nom de l'interview en grand (2 lignes au plus) ; noms, date et durée sur une petite ligne dessous. Dans la
+  // place libérée, le lecteur de « Prêt pour la transcription » (moteur/p16.js, P16.lecteur) : onde, ▶︎/⏸ et curseur à glisser, sur toutes
+  // les parties. Il remplace l'ancienne icône ▶︎. Posé à côté du bouton de la fiche (pas dedans) : le toucher n'ouvre pas le renommage.
+  const tete = d => { const rec = rec0(), lec = rec && rec.parts && rec.parts.length && window.P16 && P16.lecteur ? P16.lecteur(rec) : '';
+    const info = [d[0].startsWith('À préciser') ? '' : d[0], d[3], d[4]].filter(Boolean).map(esc).join(' · ');
+    return `<div class="p16r-tete${lec ? ' avec-lec' : ''}"><button class="p16r-head" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="meta">${info}</span></span></button>${lec ? `<div class="p16r-lec">${lec}</div>` : ''}</div>`; };
   const toast = () => P.toast && P.toast.until > Date.now() ? `<div class="p16r-toast" role="status">${P.toast.ok ? ICS.ok : ''}${esc(P.toast.t)}</div>` : '';
   const dit = (t, ok = true, ms = 3500) => { P.toast = { t, ok, until: Date.now() + ms }; draw(); clearTimeout(dit.f); dit.f = setTimeout(() => { P.toast = null; draw(); }, ms + 30); };
 
   // ---------- Page « Retranscrire mon interview » / « Obtenir un nouveau résumé » (P16, vRefaire) ----------
   const suggereT = n => window.P16 && P16.suggereT ? P16.suggereT(n) : n === 2 ? 'groq' : 'scribe';
   const suggereR = () => window.P16 && P16.suggereR ? P16.suggereR() : 'groq';
-  const POURQUOI_T = { groq: 'Suggéré avec 2 personnes : gratuit et rapide.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' }, POURQUOI_R = 'Gratuit, avec la même clé Groq que la transcription.';
+  // 11 déc. 2026 (demande) : la ligne verte suit le choix des Réglages (P16.pourquoiT / pourquoiR, moteur/p16.js).
+  const POURQUOI_T = id => window.P16 && P16.pourquoiT ? P16.pourquoiT(id) : '', POURQUOI_R = window.P16 && P16.DEFAUT || '';
   // Les modes de résumé : ceux de moteur/resume.js (Resume.MODES, exposé par l'agent A), sans Claude ; sinon les mêmes textes, recopiés.
   const MODES_R = () => (Resume.MODES || [['groq', 'Via Groq (service tiers)', '⚡ Gratuit et rapide. Le texte est envoyé aux États-Unis.'], ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.']]).filter(m => m[0] !== 'claude');
   // 11 déc. 2026 (décision de l'utilisateur) : « Via mon ordinateur » depuis l'iPhone n'a pas encore de moteur : grisé, avec « bientôt ».
@@ -115,7 +117,7 @@
     return `<div class="nav titled p16r-rfnav"><button class="round" data-act="p16RfNon" aria-label="Retour">${ic.back}</button><span style="height:38px"></span></div><div class="scroll p16r-rf">
       <h1 class="p16r-titre">${t ? 'Retranscrire mon interview' : 'Obtenir un nouveau résumé'}</h1>
       ${t ? `<p class="q2">Combien de personnes ont parlé, vous compris ?</p><div class="p16r-combien" role="group" aria-label="Nombre de personnes">${[2, 3, 4, 5].map(n => `<button class="${k.n === n ? 'on' : ''}" data-act="p16RfN" data-v="${n}" aria-pressed="${k.n === n}">${n === 5 ? '5+' : n}</button>`).join('')}</div>
-        <p class="q2">Choisissez le mode de retranscription</p><div class="alt">${MODELS.voice.map(m => ligne(m, choix, sT, POURQUOI_T[m[0]])).join('')}</div>
+        <p class="q2">Choisissez le mode de retranscription</p><div class="alt">${MODELS.voice.map(m => ligne(m, choix, sT, POURQUOI_T(m[0]))).join('')}</div>
         <p class="p16r-petit">La transcription actuelle et vos corrections seront remplacées.</p>`
       : `<p class="p16r-petit" style="margin-top:8px">En utilisant d’autres modèles pour obtenir de meilleurs résultats.</p><p class="q2">Choisissez le mode de résumé</p><div class="alt">${MODES_R().map(m => ligne(m, choix, suggereR(), POURQUOI_R)).join('')}</div>
         <p class="p16r-petit">Le nouveau résumé remplace l’ancien. Le texte ne change pas.</p>`}
@@ -222,7 +224,6 @@
       if (a === 'p16WordGo') { envoieWord(rec).catch(fail); return true; }
       if (a === 'p16Fichier') { envoieFichier(rec).catch(fail); return true; }
       if (a === 'p16Refaire') { S.sheet = null; P.refaire = { id: rec.id, t: v, n: [2, 3, 4, 5].includes(rec.combien) ? rec.combien : rec.combien > 5 ? 5 : Math.min(5, Math.max(2, voix(rec).length)), choix: null }; draw(); return true; }
-      if (a === 'p16Lire') { const r = Reel.action('play', el, i); setTimeout(maj, 0); return r; }
       if (a === 'p16RfN') { P.refaire.n = +v; P.refaire.choix = null; draw(); return true; }
       if (a === 'p16Rf') { P.refaire.choix = v; draw(); return true; }
       if (a === 'p16RfNon') { P.refaire = null; draw(); return true; }
@@ -277,25 +278,31 @@
     const echec = !resume(rec) && !!Resume.erreur; if (!!rec.resumeEchec === echec) return;
     if (echec) { rec.resumeEchec = true; P.onglet.set(rec.id, 't'); } else delete rec.resumeEchec; Base.save(rec).catch(() => {}); };   // échec : la transcription seule
   { const avant = draw; draw = (...a) => { suitResume(); auto(); return avant(...a); }; }
-  // L'icône ▶︎ / ⏸ suit le son (lecture, pause, fin), sans redessiner la page.
-  const maj = () => { const b = document.querySelector('.p16r-lire'), rec = rec0(); if (!b || !rec) return; const j = joue(rec); b.innerHTML = j ? ic.pause : ic.play; b.setAttribute('aria-label', j ? 'Mettre en pause' : 'Écouter l’enregistrement'); };
-  { const avant = Lecteur.onChange; Lecteur.onChange = (...a) => { avant(...a); maj(); }; }
   // Le résumé avance (moteur/resume.js écrit l'étape dans #res-etape) ; fini, l'onglet Résumé se redessine de lui-même (resume.js appelle draw).
 
   document.head.insertAdjacentHTML('beforeend', `<style id="p16-resultat">
 /* P16 · écran de résultat (agent C). Couleurs : variables du socle P16 (agent A), avec la valeur de la maquette si elles manquent. */
 .p16r-tete{flex:none;padding:0 20px;position:relative}
-.p16r-lire{position:absolute;right:28px;top:50%;margin-top:-14px;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:0}
-.p16r-lire svg{width:18px;height:18px}
-.p16r-head .txt{padding-right:44px!important}
 .p16r-rf .alt .row.p16r-bientot{opacity:.5;cursor:default}
 .p16r-pastille{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--line,#eadfd3);color:var(--mut);vertical-align:2px;margin-left:4px}
 .p16r-head{display:flex;width:100%;border:0;box-sizing:border-box;text-align:left;background:var(--card);border-radius:4px;box-shadow:0 1px 6px rgba(60,35,15,.10);overflow:hidden;margin-top:6px;min-height:90px;padding:0}
 .p16r-head .pic{flex:none;width:86px;align-self:stretch;min-height:90px;display:block;position:relative;background:#e7ddd2}
 .p16r-head .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .p16r-head .txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:9px 11px}
-.p16r-head .subject{font:800 12px/1.3 var(--ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif);text-transform:uppercase;letter-spacing:.1px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.p16r-head .who{font-size:12px;font-weight:400;color:var(--ink)}.p16r-head .meta{font-size:12px;color:var(--mut)}
+/* 11 déc. 2026 (demande) : titre en grand (2 lignes au plus), une petite ligne dessous ; le lecteur de p16.js en bas de la fiche, posé par-dessus */
+.p16r-head .subject{font:800 17px/1.2 var(--ui,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif);text-transform:uppercase;letter-spacing:.1px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.p16r-head .meta{font-size:12px;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p16r-tete.avec-lec .p16r-head .txt{justify-content:flex-start;padding-bottom:44px}
+.p16r-lec{position:absolute;left:calc(20px + 86px + 11px);right:calc(20px + 11px);bottom:8px}
+.p16r-lec .ondelec{display:flex;align-items:center;gap:8px}
+.p16r-lec .p16lire{flex:none;width:28px;height:28px;min-height:0;padding:0;border:0;box-shadow:none;border-radius:50%;background:var(--rouge-doux,#F3E3DF);color:var(--rouge,#B0432B);display:grid;place-items:center}
+.p16r-lec .p16lire svg{width:15px;height:15px}.p16r-lec .p16lire:active{background:var(--rouge-ombre,#E9CFC8)}
+.p16r-lec .ondezone{position:relative;flex:1;min-width:0;height:26px;display:flex;align-items:center;touch-action:none;-webkit-user-select:none;user-select:none}
+.p16r-lec .ondezone[role="slider"]{cursor:pointer}.p16r-lec .ondezone:focus-visible{outline:2px solid var(--rouge,#B0432B);outline-offset:2px;border-radius:3px}
+.p16r-lec .onde{display:block;width:100%;height:24px;fill:#B9A99A}
+.p16r-lec .ondezone .jouee{position:absolute;left:0;top:1px;fill:var(--rouge,#B0432B);clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);pointer-events:none}
+.p16r-lec .curseur{position:absolute;top:1px;bottom:1px;left:var(--p,0%);width:2px;margin-left:-1px;border-radius:1px;background:var(--rouge,#B0432B);pointer-events:none}
+.p16r-lec .curseur::before{content:"";position:absolute;left:50%;top:-3px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--rouge,#B0432B)}
 #read.p16r-scroll,.droite .screen>#read.p16r-scroll{flex:1;overflow-y:auto;padding:0 20px 20px;min-height:0;margin:0 auto;width:100%;box-sizing:border-box}
 .p16r-onglets{display:flex;margin:14px 0;background:#EFE7DD;border-radius:14px;padding:4px}
 .p16r-noms+.p16r-onglets{margin-top:14px}
