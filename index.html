@@ -230,8 +230,8 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 /* 3 déc. 2026 : toucher deux fois un texte ; la question « Combien de personnes ont parlé ? » */
 .seg.suite{margin-top:-10px}.seg .av.vide{visibility:hidden;height:0}.seg.suite p{margin-top:0}   /* 10 déc. 2026 : même voix qui continue */
 .seg{touch-action:manipulation}.seg p{cursor:pointer}.undo button+button{margin-left:4px}
-.seg p.ici{font-size:16px;outline:0;background:var(--soft);box-shadow:0 0 0 6px var(--soft);border-radius:4px;cursor:text;-webkit-user-select:text;user-select:text}.deplacer{min-height:36px;display:flex;flex-wrap:wrap;gap:0 16px;margin-top:2px}.deplacer button{min-height:36px;font-size:12px;color:var(--acc);white-space:nowrap}
-#nomici{font-size:16px;font-weight:700;width:min(100%,220px);padding:4px 8px;border:1px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink)}
+
+
 #tx{display:block;width:100%;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:16px/1.45 -apple-system,sans-serif;resize:vertical}
 #choix .combien{margin-top:12px}#choix .combien button{box-shadow:none;border:1px solid var(--line);height:44px;font-size:15px;font-weight:600;border-radius:12px}#choix .pad>b{font-size:15px}
 .combien{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.combien button{height:52px;border-radius:14px;background:var(--card);font-size:20px;font-weight:700;box-shadow:0 1px 6px #0000000a}.combien button.on{background:var(--acc);color:#fff}
@@ -291,7 +291,7 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 .relue{position:absolute;top:6px;right:6px;z-index:2;display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:14px;font-size:13px;font-weight:700;background:#f08a24;color:#2b1500}.relue::before{content:"";position:absolute;inset:-8px -6px}.relue svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.relue.on{background:#16794f;color:#fff}.group .headcard .subject{padding-right:82px}
 .undo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:8px 12px;background:var(--soft);border-radius:8px;font-size:13px}.undo button{color:var(--acc);font-weight:700;white-space:nowrap}.undo.bas{position:absolute;left:20px;right:20px;bottom:8px;margin:0;z-index:4;padding:11px 14px;background:#1d1a33;color:#fff;box-shadow:0 4px 16px #0005}.undo.bas span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.undo.bas button{color:#c9c2ff}.group .headcard .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who-name{font-size:12.5px;font-weight:700;color:var(--ink);padding:2px 0;text-decoration:underline dotted;text-underline-offset:3px}
-.fixbox{background:var(--card);border-radius:8px;padding:12px;margin:12px 0;line-height:1.5}.fixbox mark{background:#ffe08a;color:#171410;border-radius:3px;padding:0 2px}.group .headcard{flex:1;min-width:0;margin:0;box-shadow:none;border-radius:0}
+.group .headcard{flex:1;min-width:0;margin:0;box-shadow:none;border-radius:0}
 .gbin{position:absolute;right:8px;bottom:3px;z-index:2;width:30px;height:30px;display:grid;place-items:center;color:var(--mut)}.gbin::before{content:"";position:absolute;inset:-2px -8px -4px -10px}.gbin .ic{width:18px;height:18px}.group .headcard .who,.group .headcard .meta{padding-right:38px}
 /* 3 déc. 2026 (demande) : deux petits boutons bleus, détachés du cadre de l'interview ; bleu clair quand leurs choix sont ouverts. */
 .trio button{background:var(--acc);color:#fff;border-radius:12px;padding:9px 4px;font-size:13px;letter-spacing:-.2px;font-weight:600}
@@ -317,19 +317,19 @@ button.brand{pointer-events:auto;background:none;border:0;padding:0;cursor:point
 /* 4 déc. 2026 (demandes) : crayon et retour en arrière, liste des interlocuteurs, passage ajouté, crayons de la fiche. */
 /* 8 déc. 2026 (demande, maquette taille-texte option A) : sur le Mac seulement, texte de l'interview à 14 px par défaut, et « A− » « A+ »
    à gauche de « Modifier » (14, 15, 17, 19 px) ; toujours 14 px à l'ouverture d'une interview (rien n'est gardé). L'iPhone ne change pas. */
-.droite #read .seg p,.droite #read .seg p.ici{font-size:var(--txt,14px);line-height:1.5}
+.droite #read .seg p{font-size:var(--txt,14px);line-height:1.5}
 .outils .aa{display:inline-flex;align-items:center;gap:2px;background:#fff;border-radius:999px;box-shadow:0 1px 3px #0002;padding:3px}
 .outils .aa button{width:auto;min-width:34px;height:30px;border-radius:999px;font:600 13px system-ui,sans-serif;color:var(--acc)}
 .outils .aa button+i+button{font-size:16px}.outils .aa button:disabled{opacity:.35;cursor:default}.outils .aa i{width:1px;height:18px;background:#0002}
 .dark .outils .aa{background:var(--carte,#2a2833)}
-.outils{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:6px 20px 0}.outils button{position:relative;width:34px;height:30px;display:grid;place-items:center;border-radius:9px;color:var(--mut)}.outils button::before{content:"";position:absolute;inset:-7px -5px}.outils svg,.cases .crayon,.liste svg{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.outils svg{width:19px;height:19px}.outils button.on{background:var(--acc);color:#fff}.outils button:disabled{opacity:.35;cursor:default}
-span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;line-height:1;vertical-align:-1px;color:var(--acc)}button.who-name{position:relative;text-decoration:none}button.who-name::before{content:"";position:absolute;inset:-16px -8px 0}.seg .body{position:relative}.seg p{cursor:auto}.modif .seg p{cursor:text}
-.liste{position:absolute;left:0;top:26px;z-index:6;width:min(100%,290px);padding:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #0004}.liste small{display:block;padding:8px 10px 2px;font-size:12.5px;color:var(--mut)}.liste>button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 10px;text-align:left;font-size:14.5px;border-radius:8px}.liste>button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.liste i{flex:none;width:14px;height:14px;border-radius:5px}.liste b{margin-left:auto;color:var(--acc)}.liste .act{color:var(--acc);font-weight:600;font-size:13.5px;border-top:1px solid var(--line);border-radius:0}.liste svg{flex:none;width:15px;height:15px}.champ{display:flex;gap:6px;padding:8px 6px;border-top:1px solid var(--line)}.champ input{flex:1;min-width:0;font-size:16px;padding:7px 9px;border:1px solid var(--acc);border-radius:8px;background:var(--bg);color:var(--ink)}.champ button{padding:0 11px;border-radius:8px;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
+.outils{flex:none;display:flex;justify-content:flex-end;gap:10px;padding:6px 20px 0}.outils button{position:relative;width:34px;height:30px;display:grid;place-items:center;border-radius:9px;color:var(--mut)}.outils button::before{content:"";position:absolute;inset:-7px -5px}.outils svg,.cases .crayon{fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.outils svg{width:19px;height:19px}.outils button.on{background:var(--acc);color:#fff}.outils button:disabled{opacity:.35;cursor:default}
+span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;line-height:1;vertical-align:-1px;color:var(--acc)}button.who-name{position:relative;text-decoration:none}button.who-name::before{content:"";position:absolute;inset:-16px -8px 0}.seg .body{position:relative}.seg p{cursor:auto}
+.champ{display:flex;gap:6px;padding:8px 6px;border-top:1px solid var(--line)}.champ input{flex:1;min-width:0;font-size:16px;padding:7px 9px;border:1px solid var(--acc);border-radius:8px;background:var(--bg);color:var(--ink)}.champ button{padding:0 11px;border-radius:8px;background:var(--acc);color:#fff;font-size:13px;font-weight:600}
 /* 9 déc. 2026 (demande) : « Échanger avec … à partir d’ici » va à la ligne plutôt que d’être coupé ; entre deux de ces boutons, pas de trait. */
-.liste .inv span{white-space:normal}.liste .inv+.inv{border-top:0}
+
 /* 10 déc. 2026 (demande) : le « ＋ » (ajouter un interlocuteur) à droite du dernier nom */
-.liste .dernier{display:flex;align-items:center;gap:6px}.liste .dernier>button[data-act=assign]{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:42px;padding:6px 10px;text-align:left;font-size:14.5px;border-radius:8px}.liste .dernier>button[data-act=assign] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.liste .plus{flex:none;width:42px;height:42px;border-radius:8px;color:var(--acc);font-size:20px;font-weight:600}
-.ici:empty::before{content:"Écrire ce qui a été dit";color:var(--mut)}
+
+
 .cases button{position:relative}.cases .crayon{position:absolute;top:10px;right:10px;width:15px;height:15px;margin:0;color:var(--mut)}.cases span{min-height:17px}.casebox .field{padding:14px}.casebox .field input{padding:0;font-size:16px}.casebox .lib{padding:12px}.casebox .lib button.on{outline:2px solid var(--acc);outline-offset:2px}.casebox .lib{gap:9px}
 .scroll.bas{display:flex;flex-direction:column;padding-bottom:12px}.scroll.bas>*{flex:none}.scroll.bas>.pied{margin-top:auto}
 @media (max-height:740px){.scroll.bas{padding-bottom:8px}.bas .fiche{margin:8px 0 10px}.bas .cases button{padding:8px 10px}.bas .cases svg:not(.crayon){width:26px;height:26px}.bas .cases b{margin-top:2px}.bas .casebox .lib{padding:8px 12px}.bas .pied .btn{padding:11px 15px}.bas .pied .btn+.btn{margin-top:8px!important}.bas .player{padding-top:6px;padding-bottom:6px;margin-top:8px}}
@@ -348,8 +348,8 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .group .headrow{min-height:90px}.relue::before{inset:-6px -6px -10px -8px}.gbin{right:0;bottom:0;width:44px;height:44px}.gbin::before{content:none}.group .headcard .who,.group .headcard .meta{padding-right:40px}
 .outils{gap:2px;padding:3px 14px 0}.outils button{flex:none;width:60px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;line-height:1.2}.outils button::before{content:none}.outils svg{width:33px;height:23px;padding:2px 7px;border-radius:8px}.outils button.on{background:none;color:var(--acc)}.outils button.on svg{background:var(--accf);color:#fff}
 .trouve{display:flex;align-items:center;margin-right:auto;font-size:12px;color:var(--mut)}.trouve[hidden]{display:none}.outils .trouve button{width:44px;font-size:22px;color:var(--acc)}.trouve b{min-width:30px;text-align:center;white-space:nowrap}
-.modif .seg .av::before{height:44px}.modif button.who-name{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0}.modif button.who-name::before{inset:-4px 0 0}.modif .seg p{margin-top:5px}.modif .seg .av{margin-top:4px}.liste{top:38px}.liste>button,.liste .dernier>button[data-act=assign]{min-height:44px}.liste .plus{height:44px}.champ button{min-height:44px}
-.deplacer button{min-height:44px}.modif .deplacer{min-height:44px;margin-top:4px}.tete .chips button{min-height:44px}.player.real input{height:44px}.sheet .textlink{min-height:44px;padding:0 12px}
+.champ button{min-height:44px}
+.tete .chips button{min-height:44px}.player.real input{height:44px}.sheet .textlink{min-height:44px;padding:0 12px}
 /* 8 déc. 2026 (demande, maquette E) : toutes les 10 min, le « 1 » rebondit 3 fois ; au 3e rebond, « Nouvelle version » sort du rond, au-dessus de
    Réglages, reste 30 s, puis y rentre. Le rond reste. Jamais pendant un enregistrement, une transcription ou une copie (moteur/ecrans.js, Rappel). */
 .tabs{position:relative}.tabs .saute .pastille{animation:majRebond 1.8s ease 1,majGonfle 5s ease 1.15s 1}
@@ -371,7 +371,7 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 .tete .player.real{border-radius:6px;margin:12px 0 0;padding:10px 12px}.group .headcard .who,.group .headcard .meta{padding-right:0}
 .pied.fixe{flex:none;padding:10px 20px 12px}.pied.fixe .btn{padding:13px}.pied .btn.copier{margin-top:12px}.pied.fixe .btn+.btn,.pied.fixe p+.btn{margin-top:8px}
 .outils{position:absolute;top:2px;right:20px;z-index:4;height:44px;padding:0;gap:2px;align-items:center}.outils button,.outils button.on{width:auto;min-width:44px;height:44px;padding:0 7px;flex-direction:row;gap:5px;font-size:13.5px;font-weight:600;color:var(--acc);white-space:nowrap}.outils button:last-child{padding-right:0}.outils svg{width:17px;height:17px;padding:0;border-radius:0}.outils button[data-act=reculer] svg{width:20px;height:20px}
-.chap{height:44px;line-height:43px;padding:0 100px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.modif .chap{padding-right:222px}.reader>#read{padding-top:0}.up.top{top:54px}.trouve{flex:none;margin:0 20px;justify-content:flex-end}.trouve button{width:44px;height:44px;font-size:22px;color:var(--acc)}
+.chap{height:44px;line-height:43px;padding:0 100px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.reader>#read{padding-top:0}.up.top{top:54px}.trouve{flex:none;margin:0 20px;justify-content:flex-end}.trouve button{width:44px;height:44px;font-size:22px;color:var(--acc)}
 /* Écran d'enregistrement : message, temps et barres à égale distance ; légendes des trois boutons sur une même ligne. */
 .recmid{position:relative;justify-content:space-evenly;gap:0}.recmid>.meter{flex:0 1 90px}.avion.encours>.etatrec{visibility:visible}.etatrec{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px}.etatrec p{margin:0}.etatrec p:empty{display:none}
 .ouvremicro{position:absolute;left:24px;right:24px;bottom:0;margin:0}.ctl{align-items:flex-start;padding-top:20px}.ctl button{gap:16px}.ctl button:not(.main) span{margin:21px 0}
@@ -389,14 +389,14 @@ span.who-name{text-decoration:none}.who-name i{font-style:normal;font-size:17px;
 @media (min-height:741px) and (max-height:790px){.bas .player.real.ecoute{padding-top:6px;padding-bottom:6px;margin-bottom:8px}.scroll.bas>.consigne{margin-top:8px}.scroll.bas>.fiche{margin-top:8px}}
 @media (max-width:359px){.player.real.relire{padding-left:6px;padding-right:6px;column-gap:8px}.player.real.relire .sousbarre{gap:4px}.player.real.relire #pos,.player.real.relire .lib-ecoute{font-size:11.5px}}   /* 8 déc. 2026 (relecture) : tout lecteur, pas seulement celui d'après l'enregistrement */
 /* 5 déc. 2026 (demandes) : « Modifier » seul en haut (surligné pendant la modification) ; les outils de modification dans une rangée en bas. */
-.modif .chap{padding-right:132px}.outils button.on,.outils button.on:last-child{background:none;padding:0 10px;margin-right:-10px;isolation:isolate}.outils button.on::after{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:10px;background:var(--soft)}.outils button.on svg{background:none;color:currentColor}
-.barremodif{flex:none;padding:4px 10px 6px;border-top:1px solid var(--line);background:var(--bg)}.barremodif .rang{display:flex;align-items:center;justify-content:space-between;gap:2px}
-.barremodif button{min-height:44px;padding:0 6px;font-size:13.5px;font-weight:600;line-height:1.15;color:var(--acc);text-align:center;border-radius:10px}.barremodif button:disabled{opacity:.4;cursor:default}
-/* 5 déc. 2026 (demande) : « Annuler » devient une flèche de retour en arrière */.barremodif .recul{flex:none;width:48px;padding:0}.barremodif .recul svg{display:block;width:26px;height:26px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.300;stroke-linecap:round;stroke-linejoin:round}
-.barremodif button[aria-pressed=true]{background:var(--soft)}.barremodif .fini{background:var(--accf);color:#fff;padding:0 10px}.barremodif p{margin:4px 6px 2px;font-size:13.5px;line-height:1.35}
-.chap.neuf{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-weight:400}.chap.neuf input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid var(--acc);border-radius:8px;background:var(--card);color:var(--ink);font-size:15px}.chap.neuf button{flex:none;min-width:44px;height:44px;font-weight:700;color:var(--acc);font-size:14px}
+.outils button.on,.outils button.on:last-child{background:none;padding:0 10px;margin-right:-10px;isolation:isolate}.outils button.on::after{content:"";position:absolute;inset:6px 0;z-index:-1;border-radius:10px;background:var(--soft)}.outils button.on svg{background:none;color:currentColor}
+
+
+/* 5 déc. 2026 (demande) : « Annuler » devient une flèche de retour en arrière */
+
+
 /* 5 déc. 2026 (demande) : nom du chapitre en cours et flèches ▲ ▼, tout à gauche de la ligne de « Modifier », par-dessus le titre collé en haut. Hors des flèches, un appui traverse jusqu’à ce titre (en modification : renommer le chapitre en cours). */
-.chnav{position:absolute;top:2px;left:20px;right:118px;z-index:4;height:43px;display:flex;align-items:center;background:var(--bg);pointer-events:none}.modif .chnav{right:140px}.droite .chnav{right:212px}.droite .modif .chnav{right:234px}   /* 8 déc. 2026 (relecture) : la ligne des chapitres ne cache plus « A− A+ » */
+.chnav{position:absolute;top:2px;left:20px;right:118px;z-index:4;height:43px;display:flex;align-items:center;background:var(--bg);pointer-events:none}.droite .chnav{right:212px}   /* 8 déc. 2026 (relecture) : la ligne des chapitres ne cache plus « A− A+ » */
 .chnom{flex:0 1 auto;min-width:0;margin-right:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;font-weight:600;color:var(--ink)}.chnom.mut{font-weight:400;color:var(--mut)}
 .chnav button{flex:none;pointer-events:auto;width:38px;height:44px;display:grid;place-items:center;font-size:12px;line-height:1;color:var(--acc)}.chnav button:disabled{opacity:.3;cursor:default}
 /* 5 déc. 2026 (demandes) : le ✓ vert à droite de « Supprimer », d'« Options » et de « Revenir en arrière » ; il ne change jamais de place. */
@@ -460,6 +460,104 @@ body.bureau{padding:0;background:var(--bg)}body.bureau #stage{display:block;min-
 body.dark .qpm{color:var(--rec)}.qpm{font-size:12.5px;color:#b5483a;text-align:center;margin:5px 0 0}.qpm:empty{display:none}
 .presse{padding:4px 0 0}.presse .pjl{font-size:13px;color:var(--mut);margin:6px 0 4px}.presse .pjl button{color:var(--acc);font-weight:600;background:none;border:0;padding:0 4px;font-size:13px;min-height:44px}
 .presse .pq{font-weight:700;line-height:1.45;margin:18px 0 10px}.presse .pr{line-height:1.5;margin:0 0 10px}.presse .pr b{font-weight:700}.presse .chap{margin-top:12px}.presse .tr{color:var(--mut)}
+/* ===== P16 · SOCLE COMMUN (11 déc. 2026, maquette P16 validée) : charte de P16, valeurs exactes. Tous les rouges dépendent de --rouge. ===== */
+:root{--rouge:#B0432B;--rouge-presse:color-mix(in srgb,var(--rouge) 85%,#000);--rouge-doux:color-mix(in srgb,var(--rouge) 14%,#fff);--rouge-ombre:color-mix(in srgb,var(--rouge) 28%,transparent);
+ --logo:#c8102e;--sage:#2C6A4D;--sage-soft:#E2EFE7;--gold:#9A6A12;--gold-soft:#F8EDD3;--v1:#3D5A80;--v1-soft:#E3EAF4;
+ --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;--serif:"New York",ui-serif,Georgia,"Times New Roman",serif;
+ --page:#E9E3DB;--bg:#FBF7F1;--card:#fff;--ink:#221C18;--mut:#655850;--line:#EADFD3;--acc:var(--rouge);--accf:var(--rouge);--soft:var(--rouge-doux);--rec:var(--rouge);--recf:var(--rouge);--ok:var(--sage);--warn:var(--gold);
+ --papier:#FBF7F1;--encre:#221C18;--encre2:#655850;--kicker:var(--rouge);--droite:#FDFBF8}
+body.dark{--acc:#d9785f;--accf:#c45f45;--rec:#e07a62;--soft:#3a2620;--droite:var(--bg)}
+body{font-family:var(--ui)}
+.btn{border-radius:16px;font-weight:650;box-shadow:0 6px 16px var(--rouge-ombre)}.btn:active{background:var(--rouge-presse)}
+.btn.soft{background:var(--card);color:var(--ink)!important;box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn:disabled{opacity:.45;box-shadow:none}
+.round{background:var(--card)}
+.tabs{padding:6px 12px 18px;box-shadow:0 -1px 10px rgba(80,50,20,.06)}.bureau .tabs{padding:10px 12px 24px}
+.tabs button{line-height:16px}.tabs button.on{color:var(--rouge);font-weight:600}.tabs .pastille{background:var(--rouge)}.bullemaj{background:var(--rouge)}
+.bureau>.droite{background:var(--droite)}.bureau>.droite .phone{background:var(--droite)}
+body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:var(--bg)}   /* P16 : la liste sur le même papier clair (#FBF7F1) que le reste */
+/* ===== P16 · A : écran d’enregistrement (fond brun, rouge de la charte, test du son au-dessus, Pause et Sauvegarder centrés) ===== */
+.rec{background:#1F1814}.rec .mut{color:#CBB9AF}.phone.rec .round{background:rgba(255,255,255,.10);color:#fff;box-shadow:none}
+.meter i{background:var(--rouge)}
+.ctl{justify-content:center;align-items:flex-start;gap:24px;padding-top:0}
+.ctl button{width:104px;gap:12px;font-size:12px;line-height:20px;color:#E9D9D2}
+.ctl .main span{background:var(--rouge);box-shadow:0 0 0 10px color-mix(in srgb,var(--rouge) 22%,transparent),0 10px 26px rgba(0,0,0,.35)}
+.ctl .sauve{width:76px;padding-top:21px;gap:33px;font-weight:700;color:#BFE3CF}.ctl .sauve span{background:var(--sage);box-shadow:0 0 0 6px rgba(44,106,77,.25)}
+.testson{padding:0 24px 6px}.testson .textlink{font-size:14px;font-weight:600;color:#EDE4DE;text-decoration:underline;text-underline-offset:3px}
+.avion h2,.titrerec{color:#fff}
+/* ===== P16 · A : « Prêt pour la transcription » (moteur/p16.js), valeurs de la maquette P16 ===== */
+.p16apres{display:flex;flex-direction:column;padding:0 20px 0}.p16apres>*{flex:none}
+.p16apres .ressort{flex:1 1 0;min-height:14px;max-height:72px}.p16apres .ressort.bas{max-height:16px;min-height:10px}
+.p16apres .pagetitre{font:700 25px/1.2 var(--serif);letter-spacing:-.4px;white-space:nowrap;margin:6px 0 0;color:var(--ink)}
+.p16apres .pagetitre.generer{white-space:normal;margin:0 0 9px}
+.p16apres .compact{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;margin:13px 0 0;padding:12px 14px;background:var(--card);border-radius:4px;box-shadow:0 1px 6px rgba(60,35,15,.10)}
+.illu{position:absolute;inset:0;display:grid;place-items:center;background:#F3ECE3}
+.illu .page{width:40px;height:50px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px var(--line),2px 3px 0 -1px #f1e8dd,4px 6px 0 -2px #e6dace;padding:7px 6px;display:flex;flex-direction:column;gap:4px}
+.illu .page i{display:block;height:3px;border-radius:2px;background:#e3d7c9}.illu .page i:first-child{background:var(--rouge);width:70%;height:4px}
+.compact .illuc{position:relative;flex:none;width:52px;height:72px;border-radius:8px;overflow:hidden;align-self:center}.compact .illuc .illu .page{width:38px;height:48px}
+.compact .nomonde{flex:1;min-width:0;display:flex;flex-direction:column}.compact .nomligne{display:flex;align-items:center;gap:8px}
+.compact .crayon{color:var(--mut);flex:none}
+.compact input{flex:1;min-width:0;height:40px;border:0;border-bottom:1.5px dashed var(--line);background:none;font-size:15px;font-weight:650;outline:0;padding:0 2px;color:var(--ink)}.compact input:focus{border-bottom-color:var(--rouge)}
+.compact .onde{display:block;width:100%;height:24px;margin-top:6px;fill:#B9A99A}
+.what.obtenir{display:flex;flex-direction:column;gap:10px;margin:4px 0 6px}
+.what.obtenir div{display:flex;gap:12px;align-items:flex-start;font-size:16px;line-height:1.35;color:var(--ink)}
+.what.obtenir .ico{flex:none;color:var(--rouge);width:22px;height:22px;margin-top:1px}
+.p16apres .q3{font-size:14px;font-weight:600;color:var(--ink);margin:10px 0 0}
+.p16combien{display:flex;gap:6px;margin:8px 0 16px}
+.p16combien button{flex:none;height:30px;min-height:30px;min-width:44px;padding:0 10px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-size:14px;font-weight:700;color:var(--ink)}
+.p16combien button.on{background:var(--ink);color:#fff;box-shadow:none}.p16combien{display:flex}
+.p16pied{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 20px 22px}
+.p16pied .btn{min-height:47px;border-radius:16px;font-size:16px;padding:0 12px;white-space:nowrap}
+.p16pied .plusrang{display:flex;gap:8px}.p16pied .plusrang .btn.soft{flex:1}
+.more{width:52px;min-height:47px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);display:grid;place-items:center;flex:none;color:var(--ink)}
+.msgnb{position:absolute;left:20px;right:20px;bottom:calc(100% + 2px);margin:0;text-align:center;font-size:13.5px;line-height:1.35;padding:8px 12px;border-radius:12px;background:var(--ink);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18);animation:p16fondu .2s ease}
+@keyframes p16fondu{from{opacity:0}}
+/* La fenêtre « ⋯ » des modèles : accordéon, hauteur selon le contenu (iPhone : feuille du bas ; Mac : fenêtre centrée de 480 px) */
+.p16sheet>div{background:#F4F1EE;padding:10px 16px 30px}
+.acc{display:flex;flex-direction:column;gap:10px}
+.acc-tete{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:10px 16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left;color:var(--ink)}
+.acc-tete b{display:block;font-size:16px}.acc-tete small{display:block;font-size:13.5px;color:var(--mut);margin-top:2px}
+.acc-tete .chev{font-size:22px;color:var(--mut);transition:transform .15s}.acc-tete.ouvert .chev{transform:rotate(90deg)}
+.acc .alt{margin:-4px 0 0;border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);overflow:hidden}
+.acc .alt .row{display:flex;gap:12px;padding:14px 16px;border-top:1px solid var(--line);border-bottom:0;width:100%;text-align:left;align-items:flex-start;justify-content:flex-start}
+.acc .alt .row:first-child{border-top:0}.acc .alt .row b{font-size:16px;display:inline}.acc .alt .row .d{font-size:14px;color:var(--mut);line-height:1.38;display:block;margin-top:3px}
+.acc .alt .row.sel{background:#FFFBF7}
+.radio{width:24px;height:24px;border-radius:12px;border:2px solid #cbbcae;flex:none;margin-top:1px;display:flex;align-items:center;justify-content:center}
+.row.sel .radio{border-color:var(--rouge)}.row.sel .radio::after{content:"";width:12px;height:12px;border-radius:6px;background:var(--rouge)}
+.pourquoi{display:block;margin-top:6px;font-size:13.5px;line-height:1.35;color:var(--sage);font-weight:600}
+.p16sheet .btn{min-height:56px;font-size:18px;border-radius:18px}
+.bureau .droite .sheet.p16sheet{align-items:flex-start;justify-content:center;background:rgba(30,20,15,.35)}
+.bureau .droite .sheet.p16sheet>div{width:480px;max-width:calc(100% - 40px);margin:90px auto 0;border-radius:22px;padding:22px 22px 20px;max-height:calc(100% - 120px);box-shadow:0 30px 80px rgba(40,25,15,.35)}
+.bureau .droite .sheet.p16sheet .grab{display:none}
+/* L’attente (P16) */
+.p16tete{flex:none;padding:0 20px}.p16tete .headcard{min-height:90px}.p16tete .headcard .pic{position:relative;width:86px;min-height:90px}
+.p16attente{padding-top:0}.p16attente .p16etat{padding:18px 18px 16px;margin-top:14px;border-radius:16px}
+.p16attente .etat{font:700 26px/1.2 var(--serif);margin:6px 0 4px}
+.p16attente .steps{margin:12px 0 14px;padding:6px 0}
+.p16attente .step{display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line);font-size:17px}.p16attente .step:first-child{border-top:0}
+.p16attente .dot{width:32px;height:32px;border-radius:16px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid #d8cabb;color:var(--mut);font-weight:700;font-size:15px;margin:0}
+.p16attente .step.done .dot{background:var(--sage);border-color:var(--sage);color:#fff}.p16attente .step.now .dot{border-color:var(--rouge);background:var(--rouge);color:#fff}
+.p16attente .step b{font-weight:600}.p16attente .step:not(.done):not(.now) b{color:var(--mut)}
+.p16attente .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0 8px}.p16attente .bar i{display:block;height:100%;background:var(--rouge);border-radius:4px;transition:width .3s}
+.p16attente p.small{font-size:14px;line-height:1.4;margin:4px 0 0}
+.p16arret{margin-top:6px;min-height:48px}
+/* « Via mon ordinateur » : bientôt (décision du 11 déc.) ; aussi dans les anciens choix de l’app s’ils s’affichent */
+.row.bientot,[data-act="where"][data-v="computer"],[data-act="where"][data-v="local"],[data-act="model"][data-v="computer"],[data-act="model"][data-v="local"]{opacity:.5;cursor:default}
+.bientot-tag,[data-act="where"][data-v="computer"] b::after,[data-act="where"][data-v="local"] b::after,[data-act="model"][data-v="computer"] b::after,[data-act="model"][data-v="local"] b::after{content:"bientôt";display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--line);color:var(--mut);font-size:12px;font-weight:700;vertical-align:2px}
+/* ---- P16 · AGENT B : Interviews (liste), Réglages, colonne de gauche du Mac (11 déc. 2026, maquette P16 validée) ---- */
+.mag.rows .txt{padding:8px 12px 8px 11px}.news .mag.rows .story .subject,.news .mag.rows .story .who{padding-right:24px}.news .mag.rows .who,.news .mag.rows .meta{line-height:normal}#list .card label.row{line-height:normal}
+.mag.rows .story .meta{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}.mag.rows .story .meta .d{overflow:hidden;text-overflow:ellipsis}
+.mag.rows .story .meta .tag.petit{position:static;margin-left:auto;flex:none;font-size:9px;font-weight:700;padding:1px 5px;line-height:14px;letter-spacing:0;border-radius:10px;text-transform:none}
+.tag.state.fine.petit{background:var(--sage,var(--ok));color:#fff}
+.mag.rows .txt .nuage{right:9px;top:9px;color:var(--rouge,#b0460c);background:none}.mag.rows .txt .nuage.ok{color:var(--sage,var(--ok))}
+.story.glisse .nuage,.story.assez .nuage{opacity:0}
+.story .pic .illu{position:absolute;inset:0;display:grid;place-items:center;background:#F3ECE3}
+.illu .page{width:40px;height:50px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px var(--line),2px 3px 0 -1px #f1e8dd,4px 6px 0 -2px #e6dace;padding:7px 6px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box}
+.illu .page i{display:block;height:3px;border-radius:2px;background:#e3d7c9}.illu .page i:first-child{background:var(--rouge,#b0460c);width:70%;height:4px}
+.story.souris{user-select:none;-webkit-user-select:none}
+.paper .enter.rec{gap:8px;padding:10px 20px;border:2px solid var(--rouge,#c8102e);border-radius:12px;background:var(--rouge,#c8102e);color:#fff;font:700 13px/1 var(--ui,-apple-system,sans-serif);box-shadow:0 4px 12px var(--rouge-ombre,#c8102e44)}.paper .enter.rec:active{background:var(--rouge-presse,var(--rouge))}
+#gone-all .undo{margin:0;padding:12px 14px;background:none;border-radius:0;font-size:15px;border-top:1px solid var(--line)}#gone-all .undo:first-of-type{border-top:0}
+#gone-all .undo b{font-weight:700}#gone-all .undo .reste{display:block;color:var(--mut);font-size:14px}#gone-all .undo button{color:var(--rouge,var(--acc));font-weight:650}
 </style>
 </head>
 <body>
@@ -475,7 +573,7 @@ const ic = {grid:I('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),rows:I(
  lock:I('M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3'), trash:I('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6'),eye:I('M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),down:I('M6 9l6 6 6-6'),
  star:I('M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.600 9z')}
 const MARK_BARS = '<rect x="77" y="211" width="26" height="90" rx="13"/><rect x="117" y="161" width="26" height="190" rx="13"/><rect x="157" y="121" width="26" height="270" rx="13"/><rect x="197" y="181" width="26" height="150" rx="13"/><rect x="237" y="141" width="26" height="230" rx="13"/>', MARK_LINES = 'M300 176h142M300 229h142M300 282h142M300 335h80'
-const mark = size => `<svg class="mark" width="${size}" height="${Math.round(size*.72)}" viewBox="62 108 394 296" aria-hidden="true"><g fill="#c8102e">${MARK_BARS}</g><path d="${MARK_LINES}" stroke="currentColor" stroke-width="22" fill="none"/></svg>`
+const mark = size => `<svg class="mark" width="${size}" height="${Math.round(size*.72)}" viewBox="62 108 394 296" aria-hidden="true"><g style="fill:var(--rouge,#B0432B)">${MARK_BARS}</g><path d="${MARK_LINES}" stroke="currentColor" stroke-width="22" fill="none"/></svg>`
 // Image par défaut d'une interview : le même dessin, sans aucun texte, en quatre jeux de couleurs.
 const illus = seed => { const [bg, bars, lines] = [['#f6f1e4','#c8102e','#171410'],['#171410','#c8102e','#f6f1e4'],['#c8102e','#ffffff','#ffffff'],['#e6dfcd','#171410','#c8102e']][Math.abs(Math.floor(+seed||0))%4]
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 220"><rect width="330" height="220" fill="${bg}"/><g transform="translate(88 28) scale(.3)"><g fill="${bars}">${MARK_BARS}</g><path d="${MARK_LINES}" stroke="${lines}" stroke-width="22" fill="none"/></g></svg>`) }
@@ -490,7 +588,7 @@ const ART = {
  empty:`<svg width="190" height="130" viewBox="0 0 190 130" style="margin:auto"><ellipse cx="95" cy="70" rx="85" ry="55" fill="var(--soft)"/><circle cx="85" cy="60" r="28" fill="var(--card)" stroke="var(--acc)" stroke-width="6"/><path d="M106 82l26 26" stroke="var(--acc)" stroke-width="8" stroke-linecap="round"/><path d="M75 62q10-9 20 0" stroke="var(--ink)" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
  work:`<svg width="220" height="160" viewBox="0 0 220 160" style="margin:auto"><ellipse cx="110" cy="85" rx="100" ry="68" fill="var(--soft)"/><g stroke="var(--rec)" stroke-width="6" stroke-linecap="round"><path d="M35 70v30M48 55v60M61 72v26"/></g><path d="M78 85h24M94 76l10 9-10 9" stroke="var(--ink)" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="118" y="40" width="70" height="90" rx="10" fill="var(--card)"/><path d="M130 60h44M130 74h36M130 88h44M130 102h28" stroke="var(--acc)" stroke-width="5" stroke-linecap="round"/></svg>`,
  safe:`<svg width="150" height="120" viewBox="0 0 150 120" style="margin:auto"><ellipse cx="75" cy="64" rx="68" ry="52" fill="var(--soft)"/><path d="M75 15l36 13v28c0 26-17 40-36 48-19-8-36-22-36-48V28z" fill="var(--acc)"/><path d="M59 59l12 12 22-24" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
-// [nom, sujet, lieu, quand, durée, mois, état, langue, favori]
+// [nom, sujet, lieu, quand, durée, mois, état, langue, favori (plus utilisé depuis le 11 déc. 2026 : toujours ignoré)]
 const DATA = [
  ['Marie Durand','Rénovation du quartier de la gare','Lyon','Auj. 10:20','48 min','Novembre 2026','prête','FR',1],
  ['James Carter','Qualité de l’air en ville','Visio','Hier','32 min','Novembre 2026','à relire','EN',0],
@@ -634,11 +732,20 @@ const COL = ['#d9d4fb','#ffd9d2','#cdeedd','#ffe7b8','#cfe6fb','#f5d5ee']
 const nav = (go,right='') => `<div class="nav"><button class="round" data-go="${go}" aria-label="Retour">${ic.back}</button>${right||'<span></span>'}</div>`
 // 3 déc. 2026 (demande) : majuscule et couleur. Orange sombre : à transcrire ; orange clair : transcrite, pas relue ; vert : relue.
 const STATE = {'suite à transcrire':['Suite à transcrire','todo'],'à transcrire':['À transcrire','todo'],'à compléter':['À compléter','todo'],'en cours':['En cours','todo'],'à relire':['À relire','read'],'prête':['✓ Relue','fine']}
+// 11 déc. 2026 (P16, validée) : dans la liste, une seule petite étiquette à droite de la date : « ✓ Résumé prêt » quand le résumé existe
+// (rec.ai.resume, moteur/resume.js) ; pendant une transcription, « Transcription… ». Plus de « Relue » / « À relire » dans la liste.
+const aResume = d => !!(d.rec&&d.rec.ai&&d.rec.ai.resume&&d.rec.ai.resume.text)
+const etatPetit = d => { const J=window.Reel&&Reel.job; return J&&J.kind=='transcribe'&&d.rec&&J.id===d.rec.id?'<span class="tag state todo petit">Transcription…</span>':aResume(d)?'<span class="tag state fine petit">✓ Résumé prêt</span>':'' }
+// 11 déc. 2026 (P16, illustration de P5) : une petite page de texte tant que l'interview n'a pas de texte ; ensuite sa photo (règle de l'app).
+const ILLU = '<span class="illu" aria-hidden="true"><span class="page"><i></i><i></i><i></i><i></i></span></span>'
+const vignette = d => d.rec&&!d.rec.segs.length ? ILLU : `<img src="${esc(d[9])}" alt="">`
 const pill = d => { const J=window.Reel&&Reel.job, [t,c]=J&&J.kind=='transcribe'&&d.rec&&J.id===d.rec.id?['Transcription…','todo']:STATE[d[6]]||[d[6],'todo']; return `<span class="tag state ${c}">${t}</span>` }
 // Nuage barré : pas de copie à jour hors de l'appli ; le trait disparaît dès qu'une copie est envoyée (Sauve.status).
 // 3 déc. 2026 (demande) : les démonstrations ont aussi leur nuage, barré ou non, tiré d'après leur titre : toujours le même d'une fois à l'autre.
-const cloud = d => { const s=d.rec?(typeof Sauve=='object'?Sauve.mark4(d.rec):''):[...d[1]].reduce((n,c)=>(n*31+c.charCodeAt(0))%9973,7)%2?'ok':'none'; if(!s) return ''
-  const say=(x=>typeof PHONE=='boolean'&&!PHONE&&typeof enLogiciel=='function'?enLogiciel(x):x)(s=='ok'?'Copie envoyée hors de l’appli':s=='changed'?'Modifiée depuis la dernière copie':'Pas encore de copie hors de l’appli')   // info-bulle : « logiciel » sur le Mac (relecture 8 déc.)
+// 11 déc. 2026 (P16, validée) : nuage normal dès qu'un Word (rec.wordBases) ou un fichier d'interview (rec.backup) est sorti de l'appli ; barré avant.
+const sorti = rec => !!(rec&&(rec.backup||rec.wordBases))
+const cloud = d => { const s=d.rec?(sorti(d.rec)?'ok':'none'):[...d[1]].reduce((n,c)=>(n*31+c.charCodeAt(0))%9973,7)%2?'ok':'none'
+  const say=(x=>typeof PHONE=='boolean'&&!PHONE&&typeof enLogiciel=='function'?enLogiciel(x):x)(s=='ok'?'Copie envoyée hors de l’appli':'Pas encore de copie hors de l’appli')   // info-bulle : « logiciel » sur le Mac (relecture 8 déc.)
   return `<span class="nuage ${s=='ok'?'ok':''}" role="img" aria-label="${say}" title="${say}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5h10a4.2 4.2 0 0 0 .7-8.3A6 6 0 0 0 6.2 11.6 3.5 3.5 0 0 0 7 18.5z"/>${s=='ok'?'':'<path class="halo" d="M4 3.5l16 17.5"/><path d="M4 3.5l16 17.5"/>'}</svg></span>` }
 function excerpt(d,lines){
   const q=norm(S.q.trim()); if(!q||norm(d.slice(0,6).join(' ')).includes(q)) return ''
@@ -678,7 +785,7 @@ try{ Object.keys(localStorage).filter(k=>k.startsWith('face:')).forEach(k=>local
 // En lignes par défaut (3 déc. 2026) ; nouveau nom de réglage, pour que ce défaut vaille aussi pour qui avait l'ancien.
 // 8 déc. 2026, soir (demande) : le dernier choix (carrés ou lignes) est gardé pour toujours, même appli fermée. La toute première fois :
 // en carrés sur le Mac, en lignes sur l'iPhone (posé au premier dessin, quand PHONE est connu). Avant (3 déc.) : en lignes à chaque ouverture.
-S.view=(()=>{try{const v=localStorage.getItem('avh-vue');return v=='rows'||v=='grid'?v:null}catch(e){return null}})()
+S.view='rows'   // 11 déc. 2026 (P16, validée) : aucun filtre ni choix carrés / lignes : toujours en lignes, iPhone et Mac
 try{localStorage.removeItem('avh.vue')}catch(e){}
 const tabs = on => `<nav class="tabs" aria-label="Pages">${[['welcome',ic.house,'Accueil'],['home',ic.file,'Interviews'],['settings',ic.gear,'Réglages']].map(([go,d,t])=>`<button ${on==go?'class="on" aria-current="page"':''} data-go="${go}">${d}${t}${go==='settings'?pastilleMaj():''}</button>`).join('')}</nav>`
 // 7 déc. 2026 (demande) : un petit « 1 » rouge sur l'onglet Réglages quand une nouvelle version attend (bouton « Mettre à jour »).
@@ -689,38 +796,20 @@ const marked = (text,q) => { if(!q) return esc(text); const n=norm(text); let ou
   return out+esc(text.slice(from)) }
 // « Relue » est en haut à droite du cadre ; supprimer = le bouton du bas ; toucher le titre ou la photo ouvre les infos.
 // 5 déc. 2026 (demande) : plus de balayage sur ce cadre ; il ne sert que dans la liste des interviews.
-// 4 déc. 2026 (demande) : un seul « Annuler », celui de la dernière modification, posé en bas par-dessus le texte (il ne pousse rien) ; il
-// s'efface au bout de 5 secondes.
-// 4 déc. 2026 (demande) : jusqu'à 30 retours en arrière, par interview, tant que l'appli est ouverte. `memo()` avant chaque modification.
-const HISTO=new WeakMap(), histo=()=>HISTO.get(S.segs)||[]
-function memo(){ const l=histo(); l.push({segs:S.segs.map(g=>({...g})),names:[...S.names]}); if(l.length>30) l.shift(); HISTO.set(S.segs,l); const b=document.querySelector('[data-act="reculer"]'); if(b) b.disabled=false }
-const oublie=l=>HISTO.delete(l)   // le texte vient d'être refait par le moteur : les anciens états ne valent plus
-// Après l'écoute des voix : sauf ceux d'avant « Retranscrire » (`remplace`, moteur/ecrans.js), qui ramènent l'ancien texte en entier.
-const oublieVoix=l=>{ const h=HISTO.get(l)||[]; let n=h.length; while(n&&!h[n-1].rec) n--; h.length=n }
-function reculer(){ S.edit=S.qui=null; const u=histo().pop(); if(!u) return draw()
-  if(u.rec){ const r=DATA[S.cur].rec; if(Reel.job&&Reel.job.id===r.id&&Reel.job.kind=='voix') stopJob()   // l'ancien texte revient : les voix du nouveau ne s'écoutent plus
-    for(const k in u.rec) if(u.rec[k]===undefined) delete r[k]; else r[k]=u.rec[k] }
-  const L=S.segs, out=u.segs, n=Math.min(L.length,out.length), txt=g=>JSON.stringify({...g,fr:0}), pareil=(a,b)=>txt(a)===txt(b)
-  let a=0,b=0; while(a<n&&pareil(L[a],out[a])){ out[a]=L[a]; a++ } while(b<n-a&&pareil(L[L.length-1-b],out[out.length-1-b])){ out[out.length-1-b]=L[L.length-1-b]; b++ }
-  const v=premierVu(x=>out.includes(x)); if(v) touche=v
-  L.splice(0,L.length,...out); S.names.splice(0,S.names.length,...u.names); S.sel=null; draw()
-  // le passage remis est montré s'il est hors de l'écran
-  const e=a<L.length&&document.querySelector(`#read .seg[data-i="${a}"]`), r=document.getElementById('read').getBoundingClientRect(); if(e){ const q=e.getBoundingClientRect(); if(q.bottom<r.top+20||q.top>r.bottom-20) e.scrollIntoView({block:'center'}) }
-  if(window.Reel) Reel.sync(true) }
-const premierVu=ok=>{ const r=document.getElementById('read'); if(!r) return null; const y=r.getBoundingClientRect().top, e=[...r.querySelectorAll('.seg')].find(x=>x.getBoundingClientRect().bottom>y+60&&ok(S.segs[+x.dataset.i])); return e?S.segs[+e.dataset.i]:null }
-// 4 déc. 2026 (demande) : « Modifier » est sur la ligne du titre de chapitre, tout à droite, et n'a plus de rangée à lui. La ligne reste en haut
-// quand le texte défile. 5 déc. 2026 (demande) : pendant la modification, il reste là, surligné (le toucher termine aussi) ; les outils sont en bas (`barreModif`).
+// 11 déc. 2026 (décision) : plus aucune modification du texte, donc plus de retour en arrière (« Annuler »). Les moteurs (voix lointaines,
+// échange des voix) appellent encore memo() ; il ne fait plus rien.
+const memo=()=>{}
+// La ligne du titre de chapitre porte, à droite, la taille du texte (ordinateur). 11 déc. 2026 (décision) : plus de « Modifier ».
 const CRAYON='<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>'
 const TAILLES_TEXTE=[14,15,17,19]
 // 8 déc. 2026 (demande : « non ! je veux toujours 14 ») : rien n'est gardé ; chaque interview ouverte, et chaque ouverture de l'appli, repart à 14 px.
 const TT={i:0,cur:null}
 const tailleTexte=()=>{ if(TT.cur!==S.cur){ TT.cur=S.cur; TT.i=0 } const i=TT.i; document.documentElement.style.setProperty('--txt',TAILLES_TEXTE[i]+'px'); return i }
 const boutonsTaille=()=>{ if(PHONE||!BUREAU()) return ''; const i=tailleTexte(); return `<span class="aa" role="group" aria-label="Taille du texte"><button data-act="txtMoins" aria-label="Texte plus petit" ${i?'':'disabled'}>A−</button><i></i><button data-act="txtPlus" aria-label="Texte plus grand" ${i<TAILLES_TEXTE.length-1?'':'disabled'}>A+</button></span>` }
-const outils=()=>`<div class="outils">${boutonsTaille()}<button data-act="modif" class="${S.modif?'on':''}" aria-pressed="${!!S.modif}" aria-label="${S.modif?'Modification en cours. Toucher pour terminer':'Modifier le texte et les interlocuteurs'}"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg>Modifier</button></div>`
+const outils=()=>`<div class="outils">${boutonsTaille()}</div>`
 // 5 déc. 2026 (demande) : quand l'interview a des chapitres, sur la ligne de « Modifier », tout à gauche : le nom du chapitre en cours et deux
 // flèches ▲ ▼ pour passer au chapitre d'avant ou d'après. Sans chapitre, rien. Le chapitre en cours est le dernier titre passé en haut du texte.
-// Pendant qu'un nouveau chapitre se nomme (`S.chapNeuf`), la ligne s'efface pour laisser voir le champ.
-const chapNav=()=>S.chapNeuf||!S.segs.some(g=>g.ch)?'':`<div class="chnav" id="chnav"><span class="chnom" id="chnom"></span><button data-act="chapPrec" aria-label="Chapitre précédent">▲</button><button data-act="chapSuiv" aria-label="Chapitre suivant">▼</button></div>`
+const chapNav=()=>!S.segs.some(g=>g.ch)?'':`<div class="chnav" id="chnav"><span class="chnom" id="chnom"></span><button data-act="chapPrec" aria-label="Chapitre précédent">▲</button><button data-act="chapSuiv" aria-label="Chapitre suivant">▼</button></div>`
 // Hauteur, dans le texte, où commence le titre d'un chapitre (même s'il est collé en haut), par rapport au haut de la zone de texte.
 function hautChap(h,read){ const r=h.getBoundingClientRect(), z=r.height/Math.max(1,h.offsetHeight), nx=h.nextElementSibling
   return (nx?nx.getBoundingClientRect().top-r.height-parseFloat(getComputedStyle(h).marginBottom)*z:r.top)-read.getBoundingClientRect().top }
@@ -741,75 +830,8 @@ document.addEventListener('scroll',e=>{ if(e.target.id=='read') chapIci() },true
 // 8 déc. 2026 (relecture) : « touchez » sur l'iPhone, « cliquez sur » sur l'ordinateur, dans les phrases seulement (touchez/Touchez :
 // moteur/ecrans.js, chargé après cette page ; avant, ou s'il manque, « touchez »).
 const tchz = maj => typeof touchez=='string' ? (maj?Touchez:touchez) : (maj?'Touchez':'touchez')
-// 5 déc. 2026 (demande) : en bas de l'écran pendant la modification, au-dessus des onglets ; le texte défile au-dessus jusqu'au bout.
-const barreModif=()=>{ const vide=!S.segs.length
-  return `<div class="barremodif" role="toolbar" aria-label="Outils de modification">${S.pose?`<p role="status">${tchz(1)} le passage où commence le nouveau chapitre.</p>`:''}<div class="rang"><button data-act="poseChap" aria-pressed="${!!S.pose}" ${vide?'disabled':''}>Ajouter des chapitres</button><button data-act="fixOpen" ${vide?'disabled':''} aria-label="Remplacer un mot partout">Remplacer un mot partout</button><button class="recul" data-act="reculer" ${histo().length?'':'disabled'} aria-label="Annuler la dernière modification" title="Annuler la dernière modification"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button><button class="fini" data-act="modifFin" aria-label="J’ai terminé les modifications">J’ai terminé</button></div></div>` }
-// 5 déc. 2026 (demande) : un chapitre ajouté au passage touché ; son nom se tape sur place (`S.chapNeuf`). Laissé vide, rien n'est ajouté.
-function nommeChap(){ const g=S.chapNeuf; if(!g) return; const c=document.getElementById('chneuf'), v=c?c.value.trim():''; S.chapNeuf=null
-  if(v&&S.segs.includes(g)){ memo(); g.ch=v; if(window.Reel) Reel.sync(true) } }
 const trouve=()=>`<span class="trouve" ${S.find.trim()?'':'hidden'}><button data-act="prev" aria-label="Résultat précédent">‹</button><b id="count" role="status"></b><button data-act="next" aria-label="Résultat suivant">›</button></span>`
-// La liste des interlocuteurs, sous le nom touché. « Interlocuteur 3 » n'y est pas quand on a répondu que deux personnes parlaient (sauf s'il sert).
-const enTrop=(n,i)=>{ const r=DATA[S.cur].rec; return !!(r&&r.combien)&&i>=r.combien&&/^Interlocuteur \d+$/.test(n)&&!S.segs.some(g=>g.s===i) }
-// 9 déc. 2026 (demande) : « ⇄ Inverser les voix à partir d’ici », sous les noms : la même action que le cadre « Les voix ont pu s’inverser ici »
-// (swapVoices, moteur/ecrans.js), à partir du passage touché. Deux voix : un seul bouton ; trois ou plus : un bouton par autre voix
-// (« ⇄ Échanger avec Marie à partir d’ici »), cachés pendant qu’un nom se tape (la liste ne grandit pas). Seules comptent les voix qui parlent dans le texte : un passage écarté (g.hors) n'en ajoute pas.
-const inverseIci=g=>{ const i=S.segs.indexOf(g), autres=[...new Set(S.segs.filter(x=>!x.hors).map(x=>x.s))].filter(s=>s!==g.s&&S.names[s]!==undefined).sort((a,b)=>a-b)
-  return autres.map(s=>`<button class="act inv" data-act="swapVoices" data-i="${i}" data-x="${g.s}" data-y="${s}"><span>⇄ ${autres.length===1?'Inverser les voix à partir d’ici':`Échanger avec ${esc(S.names[s])} à partir d’ici`}</span></button>`).join('') }
-const liste=g=>{ const k=S.qui, champ=(id,act,v,vide,ok)=>`<div class="champ"><input id="${id}" value="${esc(v)}" placeholder="${vide}" aria-label="${vide}" enterkeyhint="done" autocomplete="off" maxlength="60"><button data-act="${act}">${ok}</button></div>`
-  // 10 déc. 2026 (demande) : « Ajouter un interlocuteur » devient un « ＋ » à droite du dernier nom de la liste ; « Renommer partout » devient
-  // « Renommer cet interlocuteur » (le nouveau nom vaut partout, comme avant) ; « ⇄ Inverser les voix à partir d’ici » vient dessous.
-  const vus=S.names.map((n,i)=>enTrop(n,i)?-1:i).filter(i=>i>=0), der=vus[vus.length-1]
-  const nom=(n,i)=>`<button data-act="assign" data-i="${i}"><i style="background:${COL[i%COL.length]}"></i><span>${esc(n)}</span>${g.s===i?'<b>✓</b>':''}</button>`
-  return `<div class="liste">${S.names.map((n,i)=>enTrop(n,i)?'':i===der&&k.t!='plus'?`<div class="dernier">${nom(n,i)}<button class="plus" data-act="quiPlus" aria-label="Ajouter un interlocuteur" title="Ajouter un interlocuteur">＋</button></div>`:nom(n,i)).join('')}
-  ${k.t=='plus'?champ('newvoice','addVoice','','Son nom','Ajouter'):''}${k.t=='nom'?champ('nomici','saveName',S.names[g.s],'Nouveau nom','Renommer'):`<button class="act" data-act="quiNom"><svg viewBox="0 0 24 24" aria-hidden="true">${CRAYON}</svg><span>Renommer cet interlocuteur</span></button>`}${k.t?'':inverseIci(g)}</div>` }
-// 10 déc. 2026 (signalé sur l'iPhone) : scrollIntoView faisait aussi défiler la page et remontait le passage touché hors de la vue.
-// On ne fait défiler que le texte, juste assez pour montrer la liste, sans jamais faire passer le haut du passage sous la ligne du haut (54 px).
-const montreListe=()=>{ const l=document.querySelector('.liste'), r=document.getElementById('read'); if(!l) return; if(!r||!r.contains(l)) return l.scrollIntoView({block:'nearest'})
-  const R=r.getBoundingClientRect(), a=(l.closest('.seg')||l).getBoundingClientRect(), b=l.getBoundingClientRect(); let d=Math.max(0,b.bottom-R.bottom+8); d=Math.min(d,a.top-R.top-54)
-  if(d) r.scrollTop+=d/(stage.querySelector('.droite #read')?zoomDroite():1) }
 const relue = ready => `<button class="relue ${ready?'on':''}" data-act="ready" aria-pressed="${!!ready}" aria-label="${ready?'Transcription relue. Toucher pour annuler':'Transcription relue ? Toucher pour la valider'}">${ready?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.700 2.700L16 9.500"/></svg>Relue':'Relue ?'}</button>`
-// ---------- Replacer une phrase mal placée : la première va au passage d'avant, la dernière au passage d'après ----------
-// S'il n'y a pas de passage voisin, il est créé pour l'autre voix. Un passage vidé disparaît. L'heure des passages ne change pas.
-const sentences = t => (t.match(/[^.!?…]+[.!?…]+["»”’')\]]*\s*|[^.!?…]+$/g)||[t]).map(x=>x.trim()).filter(Boolean)
-// Heure du mot n° k d'un passage : celle donnée par le moteur quand elle existe (g.w), sinon une estimation au prorata
-// du texte jusqu'au passage suivant. Rien n'est fait pour les interviews de démonstration (pas d'heure réelle).
-const countWords = t => t.trim().split(/\s+/).filter(Boolean).length
-function wordTime(g,k,i){ if(g.start===undefined) return undefined
-  const n=countWords(g.x); if(g.w&&g.w.length===n&&g.w[k]!==undefined) return g.w[k]
-  const nx=S.segs[i+1], end=nx&&nx.part===g.part&&nx.start>g.start?nx.start:g.start+n*0.4
-  return Math.round((g.start+(end-g.start)*k/Math.max(1,n))*100)/100 }
-function setStart(g,sec){ const rec=DATA[S.cur].rec; if(sec===undefined||!rec) return; g.start=sec
-  const v=Math.floor(rec.parts.slice(0,g.part||0).reduce((s,p)=>s+(p.ms||0),0)/1000+sec)
-  g.t=String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0') }
-// Déplacer (3 déc. 2026, demande) : la première phrase d'un passage peut rejoindre l'interlocuteur d'avant, la dernière celui d'après, et
-// seulement si c'est quelqu'un d'autre. Un passage vidé disparaît (son titre de chapitre passe au suivant). Toujours annulable.
-const glue=(...a)=>a.map(x=>x.trim()).filter(Boolean).join(' ')
-const voisin=(i,dir)=>{ const g=S.segs[i]; let j=i+dir; while(S.segs[j]&&S.segs[j].hors) j+=dir; const T=S.segs[j]; return T&&T.s!==g.s?T:null }   // un passage écarté est sauté
-function movePhrase(dir,at0){ const g=at0===undefined?S.edit&&S.edit.g:S.segs[at0], i=S.segs.indexOf(g), T=i<0?null:voisin(i,dir); if(!T) return
-  endEdit(); if(!S.segs.includes(g)) return; const L=S.segs, all=sentences(g.x), one=dir<0?all[0]:all[all.length-1], rest=dir<0?all.slice(1):all.slice(0,-1), n=countWords(one), n0=countWords(rest.join(' '))
-  memo()
-  const w=g.w&&g.w.length===countWords(g.x)?g.w:null, at=dir<0?(rest.length?wordTime(g,n,i):undefined):wordTime(g,n0,i)   // heure du passage qui commence maintenant ailleurs
-  T.x=dir<0?glue(T.x,one):glue(one,T.x); T.w=T.fr=undefined; if(dir>0&&T.part===g.part) setStart(T,at)
-  if(!rest.length){ const nx=L.slice(i+1).find(x=>!x.hors); if(g.ch&&nx&&!nx.ch) nx.ch=g.ch; L.splice(i,1) }
-  else { g.x=rest.join(' '); g.fr=undefined; g.w=w?(dir<0?w.slice(n):w.slice(0,n0)):undefined; if(dir<0) setStart(g,at) }
-  S.sel=null; draw(); if(window.Reel) Reel.sync(true) }
-// 4 déc. 2026 (demandes) : « Remonter la 1re phrase » au-dessus du texte, « Redescendre la dernière phrase » au-dessous ; plus de « Ajouter un passage ».
-const deplacer=(i,dir)=>!S.modif||solo()||!voisin(i,dir)?'':`<div class="deplacer"><button data-act="edMove" data-dir="${dir}" data-i="${i}" aria-label="${dir<0?'Remonter la première phrase chez l’interlocuteur précédent':'Redescendre la dernière phrase chez l’interlocuteur suivant'}">${dir<0?'↑ Remonter la 1<sup>re</sup> phrase':'↓ Redescendre la dernière phrase'}</button></div>`
-// ---------- Corriger un mot partout : chaque endroit est montré, on remplace, on passe ou on arrête ----------
-const fixRe = () => new RegExp('(?<![\\p{L}\\p{N}])'+S.fix.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','giu')
-function fixCount(){ let n=0; const re=fixRe(); S.segs.forEach((g,i)=>{ if(i<S.fix.i||g.hors) return; const from=i===S.fix.i?S.fix.at:0; re.lastIndex=0; let m; while((m=re.exec(g.x))){ if(m.index>=from) n++ } }); return n }
-function fixNext(){ const f=S.fix, re=fixRe()
-  for(let i=f.i;i<S.segs.length;i++){ re.lastIndex=i===f.i?f.at:0; const m=S.segs[i].hors?null:re.exec(S.segs[i].x); if(m){ f.i=i; f.at=m.index; f.cur={i,at:m.index,len:m[0].length}; f.seen++; return } }
-  f.cur=null; f.done=true }
-function fixApply(){ const f=S.fix, c=f.cur, g=S.segs[c.i], old=g.x.substr(c.at,c.len)
-  // la majuscule du mot remplacé est gardée (début de phrase)
-  const to=old[0]!==old[0].toLowerCase()&&f.to[0]===f.to[0].toLowerCase()?f.to[0].toUpperCase()+f.to.slice(1):f.to
-  g.x=g.x.slice(0,c.at)+to+g.x.slice(c.at+c.len); f.n++; f.at=c.at+to.length }
-function fixSheet(){ const f=S.fix
-  if(!f.cur&&!f.done) return `<h2>Corriger un mot partout</h2><p class="small mut" style="margin:6px 0 10px">Le mot ou le nom mal transcrit, puis sa correction. Chaque endroit vous sera montré.</p><label class="search"><input id="fxfrom" placeholder="Mot à corriger" aria-label="Mot à corriger" enterkeyhint="next" autocapitalize="off" autocomplete="off" value="${esc(f.from)}"></label><label class="search" style="margin-top:8px"><input id="fxto" placeholder="Écrire à la place" aria-label="Écrire à la place" enterkeyhint="search" autocapitalize="off" autocomplete="off" value="${esc(f.to)}"></label>${f.msg?`<p class="small" role="alert" style="margin-top:8px;color:var(--warn)">${f.msg}</p>`:''}<button class="btn" data-act="fixFind" style="margin-top:10px">Chercher</button>`
-  if(f.done) return `<h2>Corriger un mot partout</h2><p style="margin:10px 0 14px">${f.seen?`« ${esc(f.from)} » → « ${esc(f.to)} » : ${f.n} remplacement${f.n>1?'s':''} sur ${f.seen} endroit${f.seen>1?'s':''} montré${f.seen>1?'s':''}.`:`« ${esc(f.from)} » n’apparaît pas dans cette transcription.`}</p><button class="btn" data-act="fixOpen">Corriger un autre mot</button><button class="btn soft" data-act="close2" style="margin-top:8px">Fermer</button>`
-  const g=S.segs[f.cur.i], a=Math.max(0,f.cur.at-70), b=Math.min(g.x.length,f.cur.at+f.cur.len+70), left=fixCount()
-  return `<h2>« ${esc(f.from)} » → « ${esc(f.to)} »</h2><p class="small mut" style="margin-top:4px">${esc(S.names[g.s])} · ${esc(g.t)} · encore ${left} endroit${left>1?'s':''}</p><div class="fixbox">${a?'…':''}${esc(g.x.slice(a,f.cur.at))}<mark>${esc(g.x.substr(f.cur.at,f.cur.len))}</mark>${esc(g.x.slice(f.cur.at+f.cur.len,b))}${b<g.x.length?'…':''}</div><button class="btn" data-act="fixYes">Remplacer</button><button class="btn soft" data-act="fixNo" style="margin-top:8px">Ne pas remplacer ici</button><button class="btn soft" data-act="fixStop" style="margin-top:8px">Ne plus me montrer ce mot</button>${left>1?`<button class="textlink" data-act="fixAll" style="display:block;margin:12px auto 0">Remplacer les ${left} d’un coup</button>`:''}` }
 // 5 déc. 2026 (demande) : sans titre de chapitre, la ligne du haut reste vide (plus de « Transcription ») : elle porte « Modifier ».
 // 3 déc. 2026 (demande) : une seule personne parle : son nom n'est écrit qu'une fois, en haut, sans carré de couleur.
 // 9 déc. 2026 (demande, voix lointaines) : un passage écarté (g.hors) est masqué du texte, de la recherche et des outils ; il reste dans S.segs
@@ -819,13 +841,13 @@ const solo=()=>{ const L=S.segs.filter(g=>!g.hors); return L.length>0&&L.every(g
 // 10 déc. 2026 (demande) : en lecture, quand la même personne continue (passage visible d'avant, même voix, pas de chapitre ni de cadre
 // « Les voix ont pu s'inverser ici » entre les deux), ni son nom, ni son carré, ni l'heure ne sont répétés : le texte se lit d'un tenant.
 // En mode Modifier, chaque passage garde son nom (il sert à changer d'interlocuteur).
-const suiteDe=i=>{ if(S.modif) return false; const g=S.segs[i]; if(!g||g.ch) return false; let k=i-1; while(k>=0&&S.segs[k].hors) k--
+const suiteDe=i=>{ const g=S.segs[i]; if(!g||g.ch) return false; let k=i-1; while(k>=0&&S.segs[k].hors) k--
   return k>=0&&S.segs[k].s===g.s&&!(window.Reel&&Reel.joint&&Reel.joint(i)) }
-const segHtml=(g,i,q)=>{ const m=S.modif, ici=S.edit&&S.edit.g===g, qui=S.qui&&S.qui.g===g, nom=esc(S.names[g.s]), av=`style="background:${COL[g.s%COL.length]}"`, seul=solo()&&!m, suite=!seul&&suiteDe(i)
-  return `<div class="seg${suite?' suite':''}" data-act="sel" data-i="${i}" data-t="${esc(g.t)}">${seul?'':suite?'<span class="av vide" aria-hidden="true"></span>':m?`<button class="av" data-act="who" data-i="${i}" ${av} aria-label="Qui parle : ${nom}">${esc(ini(S.names[g.s]))}</button>`:`<span class="av" ${av} aria-hidden="true">${esc(ini(S.names[g.s]))}</span>`}<div class="body">${m?`<button class="who-name" data-act="who" data-i="${i}" aria-expanded="${!!qui}" aria-label="Changer d’interlocuteur : ${nom}">${nom} <i>▾</i></button>`:seul&&i!==vu0||suite?'':`<span class="who-name">${nom}</span>`}${suite?'':` <span class="small mut heure">${esc(g.t)}</span>`}${qui?liste(g):''}${deplacer(i,-1)}${ici?`<p class="ici" contenteditable="plaintext-only" role="textbox" aria-label="Texte du passage" enterkeyhint="done">${esc(S.edit.raw)}</p>`:`<p>${marked(typeof ouvreParole==='function'&&ouvreParole(S.segs,i)?majuscule(g.x):g.x,q)}</p>`}${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}${deplacer(i,1)}</div></div>` }
+const segHtml=(g,i,q)=>{ const nom=esc(S.names[g.s]), av=`style="background:${COL[g.s%COL.length]}"`, seul=solo(), suite=!seul&&suiteDe(i)
+  return `<div class="seg${suite?' suite':''}" data-act="sel" data-i="${i}" data-t="${esc(g.t)}">${seul?'':suite?'<span class="av vide" aria-hidden="true"></span>':`<span class="av" ${av} aria-hidden="true">${esc(ini(S.names[g.s]))}</span>`}<div class="body">${seul&&i!==vu0||suite?'':`<span class="who-name">${nom}</span>`}${suite?'':` <span class="small mut heure">${esc(g.t)}</span>`}<p>${marked(typeof ouvreParole==='function'&&ouvreParole(S.segs,i)?majuscule(g.x):g.x,q)}</p>${g.fr?`<div class="tr">${marked(g.fr,q)}</div>`:''}</div></div>` }
 function segs(){ const q=norm(S.find.trim()); vu0=S.segs.findIndex(g=>!g.hors)
   if(window.Reel&&Reel.presse&&Reel.presse()) return Reel.presseHtml(q)   // 10 déc. 2026 : affichage presse après « Qui parle ? » (moteur/ecrans.js)
-  return S.segs.map((g,i)=>g.hors?'':`${S.chapNeuf===g?`<div class="chap neuf"><input id="chneuf" placeholder="Nom du nouveau chapitre" aria-label="Nom du nouveau chapitre" maxlength="80" enterkeyhint="done" autocomplete="off"><button data-act="chapOk">OK</button></div>`:g.ch?S.modif?`<button class="chap" data-act="chap" data-i="${i}" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)} ✎</button>`:`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i!==vu0?'':'<div class="chap" aria-hidden="true"></div>'}${i===vu0&&window.Reel&&Reel.quiCarte?Reel.quiCarte():''}${i===vu0&&window.Reel&&Reel.loinHaut?Reel.loinHaut():''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview${S.modif?` · ${tchz()} un texte pour le corriger, un nom pour changer qui parle`:''}</p>`+(window.Reel&&Reel.loinBas?Reel.loinBas():'')
+  return S.segs.map((g,i)=>g.hors?'':`${g.ch?`<div class="chap" data-ch="${esc(g.ch)}">${esc(g.ch)} · ${esc(g.t)}</div>`:i!==vu0?'':'<div class="chap" aria-hidden="true"></div>'}${i===vu0&&window.Reel&&Reel.quiCarte?Reel.quiCarte():''}${i===vu0&&window.Reel&&Reel.loinHaut?Reel.loinHaut():''}${window.Reel&&Reel.joint?Reel.joint(i):''}${segHtml(g,i,q)}`).join('')+`<p class="small mut center">Fin de l’interview</p>`+(window.Reel&&Reel.loinBas?Reel.loinBas():'')
 }
 // résultats de la recherche dans l'interview : compteur et passage d'un résultat à l'autre
 function hits(move){ const read=document.getElementById('read'); if(!read) return
@@ -856,14 +878,13 @@ function wireReader(){ const read=document.getElementById('read'), rail=document
 const list = () => rowsList()+(window.Reel&&Reel.importBox?Reel.importBox():'')
 function rowsList(){
   const said = i => talks[i].filter(g=>!g.hors).map(g=>[g.x,g.fr].filter(Boolean)).flat()
-  let r = DATA.map((d,i)=>[d,i]).filter(([d,i])=>norm([...d.slice(0,6),...said(i)].join(' ')).includes(norm(S.q.trim())) && (S.f=='Toutes'||(S.f=='Favoris'&&d[8])||(S.f=='À relire'&&d[6]=='à relire')))
+  let r = DATA.map((d,i)=>[d,i]).filter(([d,i])=>norm([...d.slice(0,6),...said(i)].join(' ')).includes(norm(S.q.trim())))
   if(!DATA.length) return `<div class="center" style="padding-top:48px">${ART.blank}<h2 style="margin-top:16px;font-family:Georgia,serif">Aucune interview</h2><p class="mut small" style="margin-top:28px">${BUREAU()?'Pour commencer, cliquez sur le bouton rouge, en haut de cette colonne. ↑':`Pour commencer, ${tchz()} le bouton rouge<br>ou le logo, en haut à droite. ↑`}</p></div>`   // 8 déc. 2026 (relecture) : sur l'ordinateur (deux colonnes), le bouton rouge est en haut de la colonne de gauche
   if(!r.length) return `<div class="center" style="padding-top:30px">${ART.empty}<h2 style="margin-top:12px">Rien trouvé</h2><p class="mut small">Essayez un nom, un sujet, un lieu ou un mot prononcé.</p></div>`
-  if(S.sort=='nom') r.sort((a,b)=>a[0][1].localeCompare(b[0][1],'fr',{numeric:true,sensitivity:'base'}))
-  const groups = {}; r.forEach(x=>{const k=S.sort=='nom'?'De A à Z':x[0][5];(groups[k]??=[]).push(x)})
+  const groups = {}; r.forEach(x=>{(groups[x[0][5]]??=[]).push(x)})
   const card = ([d,i],lead) => S.del===i
     ? `<div class="story ask-box"><p tabindex="-1" style="outline:0">Supprimer cette interview ?</p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
-    : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic"><img src="${esc(d[9])}" alt="">${d.rec?'':'<span class="tag demo">Démo</span>'}${S.view=='rows'?'':pill(d)+cloud(d)}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta">${d[3]} · ${d[4]}</span>${S.view=='rows'?`<span class="etat">${pill(d)}</span>${cloud(d)}`:''}${excerpt(d,said(i))}</span></button><button class="star ${d[8]?'on':''}" data-act="favAt" data-i="${i}" aria-pressed="${!!d[8]}" aria-label="${d[8]?'Retirer des favoris':'Mettre en favori'}">${d[8]?'★':'☆'}</button><button class="vo" data-act="del" data-i="${i}">Supprimer « ${esc(d[1])} »</button></article>`
+    : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic">${vignette(d)}${d.rec?'':'<span class="tag demo">Démo</span>'}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${d[0].startsWith('À préciser')?'':esc(d[0])}</span><span class="meta"><span class="d">${d[3]} · ${d[4]}</span>${etatPetit(d)}</span>${cloud(d)}${excerpt(d,said(i))}</span></button><button class="vo" data-act="del" data-i="${i}">Supprimer « ${esc(d[1])} »</button></article>`
   return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
 }
 const V = {
@@ -877,7 +898,7 @@ welcome:()=>`<div class="paper"><div class="frame"><div class="rule"><span>Édit
  <div><div class="cols"><p><b>Enregistrer</b>En 2 temps 3 mouvements.</p><p><b>Transcrire</b>Le son de vos interviews.</p><p><b>Transférer</b>Entre iPhone et Mac.</p></div></div>${window.Reel&&Reel.icone?Reel.icone():''}</div></div>${tabs('welcome')}`,
 home:()=>`<div class="news"><div style="padding:6px 20px 0"><h1>Mes interviews</h1>${liveBar()}
  ${'' /* 7 déc. 2026 (demande) : plus de bouton pour afficher ou cacher les filtres ; la recherche prend toute la largeur, les filtres sont toujours dessous. */}<div class="finder"><label class="search">${ic.search}<input id="q" placeholder="Rechercher" value="${esc(S.q)}"></label></div>
- <div class="chips filtres">${['Toutes','À relire','Favoris'].map((f,n)=>`<button class="${S.f==f?'on':''}" data-act="filter" data-v="${f}">${f}</button>${n?'':`<button class="vue" data-act="view" aria-label="${S.view=='rows'?'Afficher en carrés':'Afficher en lignes'}">${S.view=='rows'?ic.grid:ic.rows}</button>`}`).join('')}<button data-act="sort" style="color:var(--acc)">⇅ ${S.sort=='date'?'Par date':'Par nom'}</button></div>${typeof Auto=='object'?Auto.pause():''}${window.Reel&&Reel.gone?Sauve.placeBox():''}<div id="gone">${window.Reel&&Reel.gone?Reel.gone():''}</div></div>
+ ${'' /* 11 déc. 2026 (P16, validée) : plus de filtres (Toutes, carrés / lignes, À relire, Favoris, tri) ; plus de ligne « Récupérer » sous la liste : on récupère dans les Réglages. */}${typeof Auto=='object'?Auto.pause():''}${window.Reel&&Reel.gone?Sauve.placeBox():''}</div>
  <div class="scroll" id="list">${list()}</div>${tabs('home')}</div>`,
 record:()=>'',   // l'écran d'enregistrement est dans moteur/ecrans.js
 process:()=>`${nav('home',`<button class="round" data-act="discard" aria-label="Supprimer l’enregistrement" style="color:var(--rec)">${ic.trash}</button>`)}<div class="scroll center"><div style="margin-top:20px">${ART.work}</div><h2 style="margin-top:22px">Transcription en cours</h2><p class="mut">Sur votre iPhone · environ 14 min</p><div style="height:8px;background:var(--line);border-radius:4px;margin:22px 10px"><div style="width:42%;height:100%;background:var(--acc);border-radius:4px"></div></div>
@@ -886,7 +907,7 @@ text:()=>{const d=DATA[S.cur], rec=d.rec||Reel.demoRec(), isLong=!d.rec&&S.segs.
  return `<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}"></label></div>
  <div class="tete"><div class="group"><div class="headrow"><button class="headcard" data-act="meta" aria-label="Modifier les infos de l’interview"><span class="pic"><img src="${esc(d[9])}" alt=""></span><span class="txt"><span class="subject">${d.rec?'':'<b style="background:#171410;color:#fff;border-radius:2px;padding:1px 5px;margin-right:6px;font-size:9.5px;letter-spacing:.5px">DÉMO</b>'}${esc(d[1])}</span>${d[0].startsWith('À préciser')?'':`<span class="who">${esc(d[0])}</span>`}<span class="meta">${d[3]} · ${d[4]}</span></span></button>${relue(d.rec?d.rec.ready:d[6]=='prête')}</div></div>${d.rec?Reel.player(d.rec):''}${Reel.ouvert(rec)}${d.rec?Reel.tools(d.rec):''}</div>${Reel.choisit(rec)?'':trouve()}
  <div class="reader">${Reel.choisit(rec)?'':outils()+chapNav()}${isLong?'<div class="rail" id="rail"><b></b></div>':''}<button class="up jump top" data-act="top">↑ Début</button><button class="up jump" data-act="bottom">↓ Fin</button><div class="scroll ${isLong?'long':''}" id="read" style="margin-top:2px">${segs()}</div></div>
- ${Reel.pied(rec)}${S.modif&&!Reel.choisit(rec)?barreModif():''}${Reel.retour(rec)}${tabs('home')}`},
+ ${Reel.pied(rec)}${Reel.retour(rec)}${tabs('home')}`},
 settings:()=>`<div class="scroll"><h1 style="margin-top:6px">Réglages</h1><div class="center" style="margin-top:16px">${ART.safe}<h2 style="margin-top:8px">Tout reste sur l’iPhone</h2><p class="small mut">Un fichier ne sort que lorsque vous l’envoyez.</p></div>
  <h3>Interviews</h3><div class="card"><div class="row"><span>Langues</span><span class="mut">Français, anglais</span></div><div class="row"><span>Traduire l’anglais en français</span><button class="sw on" data-act="flip" aria-label="Traduire"></button></div><div class="row"><span>Conservation</span><span class="mut">90 jours ›</span></div></div>
  <h3>Apparence</h3><div class="card"><div class="row"><span>Mode sombre</span><button class="sw ${document.body.classList.contains('dark')?'on':''}" data-act="dark" aria-label="Mode sombre"></button></div><button class="row" data-go="brand"><span>Logo et illustrations</span>›</button></div>
@@ -915,61 +936,18 @@ function sheet(){
   const k=S.sheet; if(!k) return ''
   let h=''
   if(k.t=='meta') h=`<h2>La fiche de l’interview</h2><div style="height:12px"></div>${fiche(DATA[S.cur])}${DATA[S.cur].rec&&DATA[S.cur].rec.timing?`<p class="small mut" style="margin:0 2px 12px">${esc(DATA[S.cur].rec.timing)}</p>`:''}<button class="btn" data-act="saveMeta">Terminé</button>`
-  if(k.t=='chap') h=`<h2>Chapitre</h2><label class="search"><input id="chname" value="${esc(S.segs[k.i].ch)}"></label><button class="btn" data-act="saveChap">Enregistrer</button><button class="btn soft" data-act="delChap" style="margin-top:8px">Supprimer ce chapitre</button>`
   if(k.t=='discard') h=`<h2>${k.live&&Reel.addition()?'Supprimer la suite\u00a0?':'Supprimer cet enregistrement\u00a0?'}</h2><p class="mut" style="margin:8px 0 16px">${k.live&&Reel.addition()?'Seul ce que vous venez d’ajouter est effacé, tout de suite et pour de bon. L’interview d’avant reste entière.':'Vous pourrez le récupérer pendant 30 minutes.'}</p><button class="btn red" data-act="discardYes">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
   // 8 déc. 2026 (relecture) : la phrase dit vrai (corbeille de 30 minutes depuis le 9 déc.), comme pour « Supprimer cet enregistrement ? ».
   if(k.t=='delete') h=`<h2>Supprimer cette interview ?</h2><p class="mut" style="margin:8px 0 16px">Vous pourrez la récupérer pendant 30 minutes. ${window.Reel&&Reel.delNote?Reel.delNote(DATA[S.cur]):''}</p><button class="btn red" data-act="delYes" data-i="${S.cur}">Supprimer</button><button class="btn soft" data-act="close2" style="margin-top:8px">Garder</button>`
-  if(k.t=='fix') h=fixSheet()
   return fenetre(h)
 }
 // Toute fenêtre est annoncée comme telle, avec son titre, et la lecture vocale ne lit plus ce qui est derrière.
 const fenetre = h => `<div class="sheet" data-act="close"><div data-act="none" role="dialog" aria-modal="true" tabindex="-1" ${/<h2/.test(h)?'aria-labelledby="titre-fenetre"':'aria-label="Choix"'}><div class="grab"></div><button class="xclose" data-act="close2" aria-label="Fermer">✕</button>${h.replace('<h2','<h2 id="titre-fenetre"')}</div></div>`
 // « feuille » : la fenêtre ouverte (S.sheet) est dessinée dans cette page ; sur l'ordinateur, seulement dans la colonne active (7 déc. 2026).
-const phone = (id,feuille=true) => `<div class="phone ${id=='record'?'rec':''} ${S.modif?'modif':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':id=='record'?`<span class="brand">${mark(34)}</span>`:`<button class="brand" data-act="${S.live?'back':'consent'}" aria-label="Enregistrer">${mark(34)}</button><button class="recdot" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button>`}${V[id]()}${feuille?sheet():''}</div></div>`
+const phone = (id,feuille=true) => `<div class="phone ${id=='record'?'rec':''}" data-phone="${id}"><div class="notch"></div><div class="status"><span>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span><span></span></div><div class="screen">${id=='welcome'?'':id=='record'?`<span class="brand">${mark(34)}</span>`:`<button class="brand" data-act="${S.live?'back':'consent'}" aria-label="Enregistrer">${mark(34)}</button><button class="recdot" data-act="${S.live?'back':'consent'}" aria-label="${S.live?'Retour à l’enregistrement':'Enregistrer une interview'}"><i></i></button>`}${V[id]()}${feuille?sheet():''}</div></div>`
 const stage=document.getElementById('stage')
 const fit = () => { const f=stage.firstElementChild; document.body.classList.toggle('bureau',!!f&&f.matches('.bureau')); if(f&&!f.matches('.bureau')) f.style.zoom = Math.min(1, (innerHeight-24)/832) }
-// ---------- Corriger sur place (3 déc. 2026, demande) ----------
-// Un appui dans le texte place le curseur à cet endroit ; un appui sur un nom le rend modifiable. Rien ne s'ouvre, sauf la question
-// « partout ou ici ? » quand un nom a changé. Le texte est gardé à chaque lettre (g.x), puis écrit sur l'appareil.
-const caretIn=p=>{ const w=getSelection(); if(!p||!w.rangeCount||!p.contains(w.focusNode)) return null; const r=document.createRange(); r.selectNodeContents(p); r.setEnd(w.focusNode,w.focusOffset); return r.toString().length }
-function setCaret(p,n){ p.focus({preventScroll:true}); const t=p.firstChild, r=document.createRange(); if(t) r.setStart(t,Math.min(n,t.length)); else r.selectNodeContents(p); r.collapse(true); const w=getSelection(); w.removeAllRanges(); w.addRange(r) }
-function editText(i,x,y){ const live=()=>document.querySelector(`#read .seg[data-i="${i}"] p`), p=live(), r=document.caretRangeFromPoint&&document.caretRangeFromPoint(x,y), g=S.segs[i], top=p.getBoundingClientRect().top
-  let n=g.x.length; if(r&&p.contains(r.startContainer)){ const c=document.createRange(); c.selectNodeContents(p); c.setEnd(r.startContainer,r.startOffset); n=c.toString().length }
-  saveEdit(); S.qui=null; if(vide()) i=S.segs.indexOf(g); S.sel=i; S.edit={g,x:g.x,fr:g.fr,raw:g.x,h:histo().length}; draw()
-  // 7 déc. 2026 (relecture) : sur l'ordinateur, le texte est à droite, agrandi : l'écart mesuré à l'écran est divisé par le facteur (iPhone : inchangé).
-  const q=live(); document.getElementById('read').scrollTop+=(q.getBoundingClientRect().top-top)/(q.closest('.droite')?zoomDroite():1); setCaret(q,n) }
-let editTimer=0
-function poseChap(i){ const g=S.segs[i]; if(!g) return; touche=g
-  if(g.ch){ S.pose=false; S.sheet={t:'chap',i}; return draw() }   // il a déjà un titre : on le renomme
-  S.chapNeuf=g; draw(); const c=document.getElementById('chneuf'); if(c) c.focus({preventScroll:true}) }
-document.addEventListener('keydown',e=>{ if(e.target.id!='chneuf'||e.isComposing) return
-  if(e.key=='Enter'){ e.preventDefault(); nommeChap(); S.pose=false; draw() } if(e.key=='Escape'){ e.preventDefault(); S.chapNeuf=null; draw() } })
-// Un passage vidé par la personne disparaît quand elle valide (OK, Entrée, ou un appui ailleurs) ; la flèche le ramène, son chapitre passe au suivant.
-// Tant que ce n'est pas validé, l'ancien texte reste dans g.x : une correction interrompue (appli fermée, téléphone verrouillé) ne supprime rien.
-// Le dernier passage du texte ne s'efface pas ainsi : il reste la poubelle.
-function vide(){ const e=S.edit, L=S.segs, i=e&&!e.raw.trim()&&e.g.x.trim()?L.indexOf(e.g):-1; if(i<0||L.length<2) return false
-  if(!e.pas) memo(); const nx=L.slice(i+1).find(x=>!x.hors); if(e.g.ch&&nx&&!nx.ch) nx.ch=e.g.ch; L.splice(i,1); S.sel=null; if(window.Reel) Reel.sync(true); return true }
-// Correction interrompue alors que tout était effacé : l'ancien texte revient.
-function interrompt(){ const e=S.edit; if(!e) return; if(!e.raw.trim()&&e.g.x.trim()){ e.raw=e.g.x; if(e.pas){ histo().pop(); e.pas=0 } endEdit() } else saveEdit() }
-function saveEdit(){ clearTimeout(editTimer); if(S.edit&&S.edit.raw.trim()){ S.edit.pas=0; S.edit.sur=S.edit.g.x } if(S.edit&&window.Reel) Reel.sync(true) }
-function endEdit(undo){ const e=S.edit; if(!e) return; if(undo){ e.g.x=e.x; e.g.fr=e.fr; histo().length=Math.min(histo().length,e.h) } else vide(); saveEdit(); S.edit=null; const el=document.activeElement; if(el&&el.matches('.ici')) el.blur(); draw() }
-document.addEventListener('input',e=>{ if(!S.edit||!e.target.matches('.ici')) return; const d=S.edit, v=(d.raw=e.target.textContent).replace(/\s+/g,' ').trim()
-  // un retour en arrière par moment d'écriture : une pause de 0,8 s en ouvre un autre (un passage ajouté a déjà le sien)
-  if(v&&v!==d.g.x&&!d.pas){ d.pas=1; memo() }
-  if(!v){ d.g.x=d.sur??d.x; d.g.fr=d.g.x===d.x?d.fr:undefined }   // tout effacé : le texte d'avant, jusqu'à la validation
-  if(v){ d.g.x=v; d.g.fr=v===d.x?d.fr:undefined } clearTimeout(editTimer); editTimer=setTimeout(saveEdit,800) })
-document.addEventListener('keydown',e=>{ const t=e.target; if(!t.matches||!t.matches('.ici,#nomici,#newvoice')||e.isComposing) return
-  if(e.key=='Enter'){ e.preventDefault(); t.matches('.ici')?endEdit():t.parentNode.querySelector('button').click() }
-  if(e.key=='Escape'){ e.preventDefault(); if(t.matches('.ici')) endEdit(true); else { S.qui=null; draw() } } })
-// « Même mot » : ce qui est tapé est retenu, et la touche du clavier passe au second mot puis lance la recherche.
-document.addEventListener('input',e=>{ if(S.fix&&/^fx(from|to)$/.test(e.target.id)) S.fix[e.target.id.slice(2)]=e.target.value })
-document.addEventListener('keydown',e=>{ if(e.key!='Enter'||e.isComposing||!/^fx(from|to)$/.test(e.target.id)) return
-  e.preventDefault(); const to=document.getElementById('fxto'); if(e.target.id=='fxfrom'&&e.target.value.trim()&&!to.value.trim()) return to.focus(); document.querySelector('[data-act="fixFind"]').click() })
 document.addEventListener('keydown',e=>{ if(e.key!='Escape') return; if(S.saisie) finSaisie(false); else if(S.sheet){ S.sheet=null; draw() } })
-document.addEventListener('mousedown',e=>{ if(e.target.closest('.deplacer')) e.preventDefault() })   // le clavier reste ouvert
-// Clavier refermé par l'iPhone (« OK ») : la correction est finie. Le court délai laisse passer l'appui qui a déplacé le curseur.
-document.addEventListener('focusout',e=>{ if(!e.target.matches('.ici')) return; const d=S.edit
-  setTimeout(()=>{ if(!document.hasFocus()||(document.activeElement&&document.activeElement.matches('.ici'))) return; if(d&&S.edit===d) endEdit() },250) })
 let touche=null   // dernier passage touché
 document.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('#read .seg'); if(x) touche=S.segs[+x.dataset.i] },true)
 // ---------- Sur l'ordinateur : deux colonnes (7 déc. 2026, demande) ----------
@@ -988,17 +966,11 @@ const INTERVIEW = p => p=='text'||p=='process'   // les deux pages d'une intervi
 // À gauche : l'appli de l'iPhone (liste, Accueil, Réglages, enregistrement…) ; S.gauche s'en souvient quand on agit à droite.
 // À droite : S.droite ('text', 'process' ou null = rien d'ouvert), pour l'interview S.droiteK (numéro de l'enregistrement, ou la ligne de démo).
 // S.screen reste « la page où l'on agit », comme sur l'iPhone : tout le reste du code la lit sans rien savoir des colonnes.
-Object.assign(S,{gauche:'welcome',droite:null,droiteK:null,neufK:null})
+Object.assign(S,{gauche:'welcome',droite:null,droiteK:null})
 const cleD = d => d&&d.rec?'r'+d.rec.id:d
 const pageDroite = () => !BUREAU()||INTERVIEW(S.screen)?S.screen:S.droite   // sur l'iPhone : la page affichée
 const pageGauche = () => BUREAU()&&INTERVIEW(S.screen)?S.gauche:S.screen
-const choisie = i => BUREAU()&&(S.droite&&i===S.cur||S.neufK&&cleD(DATA[i])===S.neufK)?' choisie':''   // l'interview ouverte à droite, entourée dans la liste (et la nouvelle, voir gardeDroite)
-// 7 déc. 2026 (décision de l'utilisateur, relecture) : sur l'ordinateur, un enregistrement qui se termine ou un son importé ne remplace pas
-// l'interview de droite si elle est en cours de modification (« Modifier ») : elle reste ouverte, la nouvelle (ligne i) est seulement entourée
-// dans la liste, jusqu'à ce qu'on ouvre une interview. Rend vrai si c'est le cas (moteur/ecrans.js : finish, import d'un son). iPhone : jamais.
-function gardeDroite(i){ if(!BUREAU()||!S.modif||S.droite!='text') return false
-  S.neufK=cleD(DATA[i]); const k=DATA.findIndex(x=>cleD(x)===S.droiteK); if(k>=0) S.cur=k
-  S.screen='text'; return true }
+const choisie = i => BUREAU()&&S.droite&&i===S.cur?' choisie':''   // l'interview ouverte à droite, entourée dans la liste
 // Avant chaque dessin : chaque colonne retient sa page ; l'interview de droite reste la même, même si la liste a changé (une autre supprimée,
 // une nouvelle ajoutée en tête) ; supprimée elle-même, la droite revient au message.
 function rangeBureau(){
@@ -1040,15 +1012,9 @@ function colonneActive(e){
 ['pointerdown','focusin','click','keydown'].forEach(t=>document.addEventListener(t,colonneActive,true))
 function draw(){
   rangeBureau()
-  if(S.edit&&(pageDroite()!='text'||!S.segs.includes(S.edit.g))) S.edit=null
-  if(pageDroite()!='text') S.modif=false
   if(!S.view) S.view=(typeof PHONE=='boolean'?PHONE:matchMedia('(max-width: 500px)').matches||/iPhone|iPod/.test(navigator.userAgent))?'rows':'grid'   // toute première ouverture (voir plus haut)
   if(pageDroite()!='text') TT.cur=null; else tailleTexte()   // 8 déc. 2026 : interview refermée → la prochaine ouverture repart à 14 px
   if(!INTERVIEW(pageDroite())) S.options=false   // version 13 : la page d'avant la transcription a aussi son menu « Options »
-  if(!S.modif) S.pose=S.chapNeuf=null
-  if(S.qui&&(!S.modif||!S.segs.includes(S.qui.g))) S.qui=null
-  if(S.edit&&!S.modif) S.edit=null
-  const was=S.edit?caretIn(document.querySelector('.ici')):null
   const keep=[...document.querySelectorAll('.scroll')].map(e=>e.scrollTop), before=stage.dataset.v, libAt=(document.querySelector('.lib')||{}).scrollLeft||0
   // Même écran et même fenêtre : ce qui est en train d'être tapé est remis en place (une clé, un sujet…), avec le curseur.
   const same=before==S.screen&&draw.sheet===S.sheet, FIELDS='input[id]:not([type=file]):not([type=range]),textarea[id]', el=document.activeElement
@@ -1074,7 +1040,6 @@ function draw(){
   const r0=reper.find(x=>S.segs.includes(x[0]))
   if(r0){ const e=document.querySelector(`#read .seg[data-i="${S.segs.indexOf(r0[0])}"]`); if(e) document.getElementById('read').scrollTop+=(e.getBoundingClientRect().top-r0[1])/(stage.querySelector('.droite #read')?zoomDroite():1) }   // 7 déc. 2026 (relecture) : facteur mesuré
   if(same&&libAt){const l=document.querySelector('.lib'); if(l) l.scrollLeft=libAt}   // choisir une photo ne ramène pas la bande au début
-  if(was!==null&&S.edit&&!S.sheet) setCaret(document.querySelector('.ici'),was)
   if(S.remettre&&pageGauche()=='home'){ const m=S.remettre; S.remettre=null   // 8 déc. 2026 : retour sur « Interviews » (Mac) : liste et texte remis où ils étaient
     const c=stage.querySelector('[data-col="gauche"]'); if(c&&m.liste) c.querySelectorAll('.scroll').forEach((e,k)=>e.scrollTop=m.liste[k]||0)
     const rd=stage.querySelector('.droite #read'); if(rd&&m.read!=null) rd.scrollTop=m.read }
@@ -1121,44 +1086,51 @@ const swipeEnd=cancel=>{ const w=swipe; swipe=null; if(!w||!w.on) return
   w.st.classList.add('lache'); w.st.querySelectorAll('.open,.star').forEach(x=>x.style.transform='')
   setTimeout(()=>w.st.classList.remove('glisse','assez','lache'),190) }
 document.addEventListener('touchend',()=>swipeEnd(false)); document.addEventListener('touchcancel',()=>swipeEnd(true))
+// 11 déc. 2026 (P16, validée) : sur le Mac, le même balayage avec la souris (glisser vers la gauche) ou deux doigts sur le pavé tactile.
+// Même seuil (le tiers de la largeur), même question « Supprimer cette interview ? » ; rien n'est effacé par le geste seul.
+const glisseVers=(st,dx)=>{ dx=Math.min(0,dx); st.classList.add('glisse'); st.classList.toggle('assez',-dx>st.offsetWidth/3); st.querySelectorAll('.open').forEach(x=>x.style.transform=`translateX(${dx}px)`) }
+const glisseFin=(st,dx)=>{ swiped=Date.now()
+  if(-dx>st.offsetWidth/3){ S.del=+st.querySelector('.open').dataset.i; return draw() }
+  st.classList.add('lache'); st.querySelectorAll('.open').forEach(x=>x.style.transform='')
+  setTimeout(()=>st.classList.remove('glisse','assez','lache'),190) }
+let souris=null, roue=null
+document.addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse'||e.button!==0) return; const st=e.target.closest('.mag.rows .story:not(.ask-box)'); souris=st?{st,x:e.clientX,y:e.clientY,dx:0,on:false}:null })
+document.addEventListener('pointermove',e=>{ const w=souris; if(!w) return; const dx=e.clientX-w.x, dy=e.clientY-w.y
+  if(!w.on){ if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){ souris=null; return } if(dx>12){ souris=null; return } if(dx>-12) return; w.on=true; w.st.classList.add('souris') }
+  w.dx=dx; glisseVers(w.st,dx) })
+document.addEventListener('pointerup',()=>{ const w=souris; souris=null; if(w&&w.on){ w.st.classList.remove('souris'); glisseFin(w.st,w.dx) } })
+document.addEventListener('wheel',e=>{ const st=e.target.closest('.mag.rows .story:not(.ask-box)'); if(!st||Math.abs(e.deltaX)<=Math.abs(e.deltaY)) return; e.preventDefault()
+  if(!roue||roue.st!==st) roue={st,dx:0,t:0}; const r=roue; r.dx=Math.min(0,r.dx-e.deltaX); glisseVers(st,r.dx)
+  clearTimeout(r.t); r.t=setTimeout(()=>{ roue=null; glisseFin(st,r.dx) },160) },{passive:false})
 document.addEventListener('click',e=>{
   if(Date.now()-swiped<350&&e.target.closest('.story')) return   // la fin d'un balayage n'ouvre pas l'interview
-  // Un appui ailleurs termine la correction en cours (le texte est gardé) et referme la liste des interlocuteurs.
-  const avant=S.segs.length
-  if(S.qui&&!e.target.closest('.liste,[data-act="who"]')){ S.qui=null; draw() }
-  if(S.edit&&!e.target.closest('.ici,.deplacer,.seg p')) endEdit()
-  if(S.segs.length!==avant&&e.target.closest('#read')) return   // un passage resté vide vient de disparaître : les numéros ont changé
-  // 5 déc. 2026 (demande) : nouveau chapitre. Un appui ailleurs garde le nom tapé ; en mode « Ajouter des chapitres », le passage touché le reçoit.
-  if(S.chapNeuf&&!e.target.closest('.chap.neuf')){ nommeChap(); S.pose=false; if(!e.target.closest('[data-act],[data-go]')||e.target.closest('#read .seg')) return draw() }
-  if(S.pose&&e.target.closest('#read .seg')) return poseChap(+e.target.closest('#read .seg').dataset.i)
   // Version 16 (demande) : menu Options ouvert (superposition), un toucher en dehors du menu le referme ; ce qui est touché (visible, hors du menu) agit normalement.
   if(S.options&&INTERVIEW(pageDroite())&&!e.target.closest('.menuopt,[data-act="options"]')){ S.options=false; if(!e.target.closest('[data-go],[data-act]')) return draw() }
   const el=e.target.closest('[data-go],[data-act]'); if(!el||el.disabled) return
   // 8 déc. 2026 (demande) : sur l'ordinateur, recliquer dans la liste sur l'interview ouverte à droite la referme (comme ✓ à droite).
   // Relecture Fable : pas sur le 2e clic d'un double-clic (il refermerait l'interview que le 1er vient d'ouvrir). Le son de l'interview s'arrête.
-  if(el.dataset.act=='open'&&window.APP_OK&&BUREAU()&&el.closest('.gauche')&&S.droite&&+el.dataset.i===S.cur&&e.detail<2){if(typeof Lecteur!=='undefined')Lecteur.stop();S.vient='';S.choix=S.tetePhoto=null;S.modif=S.options=false;S.copie=0;S.droite=S.droiteK=null;S.screen=S.gauche;S.sheet=null;stage.dataset.v=S.screen;return draw()}
+  if(el.dataset.act=='open'&&window.APP_OK&&BUREAU()&&el.closest('.gauche')&&S.droite&&+el.dataset.i===S.cur&&e.detail<2){if(typeof Lecteur!=='undefined')Lecteur.stop();S.vient='';S.choix=S.tetePhoto=null;S.options=false;S.copie=0;S.droite=S.droiteK=null;S.screen=S.gauche;S.sheet=null;stage.dataset.v=S.screen;return draw()}
   // 8 déc. 2026 (demande) : sur l'ordinateur, aller à gauche dans Accueil ou Réglages referme l'interview de droite (un message la remplace).
-  // Sauf pendant « Modifier » : une correction en cours n'est jamais interrompue (même règle que gardeDroite, décision du 7 déc. 2026).
   // 8 déc. 2026, soir (demande) : sur le Mac, en quittant « Interviews » on se souvient de la liste (défilement) et de l'interview ouverte
   // (et de l'endroit du texte) ; en revenant sur « Interviews », tout est remis tel quel. Rien n'est gardé si l'appli est fermée.
   if(el.dataset.go&&BUREAU()&&el.closest('.gauche')&&el.dataset.go!='home'&&pageGauche()=='home'){const c=stage.querySelector('[data-col="gauche"]');S.retourListe=c?[...c.querySelectorAll('.scroll')].map(e=>e.scrollTop):null
-    S.retour=S.droite&&!S.modif?{droite:S.droite,droiteK:S.droiteK,tt:TT.i,vide:!S.segs.length,read:(stage.querySelector('.droite #read')||{}).scrollTop||0}:null}
+    S.retour=S.droite?{droite:S.droite,droiteK:S.droiteK,tt:TT.i,vide:!S.segs.length,read:(stage.querySelector('.droite #read')||{}).scrollTop||0}:null}
   if(el.dataset.go=='home'&&BUREAU()&&el.closest('.tabs')&&el.closest('.gauche')&&pageGauche()!='home'){const r=S.retour,i=r?DATA.findIndex(d=>cleD(d)===r.droiteK):-1
     const remis=!!(r&&i>=0&&!S.droite)   // relecture (8 déc.) : noms des voix, taille du texte, transcription finie entre-temps
     if(remis){const d=DATA[i],fini=r.droite=='process'&&r.vide&&(talks[i]||[]).length;S.cur=i;S.segs=talks[i]||[];S.names=d.rec?[...d.rec.names]:['Vous',d[0],'Voix 3'];S.sel=null;S.droite=fini?'text':r.droite;S.droiteK=r.droiteK;TT.cur=i;TT.i=r.tt||0;if(fini)r.read=0}
     S.remettre={liste:S.retourListe,read:remis?r.read:null};S.retour=S.retourListe=null}
-  if(el.dataset.go&&BUREAU()&&el.closest('.gauche')&&!INTERVIEW(el.dataset.go)&&el.dataset.go!='home'&&S.droite&&!S.modif){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.modif=S.options=false;S.copie=0;S.droite=S.droiteK=null}
+  if(el.dataset.go&&BUREAU()&&el.closest('.gauche')&&!INTERVIEW(el.dataset.go)&&el.dataset.go!='home'&&S.droite){if(typeof Lecteur!=='undefined')Lecteur.stop();S.choix=S.tetePhoto=null;S.options=false;S.copie=0;S.droite=S.droiteK=null}
   if(el.dataset.act=='open') S.vient=el.dataset.vient||''   // ouverte depuis Réglages : la flèche y ramène (4 déc. 2026)
   // 7 déc. 2026 (relecture) : sur l'ordinateur, la liste reste à côté de l'interview ouverte : en ouvrir une autre ne garde ni la modification,
   // ni le choix de transcription, ni la copie de la précédente (avant même moteur/ecrans.js, qui ouvre les interviews enregistrées). iPhone : déjà le cas.
-  if(el.dataset.act=='open'&&window.APP_OK){S.neufK=null;S.choix=S.tetePhoto=null;S.copie=0;S.modif=S.options=false}
+  if(el.dataset.act=='open'&&window.APP_OK){S.choix=S.tetePhoto=null;S.copie=0;S.options=false}
   if(el.dataset.go) S.options=false
   // 7 déc. 2026 (relecture) : sur l'ordinateur, ✓ à droite (rien d'ouvert) referme seulement l'interview de droite. La gauche garde sa page
   // telle quelle (enregistrement en cours ou micro qui démarre : pas de Reel.giveUp ; Réglages : la clé en train d'être tapée reste).
-  if(el.dataset.go&&el.dataset.go=='home'&&BUREAU()&&el.closest('.droite')){S.vient='';S.choix=S.tetePhoto=null;S.modif=false;S.copie=0;S.droite=S.droiteK=null;S.screen=S.gauche;S.sheet=null;stage.dataset.v=S.screen;return draw()}   // stage.dataset.v : draw() voit « même page » à gauche et remet ce qui était tapé
+  if(el.dataset.go&&el.dataset.go=='home'&&BUREAU()&&el.closest('.droite')){S.vient='';S.choix=S.tetePhoto=null;S.copie=0;S.droite=S.droiteK=null;S.screen=S.gauche;S.sheet=null;stage.dataset.v=S.screen;return draw()}   // stage.dataset.v : draw() voit « même page » à gauche et remet ce qui était tapé
   // 7 déc. 2026 (relecture) : un geste à gauche ne referme rien de l'interview de droite (modification, choix de transcription, copie).
   // 8 déc. 2026 (relecture) : sur l'ordinateur, un geste dans la colonne de droite n'abandonne pas le micro qui démarre à gauche.
-  if(el.dataset.go){const vers=el.dataset.go=='home'&&el.matches('.round')&&S.vient||el.dataset.go;if(!['text','process'].includes(vers))S.vient='';if(window.Reel)Reel.retourCle=null;if(S.ready&&!S.live&&window.Reel&&!(BUREAU()&&el.closest('.droite')))Reel.giveUp();if(!BUREAU()||el.closest('.droite')){S.choix=S.tetePhoto=null;S.modif=false;S.copie=0}if(el.dataset.go=='welcome')nextQuote();S.screen=vers;S.sheet=null;return draw()}
+  if(el.dataset.go){const vers=el.dataset.go=='home'&&el.matches('.round')&&S.vient||el.dataset.go;if(!['text','process'].includes(vers))S.vient='';if(window.Reel)Reel.retourCle=null;if(S.ready&&!S.live&&window.Reel&&!(BUREAU()&&el.closest('.droite')))Reel.giveUp();if(!BUREAU()||el.closest('.droite')){S.choix=S.tetePhoto=null;S.copie=0}if(el.dataset.go=='welcome')nextQuote();S.screen=vers;S.sheet=null;return draw()}
   const a=el.dataset.act,i=+el.dataset.i,g=S.segs[S.sel]
   if(!window.APP_OK) return
   if(a=='edMove') return movePhrase(+el.dataset.dir,el.dataset.i===undefined?undefined:+el.dataset.i)
@@ -1172,27 +1144,18 @@ document.addEventListener('click',e=>{
   if(a=='photo'||a=='photoAuto'){const d=DATA[S.cur]; d.custom=a=='photo'; d[9]=d.custom?el.dataset.v:pickPhoto(d[1],d[2],talks[S.cur].filter(g=>!g.hors),d.rec?d.rec.id:S.cur,d.rec&&d.rec.placeImg&&d.rec.placeImg.src); if(a=='photoAuto'&&d.rec) d.rec.photo=null
     if(window.Reel) Reel.sync(true); return draw()}
   if(a=='dark'){ Reel.settings.dark=document.body.classList.toggle('dark'); remember() }
-  if(a=='filter') S.f=el.dataset.v
-  if(a=='view'){S.view=S.view=='rows'?'grid':'rows';try{localStorage.setItem('avh-vue',S.view)}catch(e){}}   // gardé pour toujours (8 déc. 2026)
-  if(a=='favAt'){const d=DATA[i]; if(d.rec){const same=Sauve.status(d.rec)=='ok';d.rec.fav=!d.rec.fav;d[8]=d.rec.fav?1:0;if(same)d.rec.backup.stamp=Sauve.stamp(d.rec);Base.save(d.rec).catch(()=>{})}else d[8]=d[8]?0:1}
-  if(a=='sort') S.sort=S.sort=='date'?'nom':'date'
-  if(a=='open'){S.modif=S.options=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
+  // 11 déc. 2026 (demande) : plus de filtres, de choix carrés / lignes, de tri ni de favoris (gestes filter, view, sort, favAt retirés).
+  if(a=='open'){S.options=false;S.tetePhoto=null;S.cur=i;S.find=norm(S.q.trim()).length>2?S.q.trim():'';S.hit=0;S.sel=null;S.segs=talks[i];S.names=['Vous',DATA[i][0],'Voix 3'];S.sel=null;S.screen=['en cours','à compléter'].includes(DATA[i][6])?'process':'text'}
   if(a=='consent'){S.sheet=null;if(!BUREAU()||el.closest('.droite')){S.choix=null;S.copie=0}S.back=S.screen;S.screen='record'}   // 7 déc. 2026 (relecture) : sur l'ordinateur, le rond rouge (à gauche) laisse les choix de l'interview de droite   // l'écran d'enregistrement, prêt : rien ne démarre avant le bouton rouge
   if(a=='ok') S.ok=!S.ok
   if(a=='plane') S.plane=!S.plane
   // Enregistrer, arrêter, terminer : uniquement dans moteur/ecrans.js (aucun geste simulé ici).
   if(a=='agree') S.agreed=true
   if(a=='ready'){const d=DATA[S.cur];d[6]=d[6]=='prête'?'à relire':'prête'}
-  if(a=='chap') S.sheet={t:'chap',i}
-  if(a=='poseChap'){ S.pose=!S.pose; S.chapNeuf=null }
-  if(a=='chapOk'){ nommeChap(); S.pose=false }
   // 5 déc. 2026 (demande) : « Options » montre Retranscrire, Sauvegarder une copie et Supprimer ; le ✓ vert referme ce qui est ouvert
   // (un second appui, tout étant fermé, ramène à la liste : il porte alors data-go="home").
   if(a=='options'){ S.options=!S.options; const f=document.activeElement; if(S.options&&f&&/^m[12]$/.test(f.id)) f.blur() }   // version 17 : le clavier se referme, le texte tapé est déjà gardé
   if(a=='valide'){ S.options=false; S.choix=null; S.copie=0; if(window.Sauve) Object.assign(Sauve,{pick:null,ready:null,note:''}) }
-  if(a=='saveChap'||a=='delChap') memo()
-  if(a=='saveChap'){const c=S.segs[S.sheet.i],v=document.getElementById('chname').value.trim();if(v)c.ch=v;else delete c.ch;S.sheet=null}   // 5 déc. 2026 (demande) : nom effacé = plus de chapitre
-  if(a=='delChap'){delete S.segs[S.sheet.i].ch;S.sheet=null}
   if(a=='meta'){ S.sheet={t:'meta'}; S.tetePhoto=S.fiche=null }
   if(a=='case'){ S.fiche={k:cleFiche(DATA[S.cur]),n:i}; return draw() }
   if(a=='del'){ S.del=i; draw(); return document.querySelector('.ask-box p').focus() }
@@ -1206,36 +1169,11 @@ document.addEventListener('click',e=>{
   if(a=='bottom') return void(document.getElementById('read').scrollTop=1e9)
   if(a=='top') return void(document.getElementById('read').scrollTop=0)
   if(a=='close2') S.sheet=null
-  if(a=='fixOpen'){ const f=S.fix, garde=f&&!f.done&&f.of===S.segs   // fermée en touchant à côté : les deux mots sont encore là
-    S.fix={from:garde?f.from:'',to:garde?f.to:'',n:0,seen:0,cur:null,done:false,of:S.segs}; S.sheet={t:'fix'} }
-  if(a=='fixFind'){const f=document.getElementById('fxfrom').value.trim(),t=document.getElementById('fxto').value.trim();
-    Object.assign(S.fix,{from:f,to:t,msg:!f?'Écrivez le mot à corriger.':!t?'Écrivez ce qu’il faut mettre à la place.':f===t?'Les deux mots sont les mêmes.':''})
-    if(S.fix.msg){ draw(); return document.getElementById(f&&!t?'fxto':'fxfrom').focus() }
-    Object.assign(S.fix,{n:0,seen:0,i:0,at:0,done:false}); fixNext() }
-  if(a=='fixYes'){memo();fixApply();fixNext()}
-  if(a=='fixNo'){S.fix.at=S.fix.cur.at+S.fix.cur.len;fixNext()}
-  if(a=='fixAll'){memo();while(S.fix.cur){fixApply();fixNext()}}
-  if(a=='fixStop'){S.fix.cur=null;S.fix.done=true}
   if(a=='saveMeta'){const d=DATA[S.cur];[1,2].forEach(n=>{const v=document.getElementById('m'+n).value.trim();if(v!==caseDit(d,n)&&(v||n==2))d[n]=v||'À préciser : lieu'})
     if(d[6]=='à compléter'&&!d.slice(1,3).some(v=>v.startsWith('À préciser')))d[6]='en cours';S.sheet=null }
   if(a=='mark') S.marks++
   if(a=='txtMoins'||a=='txtPlus'){ const n=tailleTexte()+(a=='txtPlus'?1:-1); if(n<0||n>=TAILLES_TEXTE.length) return; TT.i=n; tailleTexte(); return draw() }
-  if(a=='modif'||a=='modifFin'){ S.options=false; const haut=document.getElementById('read').scrollTop<4; touche=premierVu(()=>true)||touche; S.modif=a=='modif'&&!S.modif; S.qui=null; draw()
-    if(haut) document.getElementById('read').scrollTop=0   // en haut du texte, on y reste : le premier nom ne passe pas sous les boutons
-    return }
-  if(a=='reculer') return reculer()
-  if(a=='who'){ const x=S.segs[i]; S.qui=S.qui&&S.qui.g===x?null:{g:x}; draw(); return montreListe() }
-  if(a=='quiPlus'||a=='quiNom'){ S.qui.t=a=='quiPlus'?'plus':'nom'; draw(); montreListe(); const c=document.querySelector('.liste input'); c.focus({preventScroll:true}); return c.select() }
-  if(a=='assign'||a=='addVoice'){ const x=S.qui.g, v=a=='addVoice'?document.getElementById('newvoice').value.trim():''
-    if(a=='addVoice'&&!v) return void document.getElementById('newvoice').focus()
-    const k=a=='assign'?i:S.names.includes(v)?S.names.indexOf(v):S.names.length
-    if(k!==x.s||k===S.names.length) memo()
-    if(k===S.names.length) S.names.push(v)
-    x.s=k; x.ok=1; delete x.low; S.qui=null }
-  if(a=='saveName'){ const k=S.qui.g.s, v=document.getElementById('nomici').value.trim(); if(v&&v!==S.names[k]){ memo(); S.names[k]=v } S.qui=null }
-  if(a=='sel'){ const p=e.target.closest('p')
-    if(S.modif&&p&&!p.matches('.ici')) editText(i,e.clientX,e.clientY)
-    return }
+  if(a=='sel') return   // un appui dans le texte ne fait rien (plus de correction sur place, 11 déc. 2026)
   if(a=='logo') S.logo=i
   if(a=='close') S.sheet=null
   draw()
@@ -1254,6 +1192,8 @@ draw()
 <script src="moteur/ecrans.js"></script>
 <script src="moteur/voix.js"></script>
 <script src="moteur/resume.js"></script>
+<script src="moteur/p16.js"></script>
+<script src="moteur/p16-resultat.js"></script>
 <script>
 // Dernier contrôle : tout est chargé ? Sinon l'appli se bloque et le dit, au lieu de laisser croire qu'elle enregistre.
 // 8 déc. 2026 (relecture) : le mode Avion n'est cité que sur l'iPhone (PHONE vient de moteur/ecrans.js, qui peut manquer ici).

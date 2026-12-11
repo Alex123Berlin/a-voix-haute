@@ -583,6 +583,9 @@ const Fichiers = {
     const p = (avant, apres, ...runs) => `<w:p><w:pPr><w:spacing w:before="${avant}" w:after="${apres}" w:line="300" w:lineRule="auto"/></w:pPr>${runs.join('')}</w:p>`;
     const pa = (jc, avant, apres, ...runs) => p(avant, apres, ...runs).replace('<w:pPr>', `<w:pPr><w:jc w:val="${jc}"/>`).replace(/<w:jc w:val="(\w+)"\/>(<w:spacing[^>]*\/>)/, '$2<w:jc w:val="$1"/>');
     const { blocs } = Fichiers.presse(segs, journaliste);
+    // 11 déc. 2026 (décision de l'utilisateur) : avec 3 personnes ou plus, « Nom : » devant chaque prise de parole d'un invité, comme à l'écran ;
+    // avec 2 personnes, aucun nom. Le journaliste n'est jamais nommé (il reste en gras).
+    const nVoix = new Set(blocs.filter(b => !b.titre).map(b => b.s)).size, nomDe = s => ((names && names[s]) || '').trim() || `Interlocuteur ${s + 1}`;
     const body = [...(date ? [pa('right', 0, 240, run(date, '<w:color w:val="777777"/><w:sz w:val="20"/>'))] : []), pa('center', 0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
       ...intro.split('\n').filter(l => l.trim()).map(l => pa('center', 0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
       ...Fichiers.resumeWord(ai, run, p),
@@ -594,6 +597,7 @@ const Fichiers = {
         const av = blocs.slice(0, n).reverse().find(x => !x.titre), colle = blocs[n - 1] && !blocs[n - 1].titre;
         const ouvre = !av || av.s !== b.s, vide = colle && !b.q && !av.q && av.s !== b.s;
         return (vide ? p(0, 160) : '') + p(b.q && !b.suite ? 280 : 0, 160,
+          ...(nVoix >= 3 && !b.q && !b.suite ? [run(nomDe(b.s) + ' : ', '<w:smallCaps/><w:color w:val="B0432B"/><w:sz w:val="22"/>')] : []),
           run(ouvre && typeof majuscule === 'function' ? majuscule(b.x.join(' ')) : b.x.join(' '), (b.q ? '<w:b/>' : '') + '<w:sz w:val="22"/>'),
           b.fr.some(Boolean) ? '<w:r><w:br/></w:r>' + run('Traduction : ' + b.fr.map(t => t || '[…]').join(' '), '<w:i/><w:color w:val="555555"/><w:sz w:val="22"/>') : ''); })].join('');
     const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';

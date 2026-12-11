@@ -160,7 +160,7 @@ function row(rec) {
   const d = [whoIn(rec), rec.meta[1], rec.meta[2],
     date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }),
     short(rec.ms), month[0].toUpperCase() + month.slice(1),
-    suiteFrom(rec) ? 'suite à transcrire' : rec.segs.length ? (rec.ready ? 'prête' : 'à relire') : 'à transcrire', rec.lang === 'english' ? 'EN' : 'FR', rec.fav ? 1 : 0, photoFor(rec)];
+    suiteFrom(rec) ? 'suite à transcrire' : rec.segs.length ? (rec.ready ? 'prête' : 'à relire') : 'à transcrire', rec.lang === 'english' ? 'EN' : 'FR', 0 /* 11 déc. 2026 (demande) : plus de favoris ; rec.fav déjà stocké est ignoré */, photoFor(rec)];
   d.rec = rec;
   d.custom = !!rec.photo;
   return d;
@@ -407,8 +407,7 @@ async function finish() {
   Micro.r = null; Reel.suite = null;
   let i = DATA.findIndex(d => d.rec && d.rec.id === rec.id);
   if (i < 0) { DATA.unshift(row(rec)); talks.unshift(rec.segs); i = 0; } else refreshRow(rec);
-  if (gardeDroite(i)) Object.assign(S, { live: false, stopped: false, sheet: null, gauche: 'home' });   // 7 déc. 2026 (relecture) : ordinateur, interview de droite en modification : elle reste
-  else Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: null, gauche: 'home' });   // 7 déc. 2026 : sur l'ordinateur, la liste revient à gauche
+  Object.assign(S, { cur: i, segs: talks[i], names: [...rec.names], live: false, stopped: false, screen: 'process', sheet: null, gauche: 'home' });   // 7 déc. 2026 : sur l'ordinateur, la liste revient à gauche
   Reel.warn = '';
   Sauve.refresh();   // place restante, à jour après chaque enregistrement
   Alarme.stop(); finNul(); Alerte.session('auto');   // M-2 : plus de micro ni d'alarme : la session audio de l'iPhone redevient normale
@@ -428,20 +427,21 @@ const Corbeille = {
   has: id => Corbeille.list.some(g => g.d.rec && g.d.rec.id === id),
   // 9 déc. 2026 (relecture Fable v26, mineur) : seule la dernière supprimée a sa ligne sous la liste ; pour les autres, « Récupérer » n'est
   // plus que dans les Réglages, et le message qui l'indique le dit.
-  ou: id => { const g = Corbeille.recent()[0]; return g && g.d.rec && g.d.rec.id === id ? '' : ' dans les Réglages, rubrique « Interviews supprimées »'; },
+  // 11 déc. 2026 (P16, validée) : plus de ligne sous la liste ; « Récupérer » n'est que dans les Réglages.
+  ou: () => ' dans les Réglages, rubrique « Interviews supprimées »',
   // L'appareil manque de place : attendre 30 minutes empêcherait d'enregistrer, on propose donc d'effacer tout de suite.
   tight: () => Sauve.short(),
   // 8 déc. 2026 (demande, ligne 6) : « Effacée pour de bon dans 30 min » (3 min avant le 9 déc.).
   time: g => { const m = Math.ceil(Corbeille.left(g) / 60000); return `dans ${Math.max(1, m)} min`; },
   // De la plus récente à la plus ancienne (l'heure de suppression, pas l'ordre de la liste, qui suit la base au démarrage).
   recent: () => [...Corbeille.list].sort((a, b) => b.at - a.at),
-  line: g => `<div class="undo"><span><b>${esc(g.d[1])}</b>Effacée pour de bon <i style="font-style:normal" data-left="${g.at}">${Corbeille.time(g)}</i></span><span style="flex:none">${g.d.rec && Corbeille.tight() ? `<button data-act="goneNow" data-at="${g.at}" style="color:var(--rec);margin-right:12px">Effacer</button>` : ''}<button data-act="goneBack" data-at="${g.at}">↩ Récupérer</button></span></div>`,
+  line: g => `<div class="undo"><span><b>${esc(g.d[1])}</b><span class="reste">Effacée pour de bon <i style="font-style:normal" data-left="${g.at}">${Corbeille.time(g)}</i></span></span><span style="flex:none">${g.d.rec && Corbeille.tight() ? `<button data-act="goneNow" data-at="${g.at}" style="color:var(--rec);margin-right:12px">Effacer</button>` : ''}<button data-act="goneBack" data-at="${g.at}">↩ Récupérer</button></span></div>`,
   // 9 déc. 2026 (demande : « je veux voir que la dernière ») : la liste ne montre que la dernière supprimée ; all = toutes (Réglages).
   // 9 déc. 2026 (relecture Fable v26, mineur) : sous la liste, une petite phrase dit que d'autres supprimées attendent dans les Réglages, avec le lien.
   html: all => { const L = Corbeille.recent(), k = L.length - 1, s = k > 1 ? 's' : '';
     return L.slice(0, all ? undefined : 1).map(Corbeille.line).join('') + (!all && k > 0 ? `<p class="small mut goneplus">Et ${k} autre${s} supprimée${s} : <button class="textlink" data-go="settings">voir les Réglages</button></p>` : ''); },
   // 9 déc. 2026 (demande : « laisse-les juste toutes dans les settings pendant 30 min ») : rubrique des Réglages, absente sans supprimée.
-  rubrique: () => Corbeille.list.length ? `<h3 class="section">Interviews supprimées</h3>${Corbeille.html(true)}` : '',
+  rubrique: () => Corbeille.list.length ? `<h3 class="section">Interviews supprimées</h3><div class="card">${Corbeille.html(true)}</div>` : '',   // 11 déc. 2026 (P16) : dans un cadre, comme les autres rubriques
   // 9 déc. 2026 (demande) : une supprimée garde son son 30 minutes. Quand la place manque, un bouton les efface toutes tout de suite
   // (cadre « manque de place » de la liste et des Réglages, fenêtre du même nom). min : nombre de supprimées avec son à partir duquel il paraît.
   sons: () => Corbeille.list.filter(g => g.d.rec),
@@ -664,16 +664,13 @@ const majuscules = (found, avant) => { let p = avant;
 // sinon un appui à cet instant remettrait l'ancien texte. L'ancien état (passages, voix, noms, chapitres) reste dans le retour en arrière.
 async function remplace(rec, found, change) {
   const ici = current() === rec;
-  if (ici) { if (S.edit) { if (!S.edit.raw.trim()) interrompt(); else endEdit(); } S.qui = null; }   // ce qui est en train d'être tapé entre d'abord dans l'ancien texte
-  const l = HISTO.get(rec.segs) || [], avant = rec.segs;
-  if (rec.segs.length) { l.push({ segs: rec.segs.map(g => ({ ...g })), names: [...rec.names], rec: Object.fromEntries(['guessed', 'joints', 'check', 'heard', 'lang', 'langSure', 'ready'].map(k => [k, rec[k]])) }); if (l.length > 30) l.shift(); }
+  const avant = rec.segs;
   change();
   rec.segs = majuscules(found); rec.ready = false; delete rec.joints; delete rec.check;
   reporteChapitres(avant, rec.segs);
   marquesEnChapitres(rec);   // 5 déc. 2026 (demande) : les moments posés à l'enregistrement, pas encore devenus chapitres
-  HISTO.set(rec.segs, l);
   refreshRow(rec);
-  if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, droite: S.droite === 'process' ? 'text' : S.droite, sel: null, find: '', sheet: S.sheet && ['fix', 'chap'].includes(S.sheet.t) ? null : S.sheet });   // ces fenêtres montraient l'ancien texte
+  if (ici) Object.assign(S, { cur: DATA.findIndex(d => d.rec === rec), segs: rec.segs, names: [...rec.names], screen: S.screen === 'process' ? 'text' : S.screen, droite: S.droite === 'process' ? 'text' : S.droite, sel: null, find: '' });
   draw();
   try { await Base.save(rec); } catch (e) { written.delete(rec); throw e; }
 }
@@ -909,7 +906,7 @@ Onglet.onPerdu = () => {   // cet onglet dormait : un autre a pris la suite
   draw();
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { interrompt(); return; }   // la dernière lettre tapée est écrite avant que l'onglet s'endorme
+  if (document.visibilityState === 'hidden') return;
   if (Reel.ailleurs && navigator.locks && navigator.locks.query) navigator.locks.query().then(q => { if (!q.held.some(l => l.name === Onglet.NOM)) location.reload(); }).catch(() => {});
 });
 let spoken = '';
@@ -942,16 +939,16 @@ const ALARME = () => Alarme.retour && !Alarme.on ? `<div class="alarme" role="al
 // 9 déc. 2026 (demande) : « Émettre un bip sonore de test » (avant : « Tester le signal sonore »), sans phrase d'explication, SOUS la rangée
 // Repère / Démarrer / Sauvegarder, sur l'iPhone comme sur l'ordinateur. Caché (place gardée) et désactivé pendant « Ouverture du micro… » et
 // pendant l'enregistrement.
-const TEST_SON = cache => `<div class="testson"${cache ? ' style="visibility:hidden" aria-hidden="true"' : ''}><button class="textlink" ${cache ? 'disabled' : 'data-act="testSon"'}>Émettre un bip sonore de test</button></div>`;
+const TEST_SON = cache => `<div class="testson"${cache ? ' style="visibility:hidden" aria-hidden="true"' : ''}><button class="textlink" ${cache ? 'disabled' : 'data-act="testSon"'}>Faire un test de son</button></div>`;
 V.record = () => {
   const live = S.live, wait = S.ready && !live, stop = live && S.stopped, off = !live ? 'style="visibility:hidden" disabled' : '';
   // 7 déc. 2026 (demande) : « Prêt pour l’enregistrement » avec le logo avant de démarrer, « Enregistrement en cours » ensuite (même place).
   // 8 déc. 2026 (relecture) : sur l'ordinateur, c'est le navigateur qui demande le micro, et l'on clique.
   const etat = stop ? 'ARRÊTÉ' : S.paused ? 'EN PAUSE' : `<span class="titrerec">${mark(30)}Enregistrement en cours</span>`;
   return `${nav(live || wait ? 'home' : S.back && S.back !== 'record' ? S.back : 'welcome', live ? '<button class="delbig" data-act="discard">Supprimer</button>' : '')}${live && !S.agreed ? '<div class="consent"><span style="flex:1">Avez-vous demandé l’accord de vos interlocuteurs ?</span><button data-act="agree">Accord reçu</button></div>' : ''}${message()}
- <div class="center recmid">${live ? '' : Sauve.placeBox('enreg', 1) /* relecture Fable v26 : dès 1 supprimée */}<div class="avion ${live ? 'encours' : ''}"><div ${live ? 'aria-hidden="true"' : ''}>${AVION}<h2 class="titrerec">${mark(30)}Prêt pour l’enregistrement</h2></div>${live ? `<div class="etatrec"><b style="color:${stop || S.paused ? '#ffc46b' : '#ff8173'}">${etat}</b><p class="mut small" id="saved">${stop ? 'Reprenez : la suite s’ajoute à la fin.' : ''}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${Micro.sleepy && !stop ? `<p class="small" style="color:#ffc46b">${SLEEPY}</p>` : ''}</div>` : ''}</div><div class="time" ${live ? 'data-time' : ''}>${clock(live ? S.sec : 0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div>${wait ? `<p class="mut small ouvremicro" role="status">Ouverture du micro… Rien n’est encore enregistré. ${selon('Si l’iPhone demande le micro, touchez « Autoriser ».', 'Si le navigateur demande le micro, cliquez sur « Autoriser ».')}</p>` : ''}</div>
+ <div class="center recmid">${live ? '' : Sauve.placeBox('enreg', 1) /* relecture Fable v26 : dès 1 supprimée */}<div class="avion ${live ? 'encours' : ''}"><div ${live ? 'aria-hidden="true"' : ''}>${AVION}<h2 class="titrerec">${mark(30)}Prêt pour l’enregistrement</h2></div>${live ? `<div class="etatrec"><b style="color:${stop || S.paused ? '#F2C46D' : '#fff'}">${etat}</b><p class="mut small" id="saved">${stop ? 'Reprenez : la suite s’ajoute à la fin.' : ''}</p><p class="mut small" id="sound">${S.marks ? `${S.marks} repère${S.marks > 1 ? 's' : ''} posé${S.marks > 1 ? 's' : ''}` : ''}</p>${'' /* P16 (P10) : plus de phrase sur l’écran qui s’éteint */}</div>` : ''}</div><div class="time" ${live ? 'data-time' : ''}>${clock(live ? S.sec : 0)}</div><div class="meter">${'<i></i>'.repeat(30)}</div>${wait ? `<p class="mut small ouvremicro" role="status">Ouverture du micro… Rien n’est encore enregistré. ${selon('Si l’iPhone demande le micro, touchez « Autoriser ».', 'Si le navigateur demande le micro, cliquez sur « Autoriser ».')}</p>` : ''}</div>
  ${stop && Alarme.on && !S.sheet ? '' : stop ? `<div class="bottom" style="display:flex;flex-direction:column;gap:10px"><button class="btn red" data-act="resume">● Reprendre l’enregistrement</button><button class="btn vert" data-act="finish">Sauvegarder</button></div>`
-  : `<div class="ctl"><button class="rep" ${off || `data-act="mark" ${S.paused ? 'disabled style="opacity:.35"' : ''}`}><span>${ic.flag}</span>Repère</button>${live ? `<button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button>` : `<button class="main" ${wait ? 'disabled' : 'data-act="start"'} aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button>`}<button ${off || `data-act="finish" class="${S.paused ? 'vert' : ''}"`}><span>${ic.stop}</span>Sauvegarder</button></div>${TEST_SON(live || wait)}`}${live && (Alarme.on || Alarme.retour) && !S.sheet ? ALARME() : ''}`;   // une fenêtre ouverte (place manquante : Sauve.openPlace) passe devant
+  : `${TEST_SON(live || wait)}<div class="ctl">${live ? `<button class="main" data-act="pause"><span>${S.paused ? ic.play : ic.pause}</span>${S.paused ? 'Reprendre' : 'Pause'}</button>` : `<button class="main" ${wait ? 'disabled' : 'data-act="start"'} aria-label="Démarrer l’enregistrement"><span>${ic.play}</span>Démarrer</button>`}${live ? `<button class="sauve" data-act="finish"><span>${ic.stop}</span>Sauvegarder</button>` : ''}</div>`}${live && (Alarme.on || Alarme.retour) && !S.sheet ? ALARME() : ''}`;   // une fenêtre ouverte (place manquante : Sauve.openPlace) passe devant
 };
 
 const jobBox = () => `<div class="card pad"><b id="job-step">${esc(Reel.job.step)}</b><div class="progress"><i></i></div><p class="small mut">${Reel.job.abort ? `Le son est envoyé à ${Reel.job.online}. Gardez cette page ouverte.` : 'Calcul sur cet appareil. Gardez cette page ouverte.'}</p><button class="btn soft" data-act="jobStop">Arrêter</button></div>`;
@@ -1009,7 +1006,7 @@ const motCopie = rec => Sauve.noteId === rec.id && Sauve.note ? `<p class="small
 // 4 déc. 2026 (demande) : la page du texte finit comme celle d'avant la transcription. Les boutons laissent la place au texte pendant une
 // modification ou une transcription. 5 déc. 2026 (demande) : d'abord seulement [Options] [✓] ; « Options » montre au-dessus Retranscrire et
 // Sauvegarder une copie, et laisse sa place à Supprimer, sans déplacer le ✓.
-Reel.pied = rec => { const ch = Reel.choisit(rec); if ((ch && pris(rec)) || S.modif || (Reel.job && Reel.job.id === rec.id)) return '';
+Reel.pied = rec => { const ch = Reel.choisit(rec); if ((ch && pris(rec)) || (Reel.job && Reel.job.id === rec.id)) return '';
   if (!String(rec.id).startsWith('demo')) Sauve.avance(rec);
   const o = !!S.options || ch;
   // 5 déc. 2026, midi (demande) : « Options » a le dessin de « Retranscrire » ; ouvert, il disparaît et « Supprimer » prend sa place, à gauche du ✓.
@@ -1207,7 +1204,7 @@ Reel.icone = () => { let ferme = !SAFARI; try { ferme = ferme || !!localStorage.
 // 7 déc. 2026 (demande) : l'adresse de l'appli sur GitHub, à partager, avec un bouton pour la copier.
 const LIEN_APPLI = 'https://alex123berlin.github.io/a-voix-haute/';
 const lienAppli = () => `<h3 class="section">Adresse de l’appli</h3><div class="card pad"><input id="lienappli" readonly value="${LIEN_APPLI}" aria-label="${selon('Adresse de l’appli', 'Adresse du logiciel')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;font-size:14px;background:transparent;color:inherit">${Reel.lienEchec ? '<p class="small" id="lien-echec" role="status" style="margin:6px 2px 0;color:var(--warn)">Copie impossible : sélectionnez l’adresse et copiez-la.</p>' : ''}<button class="btn soft" data-act="copyLink" style="margin-top:10px">${Reel.lienCopie ? 'Adresse copiée ✓' : 'Copier l’adresse'}</button></div>`;
-const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
+const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).filter(svc => svc !== 'claude' /* 11 déc. 2026 (P16) : plus de clé Claude */).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
   return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br><span class="etatcle ${etat}">${{ ok: '✓ Activée et testée', attente: 'Activée, non testée', refus: 'Clé refusée' }[etat] || 'Non activée'}</span></span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
   ${k && etat !== 'refus' ? (ask
@@ -1300,8 +1297,7 @@ async function importAudio(files) {
     return draw();
   }
   DATA.unshift(row(rec)); talks.unshift(rec.segs);
-  if (gardeDroite(0)) S.sheet = null;   // 7 déc. 2026 (relecture) : ordinateur, interview de droite en modification : elle reste
-  else Object.assign(S, { cur: 0, segs: talks[0], names: [...rec.names], screen: 'process', sheet: null });
+  Object.assign(S, { cur: 0, segs: talks[0], names: [...rec.names], screen: 'process', sheet: null });
   Reel.warn = ''; draw();
 }
 // 3 déc. 2026 (demande) : un seul bouton, en bas de « Mes interviews ». Il accepte un son, ou une copie .zip faite par l'appli (son, texte, noms).
@@ -1341,11 +1337,11 @@ async function importAny(files) {
 }
 Reel.importBox = () => { const n = Sauve.restoreNote;
   // 7 déc. 2026 (demande) : sur l'ordinateur, dire que ses interviews ne sont pas celles de l'iPhone, et comment en renvoyer une.
-  const sync = PHONE ? '' : '<p class="small mut" style="margin:14px 4px 4px"><b>Ces interviews sont sur ' + (APPAREIL === 'ordinateur' ? 'cet ordinateur' : 'ce ' + APPAREIL) + ' seulement</b> : elles ne sont pas synchronisées avec l’iPhone.</p>';   // 7 déc. 2026 (demande) : plus de phrase « Pour en renvoyer une… » sur la page principale
+  const sync = '';   // 11 déc. 2026 (P15-P16, validée) : la phrase « Ces interviews sont sur ce MacBook seulement… » est retirée   // 7 déc. 2026 (demande) : plus de phrase « Pour en renvoyer une… » sur la page principale
   // 7 déc. 2026 (demande) : aide courte, deux lignes à tirets, la même sur l'iPhone et l'ordinateur. Les anciens .zip et les Word
   // du 7 déc. se lisent toujours (Sauve.restore, Sauve.fromWord) mais ne sont plus mentionnés.
   // Sous le bouton : la question « Garder celle d'ici / Prendre celle du fichier », ou « Annuler ce changement » (Sauve.importQuestion).
-  return sync + `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<ul class="small mut" id="import-aide" style="list-style:none;margin:0 2px 8px;padding:0"><li>– <b>Une bande audio</b> enregistrée ailleurs (Dictaphone, ordinateur…) ou reçue de l’iPhone. Plusieurs sons choisis ensemble forment une seule interview.</li><li style="margin-top:4px">– <b>Un zip</b> exporté par cette appli (sur l’iPhone ou l’ordinateur) : l’interview revient avec son texte, ses voix et ses repères. Choisissez le zip lui-même, pas les fichiers qu’il contient.</li></ul>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement <span class="mut">(la bande audio ou le zip)</span></span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}${Sauve.importQuestion()}`; };
+  return sync + `<h3 class="section">Importer<button class="infobtn" data-act="importInfo" aria-label="Ce que l’on peut importer" aria-expanded="${!!Reel.importInfo}">i</button></h3>${Reel.importInfo ? '<ul class="small mut" id="import-aide" style="list-style:none;margin:0 2px 8px;padding:0"><li>– <b>Une bande audio</b> enregistrée ailleurs (Dictaphone, ordinateur…) ou reçue de l’iPhone. Plusieurs sons choisis ensemble forment une seule interview.</li><li style="margin-top:4px">– <b>Un zip</b> exporté par cette appli (sur l’iPhone ou l’ordinateur) : l’interview revient avec son texte, ses voix et ses repères. Choisissez le zip lui-même, pas les fichiers qu’il contient.</li></ul>' : ''}<div class="card"><label class="row" style="cursor:pointer"><span>Importer un enregistrement${PHONE ? ' <span class="mut">(la bande audio ou le zip)</span>' : '' /* 11 déc. 2026 (P16) : la parenthèse seulement sur l’iPhone */}</span><span>↑</span><input id="import" type="file" multiple hidden></label></div>${n ? `<p class="small" style="margin:8px 4px;color:${n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--warn)' : 'var(--mut)'}" role="status">${esc(n.text)}</p>` : ''}${Sauve.importQuestion()}`; };
 // 8 déc. 2026 (essai de l'utilisateur sur le Mac) : « The requested file could not be read… » (NotReadableError) = le Mac refuse de donner le
 // fichier choisi (déplacé après le choix, par exemple rangé sur le Bureau, ou pas vraiment sur le Mac, resté dans iCloud). Message en français.
 const messageImport = x => PAS_LU(x) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (x && x.message);   // PAS_LU, illisibleTexte : moteur/sauvegarde.js
@@ -1467,7 +1463,7 @@ Reel.action = (a, el, i) => {
   if (a === 'jobStop') { stopJob('Calcul arrêté.'); draw(); return true; }
   // 9 déc. 2026 (demande) : aussi depuis le nom d’un passage (« ⇄ Inverser les voix à partir d’ici », prototype.html : inverseIci), et sur
   // les interviews de démonstration ; la liste des noms se referme. Annulable (memo), comme depuis le cadre « Les voix ont pu s’inverser ici ».
-  if (a === 'swapVoices') { memo(); const x = +el.dataset.x, y = +el.dataset.y; S.segs.slice(i).forEach(g => { g.s = g.s === x ? y : g.s === y ? x : g.s; }); S.qui = null; draw(); Reel.sync(true); return true; }
+  if (a === 'swapVoices') { memo(); const x = +el.dataset.x, y = +el.dataset.y; S.segs.slice(i).forEach(g => { g.s = g.s === x ? y : g.s === y ? x : g.s; }); draw(); Reel.sync(true); return true; }
   if (!rec) return false;
   if (a === 'suite' || a === 'transcribe') { const suite = a === 'suite', k = S.choix;
     S.choix = ICI() && k && k.id === rec.id && k.suite === suite ? null : { id: rec.id, t: 'choix', suite }; S.copie = 0; Sauve.pick = null;
@@ -1666,7 +1662,7 @@ const Rappel = {
   ECART: 10 * 60e3, OUVERTE: 33e3, PREMIER: 4e3, dernier: 0, minuterie: null, fin: null,
   // relecture Fable (8 déc.) : pas devant une fenêtre ouverte ni pendant « Modifier » ; sur iPhone, pas sur une interview (la bulle cacherait le ✓)
   peut: () => HorsLigne.state === 'update' && !HorsLigne.busy() && document.visibilityState === 'visible' && S.screen !== 'record' && pageGauche() !== 'record' && !S.live
-    && !S.sheet && !S.modif && !(PHONE && INTERVIEW(S.screen)),
+    && !S.sheet && !(PHONE && INTERVIEW(S.screen)),
   // pose la bulle ; « deja » = ms déjà écoulées (après un redessin, l'animation reprend où elle en était au lieu de disparaître)
   pose(deja) {
     const b = [...document.querySelectorAll('.tabs [data-go="settings"]')].find(x => x.offsetParent && x.querySelector('.pastille'));
@@ -1764,8 +1760,8 @@ const QP_VIDE = n => !n || !n.trim() || /^(Interlocuteur( \d+)?|Voix \d+)$/.test
 const qpVoix = () => { const L = []; S.segs.forEach((g, i) => { if (!g.hors && !L.some(v => v.s === g.s)) L.push({ s: g.s, i, g }); }); return L; };
 const qpPhrase = x => { const t = majuscule((x || '').trim()), m = t.match(/^.{12,}?[.?!…](?=\s|$)/); const p = m ? m[0] : t; return p.length > 110 ? p.slice(0, 107).trimEnd() + '…' : p; };
 const qpRec = () => { const rec = current(); return rec && S.segs === rec.segs && rec.segs.some(g => !g.hors) ? rec : null; };
-Reel.quiVoit = () => { const rec = qpRec(); return !!rec && !Reel.choisit(rec) && !(Reel.job && Reel.job.id === rec.id) && (!rec.quiOk || !!S.modif); };
-Reel.presse = () => { const rec = qpRec(); return !!rec && !!rec.quiOk && !S.modif && rec.journaliste !== undefined; };
+Reel.quiVoit = () => { const rec = qpRec(); return !!rec && !Reel.choisit(rec) && !(Reel.job && Reel.job.id === rec.id) && !rec.quiOk; };
+Reel.presse = () => { const rec = qpRec(); return !!rec && !!rec.quiOk && rec.journaliste !== undefined; };
 // Ce qui manque encore : la phrase rouge (vide si tout est prêt). « noms » : les noms tels qu'ils sont tapés.
 const qpManque = (rec, noms) => {
   const V = qpVoix(), sans = V.filter(v => QP_VIDE(noms[v.s])).length, m = [];

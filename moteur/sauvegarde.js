@@ -46,7 +46,7 @@ const Sauve = {
   },
   stamp: rec => Sauve.hash(JSON.stringify([rec.meta, rec.names, rec.segs, rec.marks, rec.lang, rec.ai, rec.fav, rec.ready, rec.photo, rec.ms, (rec.parts || []).map(p => [p.type, p.ms]), ...(rec.journaliste !== undefined || rec.quiOk ? [rec.journaliste, !!rec.quiOk] : [])])),   // 10 déc. 2026 : journaliste / quiOk comptés seulement s'ils existent (anciennes marques inchangées)
   status: rec => !rec.backup ? 'none' : rec.backup.stamp === Sauve.stamp(rec) ? 'ok' : 'changed',
-  // Pour le nuage de la liste : 'none', 'changed' ou 'ok'. Mettre en favori ne demande pas une nouvelle copie.
+  // 11 déc. 2026 (demande) : plus de favoris. rec.fav reste dans stamp (ci-dessus) pour que les marques de copie déjà notées restent valables ; il n'est plus ni exporté, ni importé, ni affiché.
   mark4: rec => Sauve.status(rec),   // toutes les interviews ont leur nuage (3 déc. 2026, demande)
   when: ms => new Date(ms).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
   label(rec) {
@@ -278,7 +278,7 @@ const Sauve = {
     }
     // 1 : rien à copier -> échec dit, jamais « sauvegardée » (relecture du 7 déc.)
     if (!entries.length && !rec.segs.length) throw new Error('il n’y a ni son ni texte à copier');
-    const copy = { ...rec }; delete copy.partial; delete copy.backup; delete copy.echange; delete copy.wordBases;   // 7 déc. 2026 (demande) : wordBases (photo du dernier Word exporté) reste sur l’appareil
+    const copy = { ...rec }; delete copy.fav; /* 11 déc. 2026 : plus de favoris dans les copies */ delete copy.partial; delete copy.backup; delete copy.echange; delete copy.wordBases;   // 7 déc. 2026 (demande) : wordBases (photo du dernier Word exporté) reste sur l’appareil
     const json = JSON.stringify({ format: Sauve.FORMAT, version: Sauve.VERSION, app: 'À Voix Haute', savedAt: Date.now(), hash, parent: rec.echange || null, interview: copy, audio });
     for (const svc of Object.keys(ONLINE)) { const k = keyOf(svc); if (k && json.includes(k)) throw new Error('une clé se trouvait dans les données : sauvegarde annulée par sécurité'); }
     if (!quiet) Sauve.progress('Assemblage du fichier…');
@@ -537,7 +537,7 @@ const Sauve = {
     for (const k of ['resume', 'titre', 'citations', 'question']) if (r.ai && r.ai[k] && typeof r.ai[k].text === 'string') rec.ai[k] = { text: r.ai[k].text, model: str(r.ai[k].model, 60), ...(num(r.ai[k].at) ? { at: r.ai[k].at } : {}) };   // 9 déc. 2026 (demande) : les clés de l'ancien TASKS (écran « Analyse » supprimé, moteur/ecrans.js) ; les résultats gardés restent lus
     if (int(r.combien) >= 1 && r.combien <= 6) rec.combien = r.combien;
     if (int(r.marksFaits)) rec.marksFaits = Math.min(r.marksFaits, rec.marks.length);   // 5 déc. 2026 : moments déjà devenus chapitres (pas recréés)
-    if (r.fav) rec.fav = true; if (r.ready) rec.ready = true;
+    if (r.ready) rec.ready = true;   // 11 déc. 2026 (demande) : le favori d'un fichier est ignoré
     if (int(r.heard)) rec.heard = Math.min(int(r.heard), rec.parts.length);
     for (const k of ['joints', 'check']) if (Array.isArray(r[k])) rec[k] = r[k].filter(n => Number.isInteger(n) && n >= 0).slice(0, 500);
     if ([true, 'voix', 'parts'].includes(r.guessed)) rec.guessed = r.guessed;
@@ -703,7 +703,7 @@ const Sauve = {
   // Rend la nouvelle interview, sans rien écrire. Du fichier : le texte et tout ce qui touche la transcription (passages, langue, voix
   // distinguées, parties écoutées, jonctions, repères déjà devenus chapitres, durée du calcul, résumés). D'ici : la fiche (sauf les
   // « À préciser… » que le fichier précise), les noms des voix donnés ici (même numéro de voix), les repères (plus ceux du fichier),
-  // photo, favori, relue, image du lieu, nombre de personnes ; à défaut, ceux du fichier.
+  // photo, relue, image du lieu, nombre de personnes ; à défaut, ceux du fichier.
   DEFAUT: /^(Interlocuteur( \d+)?|Vous|Voix \d+)$/,   // noms de voix écrits par l'appli (comme whoIn, moteur/ecrans.js)
   fusion(target, f) {
     const c = JSON.parse(JSON.stringify(f.cleaned)), ici = JSON.parse(JSON.stringify(target));
@@ -721,7 +721,7 @@ const Sauve = {
     for (const m of c.marks) if (!pres(duFichier, m)) { const a = (ici.marks || []).find(x => Math.abs(x - m) < 1); duFichier.push(a === undefined ? m : a); }
     r.marks = [...duFichier]; for (const m of ici.marks || []) if (!pres(r.marks, m)) r.marks.push(m);
     if (r.marksFaits !== undefined) r.marksFaits = Math.min(r.marksFaits, duFichier.length);
-    for (const k of ['photo', 'fav', 'ready', 'placeImg', 'combien', 'lointaines', 'journaliste', 'quiOk']) if (ici[k] === undefined && c[k] !== undefined) r[k] = c[k];
+    for (const k of ['photo', 'ready', 'placeImg', 'combien', 'lointaines', 'journaliste', 'quiOk']) if (ici[k] === undefined && c[k] !== undefined) r[k] = c[k];
     // Son : les parties d'ici restent (durée prise du fichier si elle manquait ici), celles en plus viennent du fichier.
     r.parts = c.parts.map((p, k) => ici.parts[k] ? { ...ici.parts[k], ms: ici.parts[k].ms || p.ms } : p);
     r.ms = r.parts.length > ici.parts.length ? Math.max(c.ms, ici.ms || 0) : (ici.ms || c.ms);
@@ -914,7 +914,8 @@ const Sauve = {
   },
   // 7 déc. 2026 (demande) : sur l’ordinateur, la phrase pensée pour l’iPhone est remplacée (selon, moteur/ecrans.js).
   // 9 déc. 2026 (demande) : texte de la sauvegarde sur le Mac, avec un « i » qui donne les exemples ; police 13,5 px (demande : « trop grosse par rapport au reste »).
-  introMac: () => `<div style="padding:14px 16px;font-size:13.5px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire du logiciel. Elles disparaissent seulement si quelqu’un vide cette mémoire de Chrome.<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.fragile()}${Sauve.chromeInfo ? '<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px"><li>Chrome &gt; Effacer les données de navigation, avec la case « Cookies et autres données des sites » cochée et la période « Toutes les périodes » ;</li><li>ou Réglages de Chrome &gt; Confidentialité &gt; Données des sites, puis suppression des données de alex123berlin.github.io.</li></ul></div>' : ''}${Auto.dispo() ? '' : '<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes sur votre ordinateur.</p>'}</div>`,   // 9 déc. 2026 : Auto.bloc (sauvegarde automatique) remplace la recommandation quand Chrome sait choisir un dossier
+  // 11 déc. 2026 (P16, validée) : cadre court : « Une interview qui n’est que sur ce Mac se perd si les données de Chrome sont effacées. » + le « i ».
+  introMac: () => `<div style="padding:14px 16px;font-size:13.5px"><p style="margin:0 0 8px">Une interview qui n’est que sur ${APPAREIL === 'ordinateur' ? 'cet ordinateur' : 'ce Mac'} se perd si les données de Chrome sont effacées.<button class="infobtn" data-act="chromeInfo" aria-label="Exemples" aria-expanded="${!!Sauve.chromeInfo}">i</button></p>${Sauve.fragile()}${Sauve.chromeInfo ? '<div class="small mut" id="chrome-aide" style="margin:0 0 8px">Par exemple :<ul style="margin:4px 0 0;padding-left:18px"><li>Chrome &gt; Effacer les données de navigation, avec la case « Cookies et autres données des sites » cochée et la période « Toutes les périodes » ;</li><li>ou Réglages de Chrome &gt; Confidentialité &gt; Données des sites, puis suppression des données de alex123berlin.github.io.</li></ul></div>' : ''}${Auto.dispo() ? '' : '<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes sur votre ordinateur.</p>'}</div>`,   // 9 déc. 2026 : Auto.bloc (sauvegarde automatique) remplace la recommandation quand Chrome sait choisir un dossier
   // 9 déc. 2026 (relecture Fable, M9) : Chrome / Safari a refusé de protéger la mémoire (navigator.storage.persist, Sauve.init) :
   // une phrase orange de plus sous la première, sans changer les autres textes. Rien quand la réponse est inconnue (null).
   fragile() {
@@ -928,7 +929,8 @@ const Sauve = {
   // 9 déc. 2026 (demande) : pas de « i » sur l'iPhone.
   introTel: () => {
     const standalone = navigator.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
-    return `<div style="padding:14px 16px"><p style="margin:0 0 8px">Vos interviews sont gardées dans la mémoire de l’appli. ${standalone ? 'Elles disparaissent seulement si quelqu’un supprime l’appli de l’écran d’accueil ou efface ses données.' : 'Elles disparaissent si quelqu’un efface les données de Safari.'}</p>${Sauve.fragile()}${standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>'}<p style="margin:0">Nous vous recommandons d’enregistrer vos interviews les plus importantes en dehors de l’iPhone.</p></div>`;
+    // 11 déc. 2026 (P16, validée) : cadre court ; les avertissements orange (mémoire non protégée, Safari) restent quand ils s'appliquent.
+    return `<div style="padding:14px 16px"><p style="margin:0">Une interview qui n’est que sur cet iPhone se perd si ${standalone ? 'l’appli est supprimée' : 'les données de Safari sont effacées'}.</p>${(Sauve.fragile() + (standalone ? '' : '<p class="small" style="margin:0 0 8px;color:var(--warn)">Dans Safari, l’iPhone peut effacer vos interviews après 7 jours sans visite. Sauvegardez-les, puis mettez l’appli sur l’écran d’accueil : Partager → « Sur l’écran d’accueil ».</p>')).replace(/margin:0 0 8px/g, 'margin:8px 0 0')}</div>`;
   },
   listCard() {
     const list = Sauve.todo(), busy = !!Sauve.working, wait = !busy && Sauve.ready && Sauve.ready.pending;

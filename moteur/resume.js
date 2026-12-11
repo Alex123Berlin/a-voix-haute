@@ -5,25 +5,19 @@
 // « « texte » — Nom »), affiché en haut du texte dans un cadre repliable et repris dans le Word (Fichiers.docx, 7e argument).
 // Tout est posé APRÈS le dessin de la page (draw est enveloppé) : ecrans.js et prototype.html n'ont que de petits branchements.
 {
-  // La clé Claude : même fiche que Groq et ElevenLabs dans Réglages (keyRows parcourt ONLINE). Jamais dans le code.
-  ONLINE.claude = { name: 'Claude', store: 'a-voix-haute.claude', url: 'https://api.anthropic.com/v1/messages', max: 0,
-    hint: 'sk-ant-…', faut: 'Il faut d’abord une clé Claude (payante, à l’usage).',
-    info: `Sert seulement au résumé (« Résumer », en haut du texte). Meilleure qualité. Payant : environ 1 à 3 centimes par résumé, prélevés sur votre compte Anthropic.<br><br><b>Ce que Claude reçoit.</b> Le texte de l’interview et les noms des voix, pas le son.<br><br><b>Vos données.</b> Service tiers aux États-Unis (Anthropic). Il n’entraîne pas d’IA avec le texte envoyé par une clé.`,
-    steps: ['Ouvrez <a class="textlink" href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> et créez un compte.', 'Dans « Billing », ajoutez un peu de crédit (5 $ suffisent pour des centaines de résumés).', `Dans « API Keys », ${touchez} « Create Key ». Copiez la clé : elle commence par « sk-ant- » et n’est montrée qu’une fois.`, `Collez-la ci-dessous, puis ${touchez} « Enregistrer la clé » : l’appli la vérifie aussitôt${AVION_OFF}.`],
-    auth: key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }), check: 'https://api.anthropic.com/v1/models' };
-
+  // 11 déc. 2026 (maquette P16 validée) : plus de clé Claude, ni de « Via Claude » dans les choix du résumé. Il reste Groq et « Sur cet appareil ».
   const GROQ = 'https://api.groq.com/openai/v1/chat/completions', GROQ_MODELE = 'openai/gpt-oss-120b';   // comme Capito (capito/index.html)
   const CLAUDE_MODELE = 'claude-sonnet-5-5';
   // Le modèle de l'ancien écran « Analyse » (supprimé le 9 déc. 2026, commit ce7623f) : Qwen 2.5 Instruct, version allégée q8.
   const APPAREIL_MODELE = PHONE ? 'onnx-community/Qwen2.5-0.5B-Instruct' : 'onnx-community/Qwen2.5-1.5B-Instruct';
-  // Au-delà, le texte est résumé par morceaux, puis une synthèse est faite (Groq : environ 100 000 caractères au plus par demande).
-  const LIMITE = { groq: 100000, claude: 300000, local: 6000 };
+  // Au-delà, le texte est résumé par morceaux, puis une synthèse est faite.
+  // Groq gratuit (10 déc. 2026, console.groq.com/docs/rate-limits) : gpt-oss-120b limité à 8 000 jetons par minute, réponse comprise.
+  // D’où des morceaux de 12 000 caractères (environ 3 500 jetons), envoyés un par un, avec une pause quand Groq le demande (code 429).
+  const LIMITE = { groq: 12000, claude: 300000, local: 6000 };
   const MODES = [['groq', 'Via Groq (service tiers)', '⚡ Gratuit et rapide. Le texte est envoyé aux États-Unis.'],
-    ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.'],
-    ['claude', 'Via Claude (service tiers)', '🎯 Meilleure qualité. Payant : environ 1&nbsp;à&nbsp;3&nbsp;centimes par résumé, avec votre clé Claude (Réglages). Texte envoyé aux États-Unis.']];
-
+    ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.']];
   // ouvert : numéro de l'interview dont le panneau est ouvert ; mode : ligne cochée ; enCours : { mode, etape, stop } ; plie : cadres repliés.
-  const R = window.Resume = { ouvert: null, mode: null, enCours: null, erreur: '', plie: new Set(), tout: new Set() };
+  const R = window.Resume = { MODES, ouvert: null, mode: null, enCours: null, erreur: '', plie: new Set(), tout: new Set() };
 
   // ---------- Le texte envoyé ----------
   // Les tours de parole, sans les passages écartés (hors) ; le journaliste est rec.journaliste, sinon la voix devinée par Fichiers.presse.
@@ -86,7 +80,7 @@ ${FORME}`;
   // ---------- Les trois services ----------
   const Erreur = (t, cle) => Object.assign(new Error(t), { clair: true, cle });
   const horsLigne = () => Erreur(`Pas de connexion Internet${selon(' (le mode Avion la coupe)', '')} : reconnectez-vous, puis réessayez. « Sur cet appareil » marche sans Internet une fois le modèle téléchargé.`);
-  async function enLigne(svc, prompt, signal) {
+  async function enLigne(svc, prompt, signal, essai = 0) {
     const key = keyOf(svc), n = ONLINE[svc].name;
     if (!key) throw Erreur(`Il faut une clé ${n} : ajoutez-la dans les Réglages (« Clés des services en ligne »).`, true);
     if (navigator.onLine === false) throw horsLigne();
@@ -94,16 +88,29 @@ ${FORME}`;
     try {
       r = svc === 'groq'
         ? await fetch(GROQ, { method: 'POST', signal, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: GROQ_MODELE, temperature: 0.3, max_completion_tokens: 8000, reasoning_effort: 'low', include_reasoning: false, messages: [{ role: 'system', content: SYSTEME }, { role: 'user', content: prompt }] }) })
+          body: JSON.stringify({ model: GROQ_MODELE, temperature: 0.3, max_completion_tokens: Math.max(1200, Math.min(4500, 7600 - Math.ceil((SYSTEME.length + prompt.length) / 3))), reasoning_effort: 'low', include_reasoning: false, messages: [{ role: 'system', content: SYSTEME }, { role: 'user', content: prompt }] }) })
         : await fetch(ONLINE.claude.url, { method: 'POST', signal, headers: { ...ONLINE.claude.auth(key), 'content-type': 'application/json' },
           body: JSON.stringify({ model: CLAUDE_MODELE, max_tokens: 8000, system: SYSTEME, messages: [{ role: 'user', content: prompt }] }) });
       corps = await r.text();
     } catch (e) { if (e && e.name === 'AbortError') throw e; throw horsLigne(); }
     let d = null; try { d = JSON.parse(corps); } catch (e) { /* réponse illisible */ }
-    if (r.ok && d) { const t = svc === 'groq' ? d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content : (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    if (r.ok && d) { noteCle(svc, 'ok'); const t = svc === 'groq' ? d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content : (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
       if (t) return t; throw Erreur(`${n} a répondu sans texte. Réessayez dans un moment.`); }
+    // 11 déc. 2026 : Groq répond 403 « model_permission_blocked_project » quand le PROJET Groq n'autorise que la transcription.
+    // La clé est bonne (la transcription marche) : ne pas la marquer refusée, dire où l'autoriser.
+    if (r.status === 403 && svc === 'groq' && /model_permission_blocked|blocked at the (project|organization) level/i.test(corps))
+      throw Erreur(`Votre clé Groq est bonne (elle sert à la transcription), mais votre projet Groq n’autorise pas le modèle du résumé. Sur console.groq.com, ouvrez Settings › Limits et autorisez « ${GROQ_MODELE} », ou créez un nouveau projet avec une nouvelle clé.`);
     if (r.status === 401 || r.status === 403) { noteCle(svc, 'refus'); throw Erreur(`${n} refuse la clé : collez-la de nouveau, en entier, dans les Réglages.`, true); }
-    if (r.status === 413 || /context_length|too long|too many tokens|maximum context/i.test(corps)) throw Erreur(`Le texte est trop long pour ${n}, même par morceaux. Essayez « Via Claude » ou « Sur cet appareil ».`);
+    if (r.status === 413 && svc === 'groq') throw Erreur('Groq refuse une demande trop grosse pour son offre gratuite. Essayez « Sur cet appareil ».');
+    if (r.status === 413 || /context_length|too long|too many tokens|maximum context/i.test(corps)) throw Erreur(`Le texte est trop long pour ${n}, même par morceaux. Essayez « Sur cet appareil ».`);
+    if (r.status === 429 && svc === 'groq' && essai < 6) {   // limite par minute : attendre ce que Groq indique, puis réessayer
+      const m = corps.match(/try again in (?:(\d+)m)?([\d.]+)s/i), s = Math.min(70, Math.ceil((m ? (+m[1] || 0) * 60 + +m[2] : 20) + 1));
+      if (/per day|TPD|RPD/i.test(corps)) throw Erreur('Quota du jour de Groq atteint (offre gratuite). Réessayez demain, ou choisissez un autre mode.');
+      for (let k = s; k > 0; k--) { if (signal && signal.aborted) throw Object.assign(new Error('arrêt'), { name: 'AbortError' });
+        if (R.enCours) { R.enCours.etape = `Pause demandée par Groq (offre gratuite limitée par minute) : reprise dans ${k} s…`; R.maj(); }
+        await new Promise(ok => setTimeout(ok, 1000)); }
+      if (R.enCours) { R.enCours.etape = R.enCours.etape0 || 'Résumé en cours…'; R.maj(); }
+      return enLigne(svc, prompt, signal, essai + 1); }
     if (r.status === 429) throw Erreur(svc === 'groq' ? 'Quota Groq atteint : l’offre gratuite limite le nombre de demandes par minute et par jour. Réessayez dans quelques minutes, ou choisissez un autre mode.' : 'Claude reçoit trop de demandes de votre compte : réessayez dans une minute.');
     if (svc === 'claude' && /credit balance/i.test(corps)) throw Erreur('Le crédit de votre compte Claude est épuisé : ajoutez du crédit sur console.anthropic.com (« Billing »).');
     if (r.status === 529 || r.status >= 500) throw Erreur(`${n} est surchargé ou en panne pour l’instant (code ${r.status}). Réessayez dans un moment.`);
@@ -124,10 +131,13 @@ ${FORME}`;
     w.onerror = e => ko(Erreur('Le moteur n’a pas démarré. ' + (e.message || '')));
     w.postMessage({ type: 'resume', model: APPAREIL_MODELE, system: SYSTEME, prompts });
   });
-  const demande = async (mode, prompts, signal) => mode === 'local' ? R.surAppareil(prompts) : Promise.all(prompts.map(p => enLigne(mode, p, signal)));
+  const demande = async (mode, prompts, signal) => mode === 'local' ? R.surAppareil(prompts) : mode === 'groq' ? (async () => { const out = [];   // un par un : la limite gratuite est par minute
+      for (let k = 0; k < prompts.length; k++) { if (R.enCours && prompts.length > 1) { R.enCours.etape0 = R.enCours.etape = `Texte long : morceau ${k + 1} sur ${prompts.length}…`; R.maj(); }
+        out.push(await enLigne(mode, prompts[k], signal)); } return out; })()
+    : Promise.all(prompts.map(p => enLigne(mode, p, signal)));
 
   R.fait = async (rec, mode, signal) => {
-    const { texte, j, nom } = R.tours(rec), mots = R.cible(rec, mode), tete = consigne(rec, j, nom, mode === 'local' ? 120 : Math.max(150, Math.round(mots / 2)));
+    const { texte, j, nom } = R.tours(rec), mots = R.cible(rec, mode), tete = consigne(rec, j, nom, mode === 'local' ? 120 : mode === 'groq' ? 200 : Math.max(150, Math.round(mots / 2)));
     if (!texte.trim()) throw Erreur('Le texte est vide : rien à résumer.');
     const bouts = morceaux(texte, LIMITE[mode]);
     let rep;
@@ -136,6 +146,7 @@ ${FORME}`;
       if (R.enCours) { R.enCours.etape = `Texte long : résumé en ${bouts.length} morceaux, puis synthèse…`; R.maj(); }
       const parts = (await demande(mode, bouts.map((b, k) => `${tete}\n\nCeci est le morceau ${k + 1} sur ${bouts.length} de la transcription :\n${b}`), signal)).map(R.lit);
       const cand = parts.flatMap(p => R.verifie(rec, p.citations));
+      if (R.enCours) { R.enCours.etape0 = R.enCours.etape = 'Synthèse des morceaux…'; R.maj(); }
       rep = R.lit((await demande(mode, [`${SYNTHESE(mots)}\n\nRésumés partiels :\n${parts.map((p, k) => `${k + 1}. ${p.resume.replace(/\n+/g, ' ')}`).join('\n')}\n\nCitations candidates :\n${R.lignes(cand) || '(aucune)'}`], signal))[0]);
       if (!rep.citations.length) rep.citations = cand;
     }
@@ -146,6 +157,8 @@ ${FORME}`;
   };
 
   // ---------- Les gestes ----------
+  // P16 : « Transcrire et résumer » et « Obtenir un nouveau résumé » lancent le résumé avec le mode choisi (rien d’autre ne change).
+  R.lance = (rec, mode) => { R.mode = mode; return lance(rec); };
   const lance = async rec => {
     const mode = R.mode, ctl = new AbortController();
     R.erreur = ''; R.enCours = { id: rec.id, mode, etape: mode === 'local' ? 'Préparation du modèle…' : 'Résumé en cours…', arret: () => ctl.abort() };
@@ -181,7 +194,7 @@ ${FORME}`;
     return `<div class="rescadre"><button class="restete" data-act="resPlie" aria-expanded="${!plie}"><span aria-hidden="true">${plie ? '▸' : '▾'}</span> Résumé</button>${plie ? '' : tout ? `<div class="rescorps">${corps}</div>${cit}${long ? '<button class="reslire" data-act="resTout">Réduire le résumé</button>' : ''}` : `<div class="rescorps court">${corps}</div><button class="reslire" data-act="resTout">Lire tout le résumé</button>`}</div>`; };
   R.panneau = rec => {
     const E = R.enCours && R.enCours.id === rec.id ? R.enCours : null;
-    if (E) return `<div class="respanel" role="group" aria-label="Résumé"><div class="card resattente" role="status"><b>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${ONLINE[E.mode].name}…`}</b><p class="small mut" id="res-etape">${esc(E.etape || '')}</p><p class="small mut">${E.mode === 'local' ? 'Gardez la page ouverte. La première fois, le modèle (environ 1 Go) se télécharge.' : 'Quelques secondes à une minute.'}</p><button class="btn soft" data-act="resStop">Arrêter</button></div></div>`;
+    if (E) return `<div class="respanel" role="group" aria-label="Résumé"><div class="card resattente" role="status"><b>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${ONLINE[E.mode].name}…`}</b><p class="small mut" id="res-etape">${esc(E.etape || '')}</p><p class="small mut">${E.mode === 'local' ? 'Gardez la page ouverte. La première fois, le modèle (environ 1 Go) se télécharge.' : E.mode === 'groq' ? 'Quelques secondes ; pour une longue interview, plusieurs minutes (Groq gratuit limite la quantité de texte par minute).' : 'Quelques secondes à une minute.'}</p><button class="btn soft" data-act="resStop">Arrêter</button></div></div>`;
     const err = R.erreur ? `<p class="small reserr" role="alert">${esc(R.erreur)}</p>` : '';
     return `<div class="respanel" role="group" aria-label="Choisissez le mode de résumé"><div class="card"><p class="restitre">Choisissez le mode de résumé</p>${err}${MODES.map(([v, t, d]) => {
       const sans = v !== 'local' && !keyOf(v);
@@ -195,17 +208,11 @@ ${FORME}`;
     const zone = read.closest('.screen') || document, outils = zone.querySelector('.outils');
     if (!outils) return;
     const deja = !!(rec.ai && rec.ai.resume && rec.ai.resume.text);
-    // Pendant « Modifier », le bouton est caché mais garde sa place : « Modifier » ne bouge pas (boutons-bleus.cjs).
-    // Sauf pendant qu'un nouveau chapitre se nomme (S.chapNeuf) : « Modifier » reprend sa place d'avant et ne cache pas le champ ni son « OK ».
-    if (S.modif && S.chapNeuf) return;
-    if (S.modif) { outils.insertAdjacentHTML('beforeend', `<button class="resbtn" tabindex="-1" aria-hidden="true" style="visibility:hidden">${deja ? 'Refaire le résumé' : 'Résumer'}</button>`); }
-    else outils.insertAdjacentHTML('beforeend', `<button class="resbtn" data-act="resOuvre" aria-expanded="${R.ouvert === rec.id}">${deja ? 'Refaire le résumé' : 'Résumer'}</button>`);
+    outils.insertAdjacentHTML('beforeend', `<button class="resbtn" data-act="resOuvre" aria-expanded="${R.ouvert === rec.id}">${deja ? 'Refaire le résumé' : 'Résumer'}</button>`);
     // La ligne des chapitres (▲ ▼, nom coupé par « … ») s'arrête avant le premier bouton de droite, « Résumer » compris.
     const ch = zone.querySelector('.chnav'), b0 = outils.querySelector('button');
     if (ch && b0 && ch.parentElement) { const pr = ch.parentElement.getBoundingClientRect(), z = pr.width / Math.max(1, ch.parentElement.offsetWidth); ch.style.right = Math.ceil((pr.right - b0.getBoundingClientRect().left) / z + 6) + 'px'; }
     // Sous la ligne « Modifier » (le premier .chap du texte, 44 px, porte cette ligne), avant « Journaliste : … » et le texte.
-    // Pendant « Modifier », les titres de chapitre (boutons) s'arrêtent avant « Modifier » : il ne les recouvre pas.
-    if (S.modif) { const z = read.getBoundingClientRect().width / Math.max(1, read.offsetWidth), b1 = outils.querySelector('button'); if (b1) read.style.setProperty('--resplace', Math.ceil((read.getBoundingClientRect().right - b1.getBoundingClientRect().left) / z + 4) + 'px'); return; }
     if (deja) { const l = read.querySelector('.chap'), pa = l && l.parentElement; if (l && l === pa.firstElementChild && (pa === read || pa === read.firstElementChild)) l.insertAdjacentHTML('afterend', R.cadre(rec)); else read.insertAdjacentHTML('afterbegin', R.cadre(rec).replace('class="rescadre"', 'class="rescadre seul"')); }
     const ancre = zone.querySelector('.pied .menuancre');
     if (ancre && (R.ouvert === rec.id || (R.enCours && R.enCours.id === rec.id))) {

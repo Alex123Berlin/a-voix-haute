@@ -372,7 +372,7 @@ Voix.ecouter = async (rec, seul, suite) => {
       const offset = k => rec.parts.slice(0, k).reduce((sum, p) => sum + (p.ms || 0), 0) / 1000;
       found.segs.forEach(g => { if (g.t === null) g.t = mmss(offset(g.part || 0) + g.start); });
       const had = rec.segs.filter(g => g.fr).length, lost = had && found.segs.some(g => !g.fr);
-      rec.segs.splice(0, rec.segs.length, ...found.segs); oublieVoix(rec.segs);
+      rec.segs.splice(0, rec.segs.length, ...found.segs);
       if (lost) Reel.warn = 'Les voix ont été écoutées. Certains passages ont été découpés : leur traduction est à refaire, avec « Traduire en français ».';
       if (!suite) rec.guessed = 'voix';
       if (current() === rec) S.sel = null;
@@ -536,8 +536,6 @@ function ecarte(g) {
   g.hors = 1; delete g.loin;
   if (g.ch) { const L = S.segs, i = L.indexOf(g), to = L.slice(i + 1).find(x => !x.hors) || L.slice(0, i).reverse().find(x => !x.hors); if (to) { to.ch = to.ch ? (L.indexOf(to) > i ? g.ch + ' · ' + to.ch : to.ch + ' · ' + g.ch) : g.ch; g.chParti = g.ch; } delete g.ch; }
   if (S.segs[S.sel] === g) S.sel = null;
-  if (S.edit && S.edit.g === g) S.edit = null;
-  if (S.qui && S.qui.g === g) S.qui = null;
 }
 // Remettre : le passage revient ; son titre de chapitre aussi, s'il est encore là où il était allé (sinon : rien, pour ne pas le doubler).
 function remets(g) {
