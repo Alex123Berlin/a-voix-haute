@@ -1,7 +1,8 @@
 // 11 déc. 2026 (maquette validée P16, agent C) : l'écran de RÉSULTAT d'une interview (iPhone, et colonne de droite du Mac).
 // Ordre (P16) : barre du haut (retour, Rechercher), cadre de l'interview, cadre « Indiquer le nom des interlocuteurs » (seulement quand
 // la transcription ET le résumé sont prêts, jusqu'à « Valider les noms »), onglets Transcription | Résumé, le texte ; en bas, fixés :
-// [Envoyer le Word] [⋯]. « Envoyer le Word » = aperçu, puis la feuille de partage (Web Share API, le .docx). « ⋯ » = fenêtre sans titre :
+// [Exporter en Word] [⋯]. « Exporter en Word » = aperçu, puis « Envoyer par » (iPhone : feuille de partage) ou « Enregistrer sous » (Mac).
+// « ⋯ » = fenêtre sans titre :
 // Envoyer le fichier d'interview, Retranscrire mon interview, Obtenir un nouveau résumé, [Annuler] [Supprimer].
 // Rien n'est simulé : Word = Sauve.word (le même que dans la copie) ; fichier d'interview = Sauve.build ; retranscrire = la transcription de
 // l'appli (S.choix + « combien ») ; nouveau résumé = moteur/resume.js (Resume.mode + « resValide ») ; supprimer = « delYes » (corbeille).
@@ -12,6 +13,7 @@
   const ICS = {
     share: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
     trois: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
+    enreg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>',
     ok: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>' };
 
   // ---------- Ce qui est lu sur l'interview ----------
@@ -181,7 +183,7 @@
     if (P.refaire && P.refaire.id === rec.id) return pageRefaire(rec, d);
     return `${toast()}<div class="nav titled"><button class="round" data-go="home" aria-label="Retour">${ic.back}</button><label class="find">${ic.search}<input id="find" placeholder="Rechercher" value="${esc(S.find)}" aria-label="Rechercher dans l’interview"></label></div>
       ${tete(d)}<div class="scroll p16r-scroll" id="read">${contenu(norm(S.find.trim()))}</div>
-      <div class="p16r-pied"><button class="p16r-btn" data-act="p16Word">${ICS.share}Envoyer le Word</button><button class="p16r-more" data-act="p16Plus" aria-label="Autres actions" aria-expanded="${!!(S.sheet && S.sheet.t === 'p16plus')}">${ICS.trois}</button></div>${tabs('home')}`; };
+      <div class="p16r-pied"><button class="p16r-btn" data-act="p16Word">${ICS.share}Exporter en Word</button><button class="p16r-more" data-act="p16Plus" aria-label="Autres actions" aria-expanded="${!!(S.sheet && S.sheet.t === 'p16plus')}">${ICS.trois}</button></div>${tabs('home')}`; };
   // La recherche (prototype.html) redessine #read avec segs() : sur notre écran, notre contenu.
   { const avant = segs; segs = function () { return pageDroite() === 'text' && notre(rec0()) && !(P.refaire && P.refaire.id === rec0().id) ? contenu(norm(S.find.trim())) : avant(); }; }
 
@@ -206,10 +208,15 @@
       <div class="p16r-rangee"><button class="p16r-btn soft" data-act="close2">Annuler</button><button class="p16r-choix rouge" data-act="p16Suppr"><span><b>Supprimer</b></span></button></div>`, 'Autres actions'),
     p16suppr: () => fen(`<h2>Supprimer cette interview ?</h2><p class="p16r-petit" style="margin:6px 4px 14px">Elle reste 30 minutes dans « Interviews supprimées » (Réglages), puis elle est effacée pour de bon.</p>
       <div class="p16r-rangee"><button class="p16r-btn soft" data-act="p16Plus">Garder</button><button class="p16r-btn" data-act="delYes" data-i="${S.cur}">Supprimer</button></div>`, 'Supprimer cette interview ?'),
-    // P9 : « Envoyer le Word » montre d'abord l'aperçu, puis la feuille de partage ; pas de bouton « Aperçu », pas de « Enregistrer dans Fichiers ».
+    // P9 : « Exporter en Word » montre d'abord l'aperçu ; pas de bouton « Aperçu », pas de « Enregistrer dans Fichiers ».
+    // 11 déc. 2026 (demande) : le 2e bouton dépend de l'appareil (PHONE, moteur/ecrans.js) : « Envoyer par » sur l'iPhone (feuille de
+    // partage : AirDrop, Mail…), « Enregistrer sous » sur le Mac (fenêtre de choix de l'emplacement). Si le partage de l'iPhone échoue,
+    // le panneau propose « Télécharger le Word » (P.wordRepli) ; l’aperçu y est raccourci pour que les boutons restent visibles.
     p16word: () => { const rec = rec0(); if (!rec) return ''; const n = voix(rec).length, J = journaliste(rec);
-      return fen(`<h2>Aperçu du Word</h2>${n < 3 && J >= 0 ? '<p class="p16r-petit" style="margin:4px 4px 8px">Même mise en page que l’onglet « Transcription ».</p>' : ''}${apercu(rec)}
-      <div class="p16r-rangee deux"><button class="p16r-btn soft" data-act="close2">Annuler</button><button class="p16r-btn" data-act="p16WordGo">${ICS.share}Envoyer le Word</button></div>`, 'Aperçu du Word', true); },
+      const repli = P.wordRepli && P.wordRepli.id === rec.id ? `<p class="p16r-petit" role="alert" style="margin:8px 4px 0;color:var(--rouge,#B0432B);font-weight:600">${esc(P.wordRepli.t)}</p>` : '';
+      const go = repli ? `<button class="p16r-btn" data-act="p16WordDl">${ICS.enreg}Télécharger le Word</button>` : PHONE ? `<button class="p16r-btn" data-act="p16WordGo">${ICS.share}Envoyer par</button>` : `<button class="p16r-btn" data-act="p16WordGo">${ICS.enreg}Enregistrer sous</button>`;
+      return fen(`<h2>Aperçu du Word</h2>${n < 3 && J >= 0 ? '<p class="p16r-petit" style="margin:4px 4px 8px">Même mise en page que l’onglet « Transcription ».</p>' : ''}${repli ? apercu(rec).replace('class="p16r-word"', 'class="p16r-word" style="max-height:30vh;overflow:auto"') : apercu(rec)}${repli}
+      <div class="p16r-rangee deux"><button class="p16r-btn soft" data-act="close2">Annuler</button>${go}</div>`, 'Aperçu du Word', true); },
     p16jour: () => { const rec = rec0(); if (!rec) return ''; const J = journaliste(rec), V = vus(rec);
       return fen(`<h2>Qui pose les questions ?</h2><p class="p16r-petit" style="margin:0 4px 6px">Ses phrases sont en gras, dans le texte et dans le Word.</p>
       ${voix(rec).map(s => { const t = majuscule(nu(V.find(x => x.s === s))); return `<button class="p16r-choix ${J === s ? 'on' : ''}" data-act="p16J" data-v="${s}" aria-pressed="${J === s}"><span class="coche">${J === s ? ICS.ok : ''}</span><span><b>${esc(nomDe(s))}</b><span class="d">« ${esc(t.length > 60 ? t.slice(0, 58).replace(/[\s,.;:]+\S*$/, '') + '…' : t)} »</span></span></button>`; }).join('')}
@@ -229,18 +236,37 @@
   // (événement « avh-exporte ») : son nuage n'est plus barré. L'icône elle-même est dessinée par la liste (agent B).
   const exporte = async (rec, how) => { rec.exporte = { at: Date.now(), how }; await Base.save(rec).catch(() => {}); refreshRow(rec);
     document.dispatchEvent(new CustomEvent('avh-exporte', { detail: { id: rec.id, how } })); };
-  const partage = async files => { // la feuille de partage (Web Share API) ; sinon, sur le Mac, « Enregistrer sous » (Sauve.deliver)
-    if (navigator.canShare && navigator.share) { let can = false; try { can = navigator.canShare({ files }); } catch (e) { can = false; }
-      if (can) { try { await navigator.share({ files }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; if (e && e.name === 'NotAllowedError') return 'needs-tap'; if (PHONE) return 'failed'; } } }
-    return Sauve.deliver([{ files }]); };
+  // 11 déc. 2026 (demande ; cause de « Le menu de partage ne s'est pas ouvert » sur le Mac) : le Word passait par navigator.share, même
+  // sur le Mac. Chrome sur Mac refuse (ou n'ouvre pas) le partage d'un .docx ; ce premier essai consommait le clic, et la fenêtre
+  // « Enregistrer sous » qui suivait était refusée faute de clic (SecurityError → « needs-tap » → le message). Désormais : un seul appel par
+  // appareil, fait tout de suite dans le clic, avec un Word préparé dès l'ouverture de l'aperçu (P.word).
+  const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const prepareWord = rec => { P.word = null; try { P.word = { id: rec.id, stamp: Sauve.stamp(rec), f: Sauve.word(rec) }; } catch (e) { P.word = { id: rec.id, err: e }; } };
+  const wordDe = rec => { const w = P.word && P.word.id === rec.id && P.word.stamp === Sauve.stamp(rec) ? P.word : null; if (w && w.err) throw w.err; return w ? w.f : Sauve.word(rec); };
+  const annule = e => e && e.name === 'AbortError';
+  const remis = async (rec, f, texte) => { P.wordRepli = null; S.sheet = null;
+    rec.wordBases = { at: Date.now(), nom: f.name, segs: vus(rec).map(g => ({ s: g.s, x: g.x })) }; await exporte(rec, 'word'); dit(texte, true, 6000); };
+  const telecharge = (rec, f, pourquoi) => { Fichiers.download(f, f.name);
+    return remis(rec, f, PHONE ? `${pourquoi}Word téléchargé : « ${f.name} ». Vérifiez qu’il est bien dans l’appli Fichiers, dossier Téléchargements.` : `${pourquoi}Le Word est enregistré dans le dossier Téléchargements, sous le nom « ${f.name} ».`); };
   const envoieWord = async rec => {
-    let f; try { f = Sauve.word(rec); } catch (e) { return dit('Le Word n’a pas pu être fait : ' + (e && e.message), false, 6000); }   // fait tout de suite : le geste vaut pour le partage
-    S.sheet = null; draw();
-    let how; try { how = await partage([f]); } catch (e) { return dit('L’envoi du Word a échoué : ' + (e && e.message), false, 6000); }
-    if (['shared', 'saved', 'downloaded'].includes(how)) {
-      rec.wordBases = { at: Date.now(), nom: f.name, segs: vus(rec).map(g => ({ s: g.s, x: g.x })) }; await exporte(rec, 'word');
-      dit(how === 'saved' ? `Word enregistré : « ${Sauve.ou.noms[0]} ».` : how === 'shared' ? `Word remis au menu de partage ${DU_APPAREIL}.` : PHONE ? `Word téléchargé : « ${f.name} ».` : `Word enregistré dans le dossier Téléchargements : « ${f.name} ».`, true, 4500);
-    } else if (how !== 'picker-cancelled') dit(how === 'cancelled' ? 'Partage annulé : le Word n’a pas été remis.' : `Le menu de partage ne s’est pas ouvert : ${tchz()} de nouveau « Envoyer le Word ».`, false, 5000);
+    let f; try { f = wordDe(rec); } catch (e) { S.sheet = null; return dit('Le Word n’a pas pu être fait : ' + (e && e.message), false, 6000); }
+    if (PHONE) { // iPhone : « Envoyer par » = la feuille de partage d'iOS (AirDrop, Mail, Fichiers…)
+      let can = false; try { can = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] })); } catch (e) { can = false; }
+      if (can) {
+        try { await navigator.share({ files: [f], title: f.name }); return remis(rec, f, 'Word remis au menu de partage de l’iPhone. Vérifiez qu’il est bien arrivé : l’appli ne peut pas le voir.'); }
+        catch (e) { if (annule(e)) { P.wordRepli = null; return; } }   // fermé sans choisir : rien ne se passe, l'aperçu reste ouvert
+      }
+      P.wordRepli = { id: rec.id, t: can ? 'Le menu de partage de l’iPhone n’a pas pu s’ouvrir. Vous pouvez télécharger le Word à la place : il ira dans l’appli Fichiers, dossier Téléchargements.' : 'Ce navigateur ne peut pas envoyer de fichier Word. Vous pouvez le télécharger à la place : il ira dans l’appli Fichiers, dossier Téléchargements.' };
+      S.sheet = { t: 'p16word' }; return draw();
+    }
+    // Mac : « Enregistrer sous » = la fenêtre de choix de l'emplacement (Chrome). Safari ne l'a pas : téléchargement.
+    if (typeof window.showSaveFilePicker !== 'function' || window.AVH_TELECHARGER) return telecharge(rec, f, 'Ce navigateur n’ouvre pas la fenêtre « Enregistrer sous ». ');
+    let h;
+    try { h = await window.showSaveFilePicker({ suggestedName: f.name, startIn: 'downloads', types: [{ description: 'Document Word', accept: { [DOCX]: ['.docx'] } }] }); }
+    catch (e) { if (annule(e)) return; return telecharge(rec, f, 'La fenêtre « Enregistrer sous » n’a pas pu s’ouvrir. '); }   // fermée sans choisir : aucun message
+    try { const w = await h.createWritable(); await w.write(f); await w.close(); }
+    catch (e) { return telecharge(rec, f, `Le Word n’a pas pu être écrit à l’endroit choisi (${(e && e.message) || 'erreur'}). `); }
+    return remis(rec, f, `Word enregistré : « ${h.name} ».`);
   };
   const envoieFichier = async rec => {
     S.sheet = null;
@@ -282,8 +308,9 @@
       if (a === 'p16Jour') { S.sheet = { t: 'p16jour' }; draw(); return true; }
       if (a === 'p16Plus') { S.sheet = { t: 'p16plus' }; draw(); return true; }
       if (a === 'p16Suppr') { S.sheet = { t: 'p16suppr' }; draw(); return true; }
-      if (a === 'p16Word') { S.sheet = { t: 'p16word' }; draw(); return true; }
+      if (a === 'p16Word') { P.wordRepli = null; prepareWord(rec); S.sheet = { t: 'p16word' }; draw(); return true; }   // le Word est prêt avant le clic sur « Envoyer par » / « Enregistrer sous »
       if (a === 'p16WordGo') { envoieWord(rec).catch(fail); return true; }
+      if (a === 'p16WordDl') { let f; try { f = wordDe(rec); } catch (e) { S.sheet = null; dit('Le Word n’a pas pu être fait : ' + (e && e.message), false, 6000); return true; } telecharge(rec, f, '').catch(fail); return true; }
       if (a === 'p16Fichier') { envoieFichier(rec).catch(fail); return true; }
       if (a === 'p16Refaire') { S.sheet = null; P.refaire = { id: rec.id, t: v, n: [2, 3, 4, 5].includes(rec.combien) ? rec.combien : rec.combien > 5 ? 5 : Math.min(5, Math.max(2, voix(rec).length)), choix: null }; draw(); return true; }
       if (a === 'p16RfN') { P.refaire.n = +v; P.refaire.choix = null; draw(); return true; }
@@ -582,7 +609,7 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 document.head.insertAdjacentHTML('beforeend', '<style>.p16r-toast:not(:has(svg)){background:#221C18;box-shadow:0 10px 24px rgba(0,0,0,.3);font-size:14px;font-weight:600;line-height:1.35;white-space:normal;text-align:left}</style>');
 
 // ---------- 11 déc. 2026 (demande) : ce qui s'ouvre depuis la barre du bas s'affiche juste au-dessus d'elle ----------
-// « ⋯ » (Autres actions, Supprimer ?), « Envoyer le Word » (aperçu), le « ⋯ » des modèles et les petites fenêtres lancées par
+// « ⋯ » (Autres actions, Supprimer ?), « Exporter en Word » (aperçu), le « ⋯ » des modèles et les petites fenêtres lancées par
 // « Transcrire et résumer » (clé manquante, via mon ordinateur) : un panneau de la largeur de la barre, coins arrondis, posé 8 px
 // au-dessus d'elle, sur l'iPhone comme dans le panneau droit du Mac. Les grandes pages (Retranscrire…) ne changent pas.
 {
