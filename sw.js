@@ -5,8 +5,8 @@
 // Wikipédia ou aux modèles ne passent jamais par ici.
 // VERSION change dès qu'un seul fichier change. Chaque fichier est comparé à son empreinte : si l'envoi sur GitHub est
 // incomplet ou en retard, la nouvelle version n'est pas installée et l'ancienne continue de marcher.
-const VERSION = 'e0b5900b96', FILES = {
- "index.html": "d45d2d5e9561618279617cb96a60b52c92e83a200dd49caa246a1230f6a4bcff",
+const VERSION = '4ff9fb137f', FILES = {
+ "index.html": "113d5533b49e2bc4b38231daf2a5dc0b4a8ff832fcca9321d8342e4373efded9",
  "manifest.webmanifest": "277f342fc663cf3c774392e5e9a105d0dd4effd05d60ce99aee44577aadcbd03",
  "icone-180.png": "5cbe14cd4bf4d8497de5ea730f87ada2a6278d0af31d8c321d17980007e73c77",
  "icone-512.png": "c68b3a39645bf15fe050fe969b9a640e67406d988e042d3887cd317654db85ab",

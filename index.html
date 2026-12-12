@@ -832,7 +832,7 @@ const etatPetit = d => { const J=window.Reel&&Reel.job; return J&&J.kind=='trans
 // 11 déc. 2026 (audit navigation G6) : tant que l'interview a le titre par défaut (d.auto, moteur/p16-resultat.js), l'heure suit la date :
 // plusieurs « Interview » du même jour se distinguent. Sous 360 px de large, la date perd l'année (« 10 déc. ») : elle n'est plus coupée (F7). Et une ligne explique le nuage barré, en tête de liste, s'il y en a un.
 const heureSi = d => d.rec&&d.auto!==undefined&&d[1]===d.auto?` · ${new Date(d.rec.id).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`:''
-const legendeNuage = r => r.some(([d])=>d.rec&&!sorti(d.rec))?`<p class="small mut legende-nuage">${cloud({rec:{}})} ${(x=>typeof PHONE=='boolean'&&!PHONE&&typeof enLogiciel=='function'?enLogiciel(x):x)('Nuage barré : pas encore de copie hors de l’appli (Word ou fichier d’interview).')}</p>`:''
+const legendeNuage = r => r.some(([d])=>d.rec&&!sorti(d.rec))?`<p class="small mut legende-nuage">${cloud({rec:{}})} ${(x=>typeof PHONE=='boolean'&&!PHONE&&typeof enLogiciel=='function'?enLogiciel(x):x)('Nuage barré : pas encore de copie hors de l’appli.')}</p>`:''
 // 11 déc. 2026 (P16, illustration de P5) : une petite page de texte tant que l'interview n'a pas de texte ; ensuite sa photo (règle de l'app).
 const ILLU = '<span class="illu" aria-hidden="true"><span class="page"><i></i><i></i><i></i><i></i></span></span>'
 const vignette = d => d.rec&&!d.rec.segs.length ? ILLU : `<img src="${esc(d[9])}" alt="">`
