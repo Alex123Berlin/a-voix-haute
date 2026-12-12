@@ -5,7 +5,7 @@
 // Wikipédia ou aux modèles ne passent jamais par ici.
 // VERSION change dès qu'un seul fichier change. Chaque fichier est comparé à son empreinte : si l'envoi sur GitHub est
 // incomplet ou en retard, la nouvelle version n'est pas installée et l'ancienne continue de marcher.
-const VERSION = '7349ade2c9', FILES = {
+const VERSION = 'c5f952bb3a', FILES = {
  "index.html": "907cbf88029d44252a67069c11028931fc0406c3f7fbe0baded4c63db4d7efa8",
  "manifest.webmanifest": "277f342fc663cf3c774392e5e9a105d0dd4effd05d60ce99aee44577aadcbd03",
  "icone-180.png": "5cbe14cd4bf4d8497de5ea730f87ada2a6278d0af31d8c321d17980007e73c77",
@@ -14,11 +14,11 @@ const VERSION = '7349ade2c9', FILES = {
  "moteur/citations.js": "bef97a87de47ca9b7938e7f1c11597265d3d7e5691cc6e1bf7f3cd0d917f562f",
  "moteur/moteur.js": "e135e1b4b24bdb1b77a55f5c91d5b12887c37e534062466d7071e02a604a3f10",
  "moteur/sauvegarde.js": "6b7a791646a32023e56c77a3757404018ca3006804dbd4978178c1abc11a2abe",
- "moteur/ecrans.js": "dba7dc4ec6996ceac318caee9c5431daab19efba7da0e5e3b91b61c599ef970c",
+ "moteur/ecrans.js": "406de223878b2ee37f970c550f250093d8d079834900baa37e1fb6e9d75f00d1",
  "moteur/voix.js": "fd5c1c19af13ed6583c5159f4ae62ca4df23e24cb6e6b0c79ee116316609d623",
- "moteur/resume.js": "89ecac42a0ab93f8b16ff347dfec81d71a377ff0ad386085a4242dec3eb30607",
- "moteur/p16.js": "1e82c166d4604c40b7a8830cd0f5639b5b214867aeb5141bb262e683878a894b",
- "moteur/p16-resultat.js": "7116dd1b0b59a202dad3f22c217862d775ecbdb26411caba78bc1c46b7532a90",
+ "moteur/resume.js": "9b6954086a9dbef833c0b704efddc1a0e944d180b432ba08bdaccc7c7b96b130",
+ "moteur/p16.js": "dad0bfb04d2bc0f1314d6aaa668a4faf71bf182e326983b8692cd399c02f0891",
+ "moteur/p16-resultat.js": "e9982a9de9e21ea26334469e0ffe588d50c30f3d25977ca06ab7c690bde478f6",
  "moteur/navigation.js": "adcc3262b84847dcdef7f48d934e4d365488ef0155bf264317e40f744c49d7c9",
  "moteur/ia.worker.js": "06213155e29cc2fe61674efa8801bb4f239ec2fbaa93079c51a5bbf35f490136",
  "moteur/tic.worker.js": "fac4a96f1bc3d6e2c40b020d8be1432d33743a1616c2db469441c65b1acfe85b",

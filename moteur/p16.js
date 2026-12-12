@@ -1,6 +1,6 @@
 'use strict';
 // P16 (11 déc. 2026, maquette validée : a-voix-haute-revue-2026-12-11/prototypes/p16) — partie A :
-//  - la règle de service par défaut : 2 personnes → Groq pour la transcription, plus de 2 → ElevenLabs ; le résumé toujours par Groq ;
+//  - la règle de service par défaut : ElevenLabs pour la transcription (12 déc. 2026 ; avant : 2 personnes → Groq) ; le résumé toujours par Groq ;
 //  - « Prêt pour la transcription » (page d'après l'enregistrement) : carte du nom + forme d'onde, « Vous allez obtenir : »,
 //    nombre de personnes obligatoire (message de 3,5 s), [Transcrire et résumer] [Plus tard] [⋯] fixés en bas ;
 //  - la fenêtre « ⋯ » des modèles, en accordéon (Mode de transcription / Mode de résumé) ;
@@ -14,12 +14,18 @@
   // Reel.settings.resume : groq ou local). « auto » = l'ancienne règle (2 personnes : Groq ; 3 et plus : ElevenLabs).
   // 11 déc. 2026, soir (décision de l'utilisateur) : plus de « Transcription par défaut » dans les Réglages : la règle s'applique toujours
   // (2 personnes : Groq ; 3 et plus : ElevenLabs). Un ancien choix gardé (localStorage) ne compte plus ; le « ⋯ » force encore un service pour une interview.
-  Reel.settings.voice = 'auto';
-  P.defT = () => 'auto';
+  // 12 déc. 2026 (décision de l'utilisateur) : la transcription se fait TOUJOURS par ElevenLabs, quel que soit le nombre de personnes
+  // (avant : 2 personnes → Groq). Groq reste au choix dans le « ⋯ » d'une interview.
+  Reel.settings.voice = 'scribe';
+  P.defT = () => 'scribe';
   // 11 déc. 2026, soir (décision de l'utilisateur) : plus de « Résumé par défaut » non plus : toujours Groq, sauf choix dans le « ⋯ » ou sur
   // « Obtenir un nouveau résumé ». Un ancien réglage gardé ne compte plus.
   Reel.settings.resume = 'groq';
-  P.defR = () => 'groq';
+  // 12 déc. 2026, soir (demande : « quand je change le service du résumé, je veux qu'il reste ma préférence jusqu'à ce que je change ») :
+  // le dernier service choisi à la main pour un résumé (« ⋯ » ou « Obtenir un nouveau résumé ») devient le choix par défaut, gardé sur
+  // cet appareil (Reel.settings.resumePref) ; sans choix : Groq.
+  P.defR = () => { const v = Reel.settings.resumePref; return v && !P.bientot(v) && window.Resume && Resume.MODES.some(m => m[0] === v) ? v : 'groq'; };
+  P.notePrefR = v => { if (v && Reel.settings.resumePref !== v) { Reel.settings.resumePref = v; remember(); } };
   P.suggereT = n => P.defT() === 'auto' ? ((n || 2) <= 2 ? 'groq' : 'scribe') : P.defT();
   P.suggereR = () => P.defR();
   // 11 déc. 2026 (décision) : « Via mon ordinateur » est grisé, avec « bientôt », partout où il apparaît (iPhone : computer ; Mac : local).
@@ -32,14 +38,14 @@
   P.suggereRec = rec => { const t = P.suggereT(rec.combien); return t === 'groq' && horsGroq(rec) ? 'scribe' : t; };
   P.tSvc = rec => rec.p16t && T_IDS().includes(rec.p16t) ? rec.p16t : P.suggereRec(rec);
   P.rSvc = rec => rec.p16r && Resume.MODES.some(m => m[0] === rec.p16r) ? rec.p16r : P.suggereR();
-  const COURT_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'Mon ordinateur', local: 'Mon ordinateur' }, COURT_R = { groq: 'Groq', local: 'Sur cet appareil' };
-  const NOM_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'sur votre Mac', local: 'sur cet ordinateur' }, NOM_R = { groq: 'Groq', local: 'sur cet appareil' };
+  const COURT_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'Mon ordinateur', local: 'Mon ordinateur' }, COURT_R = { groq: 'Groq', claude: 'Claude', local: 'Sur cet appareil' };
+  const NOM_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'sur votre Mac', local: 'sur cet ordinateur' }, NOM_R = { groq: 'Groq', claude: 'Claude', local: 'sur cet appareil' };
   // Lignes vertes de P16 (sous le choix suggéré)
   // 11 déc. 2026 (demande) : la ligne verte suit le réglage ; en mode Automatique, les phrases de la règle restent.
   const POURQUOI_AUTO = { groq: 'Suggéré avec 2 personnes : gratuit et rapide.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' };
   P.DEFAUT = 'Suggéré : gratuit et rapide.';   // 11 déc. 2026, soir : plus de choix par défaut dans les Réglages
-  P.pourquoiT = id => P.defT() === 'auto' ? POURQUOI_AUTO[id] || '' : P.DEFAUT;
-  P.pourquoiR = () => P.DEFAUT;
+  P.pourquoiT = id => P.defT() === 'auto' ? POURQUOI_AUTO[id] || '' : id === 'scribe' ? 'Suggéré : distingue le mieux qui parle.' : P.DEFAUT;
+  P.pourquoiR = id => id && id !== 'groq' ? 'Votre dernier choix.' : P.DEFAUT;
 
   // ---------- Petits dessins de P16 ----------
   const ILLU = '<span class="illu" aria-hidden="true"><span class="page"><i></i><i></i><i></i><i></i></span></span>';
@@ -166,7 +172,7 @@
     const d = DATA[S.cur], e2 = !enCoursT(rec) && rec.segs.length > 0, t = enCoursT(rec) && rec.partial && NOM_T[rec.partial.model] ? rec.partial.model : P.tSvc(rec), r = P.enchaine[rec.id] || (Resume.enCours && Resume.enCours.mode) || P.rSvc(rec);
     const nomT = ONLINE[t] ? NOM_T[t] : NOM_T[t], nomR = NOM_R[r] || r;
     const etape = e2 ? (Resume.enCours && Resume.enCours.etape) || 'Résumé en cours…' : Reel.job ? Reel.job.step : '';
-    const fait = rec.partial && rec.parts.length ? Math.min(1, (rec.partial.part || 0) / rec.parts.length) : 0, pc = e2 ? 75 : Math.round(8 + fait * 42);
+    const fait = rec.partial && rec.parts.length ? Math.min(1, (rec.partial.part || 0) / rec.parts.length) : 0, pc = e2 ? (Resume.enCours && Resume.enCours.pct > 0 ? Resume.enCours.pct : 2) : Math.round(8 + fait * 42);   // 12 déc. 2026 : la barre du résumé suit son pourcentage (resume.js)
     return `${nav('home', '')}<div class="tete p16tete"><div class="headcard"><span class="pic">${ILLU}</span><span class="txt"><span class="subject">${esc(d[1])}</span>${(() => { const q = window.P16R && P16R.qui ? P16R.qui(d) : d[0].startsWith('À préciser') ? '' : d[0]; return q ? `<span class="who">${esc(q)}</span>` : ''; })()}<span class="meta">${d[3]} · ${d[4]}</span></span></div></div>
     <div class="scroll p16attente"><div class="card p16etat">
       <p class="etat">${e2 ? 'Le résumé se prépare…' : 'Le texte s’écrit…'}</p>
@@ -193,14 +199,14 @@
 
   // ---------- Réglages ----------
   // 11 déc. 2026, soir (décision de l'utilisateur) : « Transcription par défaut » et « Résumé par défaut » sont retirés des Réglages.
-  // La règle s'applique d'office (transcription : 2 personnes → Groq, 3 et plus → ElevenLabs ; résumé : Groq) ; le « ⋯ » change pour une interview.
+  // La règle s'applique d'office (transcription : ElevenLabs ; résumé : Groq) ; le « ⋯ » change pour une interview.
   P.reglages = () => '';
 
   // ---------- La fenêtre « ⋯ » des modèles, en accordéon ----------
   const ligne = (kind, id, titre, desc, choisi, suggere, rec) => {
     if (kind === 't' && P.bientot(id)) return `<button class="row bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${titre}</b>${P.BIENTOT}<span class="d">${desc}</span></span></button>`;
     const cle = ONLINE[id] && !aCle(id) ? `<span class="d" style="color:var(--warn)">🔑 ${ONLINE[id].faut}</span>` : '';
-    const why = id === suggere ? (kind === 't' ? (rec && id === 'scribe' && horsGroq(rec) ? 'Suggéré : ce son est trop lourd pour Groq (25 Mo au plus par envoi).' : P.pourquoiT(id)) : P.pourquoiR()) : '';
+    const why = id === suggere ? (kind === 't' ? (rec && id === 'scribe' && horsGroq(rec) ? 'Suggéré : ce son est trop lourd pour Groq (25 Mo au plus par envoi).' : P.pourquoiT(id)) : P.pourquoiR(id)) : '';
     return `<button class="row ${choisi === id ? 'sel' : ''}" data-act="p16${kind}" data-v="${id}" aria-pressed="${choisi === id}"><span class="radio"></span><span style="flex:1"><b>${titre}</b><span class="d">${desc}</span>${cle}${why ? `<span class="pourquoi">${why}</span>` : ''}</span></button>`;
   };
   // 11 déc. 2026 (audit cycles I7) : avant la transcription (souvent sur le terrain, sans réseau), le son n'est que dans la mémoire du
@@ -271,7 +277,8 @@
       if (a === 'p16modeles') { P.acc = null; S.sheet = { t: 'p16modeles' }; draw(); return true; }
       if (a === 'p16acc') { P.acc = P.acc === v ? null : v; draw(); return true; }
       if (a === 'p16t') { if (v === P.suggereRec(rec)) delete rec.p16t; else rec.p16t = v; P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
-      if (a === 'p16r') { if (v === P.suggereR()) delete rec.p16r; else rec.p16r = v; P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
+      if (a === 'p16r') { P.notePrefR(v); delete rec.p16r;   // 12 déc. 2026 : le choix devient la préférence (P.defR), plus besoin de le garder sur l'interview
+ P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
       if (a === 'p16stop') { delete P.enchaine[rec.id]; delete P.attente[rec.id];
         if (enCoursT(rec)) stopJob('Calcul arrêté.'); if (enCoursR(rec) && Resume.enCours.arret) Resume.enCours.arret();
         S.screen = rec.segs.length ? 'text' : 'process'; draw(); return true; }

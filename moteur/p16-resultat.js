@@ -181,7 +181,7 @@
   // 11 déc. 2026 (demande) : la ligne verte suit le choix des Réglages (P16.pourquoiT / pourquoiR, moteur/p16.js).
   const POURQUOI_T = id => window.P16 && P16.pourquoiT ? P16.pourquoiT(id) : '', POURQUOI_R = window.P16 && P16.DEFAUT || '';
   // Les modes de résumé : ceux de moteur/resume.js (Resume.MODES, exposé par l'agent A), sans Claude ; sinon les mêmes textes, recopiés.
-  const MODES_R = () => (Resume.MODES || [['groq', 'Via Groq (service tiers)', '⚡ Gratuit et rapide. Le texte est envoyé aux États-Unis.'], ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.']]).filter(m => m[0] !== 'claude');
+  const MODES_R = () => (Resume.MODES || [['groq', 'Via Groq (service tiers)', '⚡ Gratuit et rapide. Le texte est envoyé aux États-Unis.'], ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.']]);   // 12 déc. 2026 : « Via Claude » revient comme option
   // 11 déc. 2026 (décision de l'utilisateur) : « Via mon ordinateur » depuis l'iPhone n'a pas encore de moteur : grisé, avec « bientôt ».
   const BIENTOT = ['computer', 'local'];   // intégration : partout, iPhone (computer) et Mac (local), comme la fenêtre des modèles (p16.js) ; seulement pour la transcription (le résumé « Sur cet appareil » reste)
   const ligne = (m, choisi, sugg, pourquoi) => MODELS.voice.includes(m) && BIENTOT.includes(m[0]) ? `<button class="row p16r-bientot" disabled aria-disabled="true"><span class="radio"></span><span style="flex:1"><b>${m[1]}</b> <span class="p16r-pastille">bientôt</span><span class="d">${m[2]}</span></span></button>` : `<button class="row ${choisi === m[0] ? 'sel' : ''}" data-act="p16Rf" data-v="${m[0]}" aria-pressed="${choisi === m[0]}"><span class="radio"></span><span style="flex:1"><b>${m[1]}</b><span class="d">${m[2]}</span>${m[0] === sugg && pourquoi ? `<span class="pourquoi">${pourquoi}</span>` : ''}</span></button>`;
@@ -356,7 +356,7 @@
       if (a === 'p16Rf') { P.refaire.choix = v; draw(); return true; }
       if (a === 'p16RfNon') { P.refaire = null; draw(); return true; }
       if (a === 'p16RfGo') { const k = P.refaire; if (!k) return true;
-        if (k.t === 'r') { P.refaire = null; P.onglet.set(rec.id, 'r'); Resume.mode = k.choix || suggereR(); Resume.erreur = ''; return Reel.action('resValide', el, i); }
+        if (k.t === 'r') { if (k.choix && P16.notePrefR) P16.notePrefR(k.choix); P.refaire = null; P.onglet.set(rec.id, 'r'); Resume.mode = k.choix || suggereR(); Resume.erreur = ''; return Reel.action('resValide', el, i); }
         const svc = k.choix || suggereT(k.n, rec);
         // Les cas que l'appli traite déjà par une fenêtre (« Via mon ordinateur » depuis l'iPhone, clé manquante) : la page reste là, dessous.
         S.choix = { id: rec.id, t: 'choix', suite: false, where: svc };

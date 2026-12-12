@@ -119,7 +119,20 @@ const Compte = {
   // 11 déc. 2026 (demande) : « Remettre à zéro » repart de maintenant (le crédit lu chez ElevenLabs et la limite Groq sont gardés).
   zero(svc) { const u = Compte.de(svc); if (!u) return; u.sec = 0; u.secMois = 0; u.mois = moisIci(); u.depuis = Date.now(); Compte.pose(svc, u); },
   pose(svc, u) { const t = Compte.lire(); t[svc] = u; try { localStorage.setItem(USAGE, JSON.stringify(t)); } catch (e) { /* sans mémoire */ } },
-  ajoute(svc, sec) { const u = Compte.de(svc); if (!u || !(sec > 0)) return; if (u.mois !== moisIci()) { u.mois = moisIci(); u.secMois = 0; } u.sec += sec; u.secMois += sec; Compte.pose(svc, u); },
+  // 12 déc. 2026 (demande : comparer avec les consoles des services) : chaque usage est noté avec son heure (ev : { t, sec } ou { t, tok }),
+  // pour compter depuis la date de renouvellement choisie. 1 000 notes au plus par clé.
+  note(svc, e) { const u = Compte.de(svc); if (!u) return; u.ev = Compte.evs(u).concat({ t: Date.now(), ...e }).slice(-1000); Compte.pose(svc, u); },
+  evs: u => Array.isArray(u.ev) ? u.ev : u.sec > 0 ? [{ t: u.depuis || Date.now(), sec: u.sec }] : [],
+  ajoute(svc, sec) { const u = Compte.de(svc); if (!u || !(sec > 0)) return; u.ev = Compte.evs(u).concat({ t: Date.now(), sec }).slice(-1000);   // avant u.sec += sec : sinon l'ancien total serait compté deux fois
+    if (u.mois !== moisIci()) { u.mois = moisIci(); u.secMois = 0; } u.sec += sec; u.secMois += sec; Compte.pose(svc, u); },
+  jetons(svc, n) { if (n > 0) Compte.note(svc, { tok: Math.round(n) }); },
+  // Début de la période en cours : le dernier « jour J » du mois passé (J = jour de la date de renouvellement saisie) ; sans date saisie,
+  // la date de renouvellement lue chez ElevenLabs ; sinon le jour où la clé a été ajoutée.
+  debut(u) { const iso = u.renouv || (u.credit && u.credit.reset ? new Date(u.credit.reset * 1000).toISOString().slice(0, 10) : '');
+    if (!iso) return u.depuis || Date.now();
+    const j = +iso.slice(8, 10), n = new Date(), jour = (a, m) => new Date(a, m, Math.min(j, new Date(a, m + 1, 0).getDate()));
+    let d = jour(n.getFullYear(), n.getMonth()); if (d > n) d = jour(n.getFullYear(), n.getMonth() - 1); return d.getTime(); },
+  renouv(svc, iso) { const u = Compte.de(svc); if (!u) return; if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) u.renouv = iso; else delete u.renouv; Compte.pose(svc, u); },
   limites(svc, r) { const h = {}; try { r.headers.forEach((v, n) => { if (/^x-ratelimit-/i.test(n)) h[n.toLowerCase()] = v; }); } catch (e) { return; }
     if (!Object.keys(h).length) return; const u = Compte.de(svc); if (!u) return; u.lim = { ...h, at: Date.now() }; Compte.pose(svc, u); },
   async credit(svc) {
@@ -134,25 +147,19 @@ const Compte = {
     Compte.pose(svc, u); },
   hm(s) { s = Math.round(s || 0); if (s < 60) return `${s} s`; const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; },
   html(svc) {
-    if (!['scribe', 'scribe2', 'groq'].includes(svc)) return '';
+    if (!['scribe', 'scribe2', 'groq', 'claude'].includes(svc)) return '';
     const u = Compte.de(svc); if (!u) return '';
-    const nb = n => Number(n).toLocaleString('fr-FR'), jour = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }), heure = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const nb = n => Number(n).toLocaleString('fr-FR'), jour = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     const p = (x, mut) => `<p class="small${mut ? ' mut' : ''}" style="margin:6px 0 0;line-height:1.4">${x}</p>`;
-    // 11 déc. 2026 (demande) : une phrase simple, avec « depuis quand », et un bouton pour remettre à zéro.
-    let t = p(`<b>Transcrit avec cette clé depuis le ${jour(u.depuis)} :</b> ${Compte.hm(u.sec)}${u.sec && u.mois === moisIci() && u.secMois !== u.sec ? ` (${Compte.hm(u.secMois)} ce mois-ci)` : ''}`)
-      + `<button data-act="compteZero" data-svc="${svc}" style="background:none;border:0;padding:6px 0;cursor:pointer;font-size:13px;text-decoration:underline;color:var(--muted,#7a6f66)">Remettre à zéro</button>`;
-    if (svc === 'groq') {
-      const l = u.lim, g = n => l && l[n];
-      const dans = v => String(v).replace(/(\d+(?:\.\d+)?)h/, '$1 h ').replace(/(\d+(?:\.\d+)?)m(?!s)/, '$1 min ').replace(/(\d+)(?:\.\d+)?s/, '$1 s').trim();
-      t += l && g('x-ratelimit-remaining-requests') != null
-        ? p(`<b>Limite Groq :</b> encore ${nb(g('x-ratelimit-remaining-requests'))} envoi${+g('x-ratelimit-remaining-requests') > 1 ? 's' : ''}${g('x-ratelimit-limit-requests') ? ` sur ${nb(g('x-ratelimit-limit-requests'))}` : ''}${g('x-ratelimit-reset-requests') ? `, compteur remis à zéro dans ${esc(dans(g('x-ratelimit-reset-requests')))}` : ''}.`) + p(`Dit par Groq lors de la dernière transcription (${heure(l.at)}).`, 1)
-        : '';
-    } else {
-      const c = u.credit;
-      t += !c ? p(`<b>Crédit ElevenLabs :</b> ${touchez} « ${svc === 'scribe2' ? 'Tester la clé de secours' : 'Tester la clé'} » pour le lire.`, 1)
-        : c.non ? (c.non === 'droits' ? '' : p(`<b>Crédit ElevenLabs :</b> ElevenLabs a refusé de le donner pour cette clé.`))
-        : p(`<b>Forfait :</b> ${esc(c.tier || '?')} · crédits utilisés ${nb(c.used)} / ${nb(c.limit)}${c.reset ? ` · renouvelé le ${jour(c.reset * 1000)}` : ''}`) + p(`Lu chez ElevenLabs le ${heure(c.at)}.`, 1);
-    }
+    // 12 déc. 2026 (demande : « simple, straight to the point ») : une date de renouvellement par clé, et ce qui a été consommé depuis,
+    // dans les unités des consoles (durée de son, jetons). Plus de « Remettre à zéro », plus de limites Groq.
+    const d0 = Compte.debut(u), ev = Compte.evs(u).filter(e => e.t >= d0), sec = ev.reduce((s, e) => s + (e.sec || 0), 0), tok = ev.reduce((s, e) => s + (e.tok || 0), 0), nr = ev.filter(e => e.tok).length;
+    const val = u.renouv || (u.credit && u.credit.reset ? new Date(u.credit.reset * 1000).toISOString().slice(0, 10) : '');
+    const quoi = [svc !== 'claude' ? `${Compte.hm(sec)} de son transcrit` : '', svc === 'groq' || svc === 'claude' ? `${nb(tok)} jetons de résumé (${nr} demande${nr > 1 ? 's' : ''})` : ''].filter(Boolean).join(' · ');
+    let t = `<label class="small" style="display:flex;align-items:center;gap:8px;margin:0"><b>Date de renouvellement</b><input type="date" data-compte="${svc}" value="${val}" style="font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit"></label>`
+      + p(`<b>Depuis le ${jour(d0)} :</b> ${quoi}.`);
+    if (svc === 'scribe' || svc === 'scribe2') { const c = u.credit;
+      if (c && !c.non) t += p(`Lu chez ElevenLabs : crédits utilisés ${nb(c.used)} / ${nb(c.limit)} (forfait ${esc(c.tier || '?')}).`, 1); }
     return `<div class="usagecle" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">${t}</div>`;
   }
 };
@@ -1392,7 +1399,7 @@ const pastilleCles = svc => {
   const texte = !att ? `✓ ${base} et testée${s}` : att === n ? `${base}, non testée${s}` : `${base}, ${att} non testée`;
   return `<span class="etatcle ${att ? 'attente' : 'ok'}">${texte}${refus}</span>`;
 };
-const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).filter(svc => svc !== 'claude' /* 11 déc. 2026 (P16) : plus de clé Claude */ && !ONLINE[svc].secours).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
+const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div class="card">${Object.keys(ONLINE).filter(svc => !ONLINE[svc].secours /* 12 déc. 2026 : la clé Claude revient (option du résumé, moteur/resume.js) */).map(svc => { const o = ONLINE[svc], k = keyOf(svc), open = Reel.keyOpen === svc, tab = open ? Reel.keyTab : null, t = Reel.keyTest && Reel.keyTest[svc], ask = Reel.keyAsk === svc, etat = etatCle(svc);
   const dit = t ? `<p class="small" role="status" style="margin:8px 0 0;color:${t.ok === true ? 'var(--ok)' : t.ok === false ? 'var(--rec)' : 'var(--warn)'}">${esc(t.text)}</p>` : '';
   return `<button class="row" data-act="keyOpen" data-svc="${svc}" aria-expanded="${open}"><span style="text-align:left"><b>${o.name}</b><br>${pastilleCles(svc)}</span><span>${open ? '⌄' : '›'}</span></button>${open ? `<div class="row" style="display:block"><div class="chips" style="margin:0 0 10px">${[['info', 'Informations'], ['steps', 'Instructions'], ...(k ? [['voir', 'Voir la clé']] : [])].map(([id, label]) => `<button class="${tab === id ? 'on' : ''}" data-act="keyTab" data-v="${id}" aria-expanded="${tab === id}">${label}</button>`).join('')}</div>${tab === 'voir' && k ? `<p class="cleen">${esc(k)}</p>` : tab === 'info' ? `<p class="small mut" style="margin:0 0 12px">${o.info}</p>` : tab === 'steps' ? `<ol class="small mut" style="margin:0 0 12px;padding-left:20px;line-height:1.5">${o.steps.map(t => `<li>${t.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')}</li>`).join('')}</ol>` : ''}
   ${k && etat !== 'refus' ? (ask
@@ -1400,7 +1407,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${k ? Compte.html(svc) : ''}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '12 décembre 2026, version 31';
+const APP_DATE = '12 décembre 2026, version 32';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1539,6 +1546,8 @@ Reel.importBox = () => { const n = Sauve.restoreNote;
 // 8 déc. 2026 (essai de l'utilisateur sur le Mac) : « The requested file could not be read… » (NotReadableError) = le Mac refuse de donner le
 // fichier choisi (déplacé après le choix, par exemple rangé sur le Bureau, ou pas vraiment sur le Mac, resté dans iCloud). Message en français.
 const messageImport = x => PAS_LU(x) ? illisibleTexte() + ' Rien n’a été ajouté.' : 'L’import a échoué : ' + (x && x.message);   // PAS_LU, illisibleTexte : moteur/sauvegarde.js
+// 12 déc. 2026 : la date de renouvellement d'une clé (Réglages › Clés), gardée sur cet appareil.
+document.addEventListener('change', e => { const f = e.target; if (f.dataset && f.dataset.compte) { Compte.renouv(f.dataset.compte, f.value); draw(); } });
 document.addEventListener('change', e => { if (e.target.id === 'import' && e.target.files.length) importAny([...e.target.files]).catch(x => { Sauve.restoreNote = { text: messageImport(x), ok: false }; draw(); }); });
 
 // ---------- Gestes : renvoie « vrai » quand le geste est entièrement traité ici ----------
