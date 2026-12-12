@@ -240,7 +240,7 @@
       <button class="p16r-choix" data-act="p16Refaire" data-v="t"><span><b>Retranscrire mon interview</b></span><span class="chev">›</span></button>
       <button class="p16r-choix" data-act="p16Refaire" data-v="r"><span><b>Obtenir un nouveau résumé</b></span><span class="chev">›</span></button>
       <div class="p16r-rangee"><button class="p16r-btn soft" data-act="close2">Annuler</button><button class="p16r-choix rouge" data-act="p16Suppr"><span><b>Supprimer</b></span></button></div>`, 'Autres actions'),
-    p16suppr: () => fen(`<h2>Supprimer cette interview ?</h2><p class="p16r-petit" style="margin:6px 4px 14px">${RECUP_30}</p>
+    p16suppr: () => fen(`<h2>Supprimer cette interview ?</h2><div style="height:10px"></div>
       <div class="p16r-rangee"><button class="p16r-btn soft" data-act="p16Plus">Garder</button><button class="p16r-btn" data-act="delYes" data-i="${S.cur}">Supprimer</button></div>`, 'Supprimer cette interview ?'),
     // P9 : « Exporter en Word » montre d'abord l'aperçu ; pas de bouton « Aperçu », pas de « Enregistrer dans Fichiers ».
     // 11 déc. 2026 (demande) : le 2e bouton dépend de l'appareil (PHONE, moteur/ecrans.js) : « Envoyer par » sur l'iPhone (feuille de

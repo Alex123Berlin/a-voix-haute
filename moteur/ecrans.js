@@ -536,7 +536,7 @@ const Corbeille = {
   html: all => { const L = Corbeille.recent(), k = L.length - 1, s = k > 1 ? 's' : '';
     return L.slice(0, all ? undefined : 1).map(Corbeille.line).join('') + (!all && k > 0 ? `<p class="small mut goneplus">Et ${k} autre${s} supprimée${s} : <button class="textlink" data-go="settings">voir les Réglages</button></p>` : ''); },
   // 9 déc. 2026 (demande : « laisse-les juste toutes dans les settings pendant 30 min ») : rubrique des Réglages, absente sans supprimée.
-  rubrique: () => Corbeille.list.length ? `<h3 class="section">Interviews supprimées</h3><div class="card">${Corbeille.html(true)}</div>` : '',   // 11 déc. 2026 (P16) : dans un cadre, comme les autres rubriques
+  rubrique: () => Corbeille.list.length ? `<h3 class="section">Interviews supprimées</h3><div class="card"><p class="small mut" style="margin:0 0 8px">Une interview supprimée reste récupérable pendant 30 minutes, puis elle est effacée pour de bon.</p>${Corbeille.html(true)}</div>` : '',   // 11 déc. 2026 (P16) : dans un cadre, comme les autres rubriques
   // 9 déc. 2026 (demande) : une supprimée garde son son 30 minutes. Quand la place manque, un bouton les efface toutes tout de suite
   // (cadre « manque de place » de la liste et des Réglages, fenêtre du même nom). min : nombre de supprimées avec son à partir duquel il paraît.
   sons: () => Corbeille.list.filter(g => g.d.rec),
