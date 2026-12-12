@@ -227,7 +227,7 @@ button.chap{display:block;width:100%;text-align:left;cursor:pointer}
 .tag.state{font-size:11px;text-transform:none;letter-spacing:0;padding:5px 8px;border-radius:10px}.tag.todo{background:#b0460c;color:#fff}.tag.read{background:#ffd596;color:#4a2a00}.tag.fine{background:#16794f;color:#fff}
 .etat{display:flex;align-items:center;gap:8px;margin-top:4px}
 .nuage{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--card);color:#b0460c}.nuage.ok{color:var(--ok)}body.dark .nuage:not(.ok){color:#ff9d5c}.nuage svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nuage .halo{stroke:var(--card);stroke-width:6}
-.mag.rows .txt .nuage{position:absolute;right:9px;top:8px}.legende-nuage{display:flex;align-items:center;gap:6px;margin:2px 0 6px;line-height:1.3}.legende-nuage .nuage{flex:none;width:20px;height:20px;background:none;color:var(--rouge,#b0460c)}.legende-nuage .nuage svg{width:17px;height:17px}.mag.rows .story:has(.nuage) .subject{padding-right:26px}
+.mag.rows .txt .nuage{position:absolute;right:9px;top:8px}.legende-nuage{display:flex;align-items:center;gap:6px;margin:10px 0 6px;line-height:1.3}.legende-nuage .nuage{flex:none;width:20px;height:20px;background:none;color:var(--rouge,#b0460c)}.legende-nuage .nuage svg{width:17px;height:17px}.mag.rows .story:has(.nuage) .subject{padding-right:26px}
 .pic .nuage{position:absolute;left:6px;top:6px;width:26px;height:26px}.pic .tag.demo~.nuage{top:34px}
 .news .section{margin-top:44px}.news .scroll>.section:first-child{margin-top:16px}
 /* 3 déc. 2026 : toucher deux fois un texte ; la question « Combien de personnes ont parlé ? » */
@@ -499,6 +499,11 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 .ctl button{width:104px;gap:12px;font-size:12px;line-height:20px;color:#E9D9D2}
 .ctl .main span{background:var(--rouge);box-shadow:0 0 0 10px color-mix(in srgb,var(--rouge) 22%,transparent),0 10px 26px rgba(0,0,0,.35)}
 .ctl .sauve{width:76px;padding-top:21px;gap:33px;font-weight:700;color:#BFE3CF}.ctl .sauve span{background:var(--sage);box-shadow:0 0 0 6px rgba(44,106,77,.25)}
+/* 12 déc. 2026 (audit navigation F4, F9) : « Sauvegarder » sur la même ligne que « Pause » (la marge de 21 px des petits ronds, plus haut,
+   s'ajoutait au décalage déjà prévu) ; « Supprimer » discret (contour, texte rouge sobre) ; démarrer = rond plein rouge, l'icône d'enregistrement. */
+.ctl button.sauve span{margin:0}
+.delbig{background:none;color:#E07A62;box-shadow:inset 0 0 0 1.5px rgba(224,122,98,.6);font-weight:600}
+.ctl .main .rondrec{background:none;box-shadow:inset 0 0 0 4px #F3E9E4,0 10px 26px rgba(0,0,0,.35)}.ctl .main .rondrec i{width:78px;height:78px;border-radius:50%;background:var(--rouge)}
 .testson{padding:0 24px 6px}.testson .textlink{font-size:14px;font-weight:600;color:#EDE4DE;text-decoration:underline;text-underline-offset:3px}
 .avion h2,.titrerec{color:#fff}
 /* ===== P16 · A : « Prêt pour la transcription » (moteur/p16.js), valeurs de la maquette P16 ===== */
@@ -982,7 +987,7 @@ function rowsList(){
   const card = ([d,i],lead) => S.del===i
     ? `<div class="story ask-box"><p tabindex="-1" style="outline:0">Supprimer cette interview ?<span class="mut ask-note">${RECUP_30}</span></p><button class="yes" data-act="delYes" data-i="${i}">Supprimer</button><button class="no" data-act="delNo">Garder</button></div>`
     : `<article class="story ${lead?'lead':''}${choisie(i)}"><button class="open" data-act="open" data-i="${i}"><span class="pic">${vignette(d)}${d.rec?'':'<span class="tag demo">Démo</span>'}</span><span class="txt"><span class="subject">${esc(d[1])}</span><span class="who">${esc(window.P16R&&P16R.qui?P16R.qui(d):d[0].startsWith('À préciser')?'':d[0])}</span><span class="meta"><span class="d">${innerWidth<360?d[3].replace(/ \d{4}$/,''):d[3]}${heureSi(d)} · ${d[4]}</span>${etatPetit(d)}</span>${cloud(d)}${excerpt(d,said(i))}</span></button><button class="vo" data-act="del" data-i="${i}" aria-label="Supprimer « ${esc(d[1])} »" title="Supprimer">${ic.trash}<span>Supprimer « ${esc(d[1])} »</span></button></article>`
-  return legendeNuage(r)+Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')
+  return Object.entries(groups).map(([k,v],g)=>`<h3 class="section">${k}</h3><div class="mag ${S.view=='rows'?'rows':''}">${v.map((x,n)=>card(x,false)).join('')}</div>`).join('')+legendeNuage(r)
 }
 const V = {
 // 8 déc. 2026 (demande, lignes 9 et 10) : sous « Transcrire » et « Transférer », les phrases choisies par l’utilisateur.
@@ -1090,7 +1095,7 @@ const VIDE_DROITE = () => { const v=(t,u)=>`<div class="videdroite">${mark(44)}<
   if(S.gauche=='welcome') return v('Bienvenue','Cliquez sur le bouton rouge à gauche pour enregistrer une interview.')   // 8 déc. 2026, soir (demande)
   // 11 déc. 2026 (demande) : « Enregistrer une interview », d'où qu'on vienne : la droite dit que l'on est prêt ; une fois démarré, qu'on enregistre.
   // 11 déc. 2026 (audit navigation F4) : en pause, la droite le dit aussi (avant : « Enregistrement en cours » pendant la pause).
-  if(S.gauche=='record') return S.live&&S.paused?v('En pause','Appuyez sur Reprendre pour continuer, ou sur Sauvegarder pour terminer.'):S.live?v('Enregistrement en cours','Appuyez sur Sauvegarder pour terminer.'):v('Prêt pour l’enregistrement','Appuyez sur le bouton lecture pour démarrer')
+  if(S.gauche=='record') return S.live&&S.paused?v('En pause','Appuyez sur Reprendre pour continuer, ou sur Sauvegarder pour terminer.'):S.live?v('Enregistrement en cours','Appuyez sur Sauvegarder pour terminer.'):v('Prêt pour l’enregistrement','Appuyez sur le bouton rouge pour démarrer')
   if(S.gauche=='settings'||S.gauche=='brand') return v('Vos réglages sont à gauche','Vous pouvez notamment effectuer les mises à jour du logiciel.')   // 8 déc. 2026, soir (demande)
   return DATA.length?v('Choisissez une interview dans la liste','Vous pourrez la lire, la retravailler et l’exporter.'):v('Pas encore d’interviews','Vos interviews s’ouvriront ici, en grand.') }
 // Les deux colonnes. Chaque page est dessinée avec S.screen = sa page (le temps du dessin), pour qu'elle s'affiche comme sur l'iPhone.

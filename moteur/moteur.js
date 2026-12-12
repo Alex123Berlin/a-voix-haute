@@ -514,6 +514,10 @@ const Lecteur = {
 
 // ---------- Fichiers à exporter ----------
 const Fichiers = {
+  // 12 déc. 2026 (demande) : dans le résumé, « l'Interlocuteur 2 » devient le vrai nom dès qu'il est indiqué (sinon rien ne change).
+  nommer(t, names) { if (typeof t !== 'string' || !Array.isArray(names)) return t;
+    return t.replace(/\b([lL]['’]\s?)?Interlocut(?:eur|rice) (\d{1,2})\b/g, (m, art, k) => { const n = String(names[k - 1] || '').trim();
+      return n && !/^Interlocut(?:eur|rice) \d+$/.test(n) ? n : m; }); },
   xml: v => String(v).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ''),   // audit cycles M9 : U+FFFE et U+FFFF sont interdits en XML (Word illisible)
   // Une seule voix : son nom (s'il a été donné) est écrit une fois, au premier passage ; « Interlocuteur 1 » jamais.
   who: (segs, names, i) => !segs.every(g => g.s === segs[0].s) ? names[segs[i].s] : i || /^(Interlocuteur|Voix) ?\d*$/.test(names[segs[0].s]) ? '' : names[segs[0].s],
@@ -638,7 +642,7 @@ const Fichiers = {
     const runs = (n, style) => Fichiers.decoupe(textes[n], sous[n]).map(([t, u]) => run(t, style + (u ? '<w:u w:val="single" w:color="B0432B"/>' : ''))).join('');
     const body = [...(date ? [pa('right', 0, 240, run(date, '<w:color w:val="777777"/><w:sz w:val="20"/>'))] : []), pa('center', 0, 120, run(title, '<w:b/><w:sz w:val="40"/>')),
       ...intro.split('\n').filter(l => l.trim()).map(l => pa('center', 0, 60, run(l, '<w:color w:val="777777"/><w:sz w:val="20"/>'))),
-      ...Fichiers.resumeWord(ai, run, p),
+      ...Fichiers.resumeWord(ai, run, p, names),
       ...blocs.map((b, n) => { if (b.titre) return p(360, 120, run(b.titre, '<w:b/><w:sz w:val="26"/>'));
         // 10 déc. 2026 (demande) : plus de nom devant les réponses (il ne se voit qu'à l'écran, en mode Modifier, pour vérifier). Une majuscule
         // à chaque prise de parole (premier bloc, ou voix différente du bloc d'avant, chapitre ou non) ; une ligne vide (paragraphe vide)
@@ -660,7 +664,7 @@ const Fichiers = {
   // Le résumé (rec.ai, moteur/resume.js) en tête du Word : un titre « Résumé », les titres de section en gras, les paragraphes
   // (11 déc. 2026, soir : plus les citations fortes, soulignées dans l'interview), puis, sur une nouvelle page, le titre « Transcription »
   // avant l'interview (demande du 10 déc. 2026). Rien sans résumé.
-  resumeWord(ai, run, p) {
+  resumeWord(ai, run, p, names) { const nm = t => Fichiers.nommer(String(t), names);
     const r = ai && ai.resume && typeof ai.resume.text === 'string' && ai.resume.text.trim(); if (!r) return [];
     // Sections gardées, sinon relues dans le texte simple (« ## Titre » puis paragraphes ; ancien format = un seul paragraphe).
     const secs0 = Array.isArray(ai.resume.sections) && ai.resume.sections.length ? ai.resume.sections : typeof Resume === 'object' && Resume.sections ? Resume.sections(ai.resume) : [{ titre: '', paragraphes: [r] }];
@@ -668,7 +672,7 @@ const Fichiers = {
     // sont relus prudemment (un paragraphe seul devient une liste ; le reste est ignoré).
     const secs = (Array.isArray(secs0) ? secs0 : []).filter(x => x && typeof x === 'object').map(x => ({ titre: typeof x.titre === 'string' ? x.titre : '', paragraphes: [].concat(x.paragraphes == null ? [] : x.paragraphes).filter(t => typeof t === 'string' || typeof t === 'number') }));
     return [p(240, 120, run('Résumé', '<w:b/><w:sz w:val="30"/>')),
-      ...secs.flatMap(x => [...(x.titre ? [p(200, 80, run(String(x.titre), '<w:b/><w:sz w:val="24"/>'))] : []), ...(x.paragraphes || []).map(t => p(0, 120, run(String(t), '<w:sz w:val="22"/>')))]),
+      ...secs.flatMap(x => [...(x.titre ? [p(200, 80, run(nm(x.titre), '<w:b/><w:sz w:val="24"/>'))] : []), ...(x.paragraphes || []).map(t => p(0, 120, run(nm(t),'<w:sz w:val="22"/>')))]),
       // 11 déc. 2026, soir (demande) : la transcription commence sur une nouvelle page, sous un titre « Transcription » du même style que « Résumé ».
       p(0, 120, run('Transcription', '<w:b/><w:sz w:val="30"/>')).replace('<w:pPr>', '<w:pPr><w:pageBreakBefore/>')];
   },

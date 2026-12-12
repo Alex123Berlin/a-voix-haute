@@ -122,7 +122,7 @@
   // Sans résumé : la phrase dit où le demander.
   const ouEst = (rec, t) => { const n = norm(t).replace(/\s+/g, ' ').trim(); if (n.length < 8) return -1; return S.segs.findIndex(g => !g.hors && typeof g.x === 'string' && norm(g.x).replace(/\s+/g, ' ').includes(n)); };
   const resumeHtml = (rec, q) => {
-    const R = resume(rec), mk = x => marked(x, q);
+    const R = resume(rec), mk = x => marked(Fichiers.nommer(x, S.names), q);
     if (enResume(rec)) { const E = Resume.enCours;
       return `<article class="p16r-doc" role="status"><h4>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${esc((ONLINE[E.mode] || {}).name || E.mode)}…`}</h4><p class="p16r-petit" id="res-etape">${esc(E.etape || '')}</p><button class="p16r-btn soft" data-act="resStop">Arrêter</button></article>`; }
     const err = R && Resume.erreur && P.errId === rec.id ? `<p class="p16r-err" role="alert">${esc(Resume.erreur)}</p>` : '';   // sans résumé, le bandeau « Réessayer » (echecResume) le dit déjà
@@ -137,7 +137,7 @@
       return out + mk(reste); };
     const corps = Resume.sections(R).map(x => `${x.titre ? `<h4>${mk(x.titre)}</h4>` : ''}${(x.paragraphes || []).map(p => `<p>${para(p)}</p>`).join('')}`).join('');
     const par = /gpt-oss|groq/i.test(R.model || '') ? 'Groq' : /claude/i.test(R.model || '') ? 'Claude' : 'cet appareil';
-    return `<article class="p16r-doc">${err}${corps}<p class="p16r-hint">Résumé fait par ${par} à partir du texte.${heures ? ` Les citations sont recopiées mot pour mot ; ${tchz()} l’heure pour les réécouter.` : ''}</p></article>`;
+    return `<article class="p16r-doc">${err}${corps}<p class="p16r-hint">${heures ? `Les citations sont recopiées mot pour mot ; ${tchz()} l’heure pour les réécouter.` : ''}</p></article>`;
   };
 
   // 11 déc. 2026, soir (demande : « par défaut, après transcription et résumé, ce soit l'onglet Transcription ») : Transcription d'abord ;

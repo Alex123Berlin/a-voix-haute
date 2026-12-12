@@ -3,7 +3,7 @@
 //  - la règle de service par défaut : 2 personnes → Groq pour la transcription, plus de 2 → ElevenLabs ; le résumé toujours par Groq ;
 //  - « Prêt pour la transcription » (page d'après l'enregistrement) : carte du nom + forme d'onde, « Vous allez obtenir : »,
 //    nombre de personnes obligatoire (message de 3,5 s), [Transcrire et résumer] [Plus tard] [⋯] fixés en bas ;
-//  - la fenêtre « ⋯ » des modèles, en accordéon (Mode de retranscription / Mode de résumé) ;
+//  - la fenêtre « ⋯ » des modèles, en accordéon (Mode de transcription / Mode de résumé) ;
 //  - l'écran d'attente : « Le texte s'écrit… » puis « Le résumé se prépare… », avec les vraies étapes du moteur.
 // Les moteurs ne changent pas : transcribe() (ecrans.js), Resume.lance() (resume.js), Base.save, la fenêtre « Via mon ordinateur ».
 {
@@ -211,7 +211,7 @@
     const t = P.tSvc(rec), r = P.rSvc(rec);
     const tete = (k, titre, choix) => `<button class="acc-tete ${P.acc === k ? 'ouvert' : ''}" data-act="p16acc" data-v="${k}" aria-expanded="${P.acc === k}"><span><b>${titre}</b><small>${choix}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
     return `<div class="sheet p16sheet" data-act="close"><div data-act="none" role="dialog" aria-modal="true" aria-label="Choix des modèles" tabindex="-1"><div class="grab"></div><div class="acc">
-      ${tete('t', 'Mode de retranscription', COURT_T[t])}
+      ${tete('t', 'Mode de transcription', COURT_T[t])}
       ${P.acc === 't' ? `<div class="alt">${MODELS.voice.map(m => ligne('t', m[0], m[1], m[2], t, P.suggereRec(rec), rec)).join('')}</div>` : ''}
       ${tete('r', 'Mode de résumé', COURT_R[r])}
       ${P.acc === 'r' ? `<div class="alt">${Resume.MODES.map(m => ligne('r', m[0], m[1], m[2], r, P.suggereR())).join('')}</div>` : ''}
