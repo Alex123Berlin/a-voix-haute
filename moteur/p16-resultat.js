@@ -44,7 +44,7 @@
     // 11 déc. 2026, soir (demandes) : iPhone = « Valider les noms » en bas du cadre, barre verte pleine largeur (44 px) ; Mac = bouton presque
     // carré, à droite des 2 premières voix (de la 1re citation au bas du 2e champ), centré entre « Journaliste » et le bord droit du cadre.
     // 11 déc. 2026 (audit navigation G4) : une ligne rappelle le geste caché du double toucher (changer le journaliste), sous le cadre.
-    const astuce = `<p class="p16r-petit p16r-astuce">Astuce : ${PHONE ? 'touchez deux fois' : 'double-cliquez sur'} un passage du texte pour mettre son auteur en gras (journaliste).</p>`;
+    const astuce = '';   // 12 déc. 2026 (demande) : plus d'astuce sous les noms (le double toucher marche toujours).
     const L = lignesNoms(rec, 'p16nom', true), titre = '<b class="p16r-nt">Indiquer le nom des interlocuteurs</b>';
     if (typeof BUREAU === 'function' && BUREAU()) return `<div class="p16r-noms p16r-mac" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}<div class="p16r-duo"><div class="p16r-duo-g">${L.slice(0, 2).join('')}</div><div class="p16r-duo-d"><button class="p16r-btn sage p16r-valide" data-act="p16Noms">Valider<br>les noms</button></div></div>${L.slice(2).join('')}${astuce}</div>`;
     return `<div class="p16r-noms" role="group" aria-label="Indiquer le nom des interlocuteurs">${titre}${L.join('')}<button class="p16r-btn sage p16r-valide-bas" data-act="p16Noms">Valider les noms</button>${astuce}</div>`;

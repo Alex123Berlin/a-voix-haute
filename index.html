@@ -502,9 +502,11 @@ body:not(.dark) .screen:has(.news),body:not(.dark) .phone:has(.news){background:
 /* 12 déc. 2026 (audit navigation F4, F9) : « Sauvegarder » sur la même ligne que « Pause » (la marge de 21 px des petits ronds, plus haut,
    s'ajoutait au décalage déjà prévu) ; « Supprimer » discret (contour, texte rouge sobre) ; démarrer = rond plein rouge, l'icône d'enregistrement. */
 .ctl button.sauve span{margin:0}
+/* 12 déc. 2026 (demande) : le gros rond ne bouge plus quand l'enregistrement démarre ; « Sauvegarder » apparaît à sa droite (tailles inchangées). */
+.ctl{position:relative}.ctl .sauve{position:absolute;top:0;left:calc(50% + 52px + 24px)}
 .delbig{background:none;color:#E07A62;box-shadow:inset 0 0 0 1.5px rgba(224,122,98,.6);font-weight:600}
 .ctl .main .rondrec{background:none;box-shadow:inset 0 0 0 4px #F3E9E4,0 10px 26px rgba(0,0,0,.35)}.ctl .main .rondrec i{width:78px;height:78px;border-radius:50%;background:var(--rouge)}
-.testson{padding:0 24px 6px}.testson .textlink{font-size:14px;font-weight:600;color:#EDE4DE;text-decoration:underline;text-underline-offset:3px}
+.testson{padding:0 24px 22px}.testson .textlink{font-size:14px;font-weight:600;color:#EDE4DE;text-decoration:underline;text-underline-offset:3px}
 .avion h2,.titrerec{color:#fff}
 /* ===== P16 · A : « Prêt pour la transcription » (moteur/p16.js), valeurs de la maquette P16 ===== */
 .p16apres{display:flex;flex-direction:column;padding:0 20px 0}.p16apres>*{flex:none}
