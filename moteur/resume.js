@@ -21,7 +21,7 @@
   // Groq gratuit (10 déc. 2026, console.groq.com/docs/rate-limits) : gpt-oss-120b limité à 8 000 jetons par minute, réponse comprise.
   // D’où des morceaux de 12 000 caractères (environ 3 500 jetons), envoyés un par un, avec une pause quand Groq le demande (code 429).
   const LIMITE = { groq: 13500, claude: 300000, local: 6000 };   // 12 déc. 2026 : groq 13 500 (taille des morceaux de R.faitLong)
-  const MODES = [['groq', 'Via Groq (service tiers)', '⚡ Gratuit et rapide. Le texte est envoyé aux États-Unis.'],
+  const MODES = [['groq', 'Via Groq (service tiers)', '🆓 Gratuit, avec une clé Groq. Bonne qualité, mais une longue interview est lue par morceaux : moins fin que Claude pour savoir qui dit quoi et pour les noms propres. Environ 10 à 15 minutes pour 90 min, pauses de l’offre gratuite comprises. Le texte est envoyé aux États-Unis.'],
     ['claude', 'Via Claude (payant)', '✨ La meilleure qualité : toute l’interview lue d’un coup. Environ 30 centimes de dollar pour 90 min. Le texte est envoyé aux États-Unis (Anthropic).'],
     ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.']];
   // ouvert : numéro de l'interview dont le panneau est ouvert ; mode : ligne cochée ; enCours : { mode, etape, stop } ; plie : cadres repliés.

@@ -42,8 +42,8 @@
   const NOM_T = { groq: 'Groq', scribe: 'ElevenLabs', computer: 'sur votre Mac', local: 'sur cet ordinateur' }, NOM_R = { groq: 'Groq', claude: 'Claude', local: 'sur cet appareil' };
   // Lignes vertes de P16 (sous le choix suggéré)
   // 11 déc. 2026 (demande) : la ligne verte suit le réglage ; en mode Automatique, les phrases de la règle restent.
-  const POURQUOI_AUTO = { groq: 'Suggéré avec 2 personnes : gratuit et rapide.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' };
-  P.DEFAUT = 'Suggéré : gratuit et rapide.';   // 11 déc. 2026, soir : plus de choix par défaut dans les Réglages
+  const POURQUOI_AUTO = { groq: 'Suggéré avec 2 personnes : gratuit.', scribe: 'ElevenLabs reconnaît mieux qui parle quand vous êtes nombreux.' };
+  P.DEFAUT = 'Suggéré : gratuit.';   // 12 déc. 2026, soir (demande : Groq n'est pas « rapide » pour un résumé long)   // 11 déc. 2026, soir : plus de choix par défaut dans les Réglages
   P.pourquoiT = id => P.defT() === 'auto' ? POURQUOI_AUTO[id] || '' : id === 'scribe' ? 'Suggéré : distingue le mieux qui parle.' : P.DEFAUT;
   P.pourquoiR = id => id && id !== 'groq' ? 'Votre dernier choix.' : P.DEFAUT;
 
@@ -141,6 +141,11 @@
     return `<p class="small p16reprise" role="status">Transcription interrompue : « Transcrire et résumer » la reprendra à ${mmss(a)}. Ce qui est déjà transcrit est gardé.</p>`; };
   // Audit cycles M16 (11 déc. 2026) : un enregistrement coupé par la fermeture de l'app (Base.recover, moteur.js) le dit.
   const coupe = rec => rec.interrompu && !rec.segs.length ? `<p class="small p16reprise" role="status">Enregistrement interrompu : l’app a été fermée pendant l’enregistrement. Le son est gardé jusqu’à ${mmss((rec.ms || 0) / 1000)} ; les toutes dernières secondes peuvent manquer.</p>` : '';
+  // 12 déc. 2026, soir (demande) : « Vous allez obtenir » dit quel service fera la transcription et le résumé ; le nom se touche pour
+  // en changer (ouvre la fenêtre « ⋯ » sur la bonne partie). Le choix du résumé reste la préférence (P.notePrefR).
+  const AVEC_T = { scribe: 'avec ElevenLabs', groq: 'avec Groq', computer: 'sur votre Mac', local: 'sur cet ordinateur' }, AVEC_R = { groq: 'avec Groq', claude: 'avec Claude', local: 'sur cet appareil' };
+  const avecSvc = (k, id) => { const t = (k === 't' ? AVEC_T : AVEC_R)[id] || '', m = t.match(/^(avec|sur) (.*)$/);
+    return m ? `${m[1]} <button class="p16svc" data-act="p16choisir" data-v="${k}" aria-label="Changer : ${esc(t)}">${esc(m[2])}</button>` : ''; };
   const pageApres = rec => {
     const n = rec.combien, msg = P.msg[rec.id];
     if (!P.onde[rec.id]) setTimeout(() => calculeOnde(rec), 0);
@@ -150,8 +155,8 @@
     ${coupe(rec)}${reprise(rec)}<i class="ressort"></i>
     <h2 class="pagetitre generer">Vous allez obtenir :</h2>
     <div class="what obtenir">
-      <div>${IC_TEXTE}<span>Une transcription de l’interview</span></div>
-      <div>${IC_RESUME}<span>Un résumé, de quelques lignes à 4 pages</span></div>
+      <div>${IC_TEXTE}<span>Une transcription de l’interview ${avecSvc('t', P.tSvc(rec))}</span></div>
+      <div>${IC_RESUME}<span>Un résumé, de quelques lignes à 4 pages ${avecSvc('r', P.rSvc(rec))}</span></div>
       <div>${IC_WORD}<span>Un Word prêt à télécharger</span></div>
     </div>
     <i class="ressort bas"></i>
@@ -275,6 +280,7 @@
         if (!rec.combien) { P.msg[rec.id] = true; draw(); clearTimeout(P.msgT); P.msgT = setTimeout(() => { P.msg[rec.id] = false; draw(); }, 3500); return true; }
         P.msg[rec.id] = false; P.lancer(rec); return true; }
       if (a === 'p16modeles') { P.acc = null; S.sheet = { t: 'p16modeles' }; draw(); return true; }
+      if (a === 'p16choisir') { P.acc = v; S.sheet = { t: 'p16modeles' }; draw(); return true; }
       if (a === 'p16acc') { P.acc = P.acc === v ? null : v; draw(); return true; }
       if (a === 'p16t') { if (v === P.suggereRec(rec)) delete rec.p16t; else rec.p16t = v; P.acc = null; Base.save(rec).catch(fail); draw(); return true; }
       if (a === 'p16r') { P.notePrefR(v); delete rec.p16r;   // 12 déc. 2026 : le choix devient la préférence (P.defR), plus besoin de le garder sur l'interview
@@ -292,3 +298,6 @@
     if (!t.value.trim()) t.value = t.dataset.avant; delete t.dataset.avant; });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('p16nom')) { e.preventDefault(); e.target.blur(); } });
 }
+
+// 12 déc. 2026, soir : le nom du service, touchable, dans « Vous allez obtenir ».
+document.head.insertAdjacentHTML('beforeend', '<style>.p16svc{font:inherit;font-weight:650;color:var(--rouge,#B0432B);background:none;border:0;padding:0 2px;min-height:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;position:relative}.p16svc::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}</style>');
