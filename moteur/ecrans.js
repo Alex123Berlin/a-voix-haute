@@ -153,9 +153,13 @@ const Compte = {
     const p = (x, mut) => `<p class="small${mut ? ' mut' : ''}" style="margin:6px 0 0;line-height:1.4">${x}</p>`;
     // 12 déc. 2026 (demande : « simple, straight to the point ») : une date de renouvellement par clé, et ce qui a été consommé depuis,
     // dans les unités des consoles (durée de son, jetons). Plus de « Remettre à zéro », plus de limites Groq.
-    const d0 = Compte.debut(u), ev = Compte.evs(u).filter(e => e.t >= d0), sec = ev.reduce((s, e) => s + (e.sec || 0), 0), tok = ev.reduce((s, e) => s + (e.tok || 0), 0), nr = ev.filter(e => e.tok).length;
+    const d0 = Compte.debut(u), ev = Compte.evs(u).filter(e => e.t >= d0), sec = ev.reduce((s, e) => s + (e.sec || 0), 0), tok = ev.reduce((s, e) => s + (e.tok || 0), 0), nr = ev.filter(e => e.tok).length,
+      res = ev.reduce((s, e) => s + (e.res || 0), 0), nres = ev.filter(e => e.res).length;
     const val = u.renouv || (u.credit && u.credit.reset ? new Date(u.credit.reset * 1000).toISOString().slice(0, 10) : '');
-    const quoi = [svc !== 'claude' ? `${Compte.hm(sec)} de son transcrit` : '', svc === 'groq' || svc === 'claude' ? `${nb(tok)} jetons de résumé (${nr} demande${nr > 1 ? 's' : ''})` : ''].filter(Boolean).join(' · ');
+    // 13 déc. 2026 (demande : « la même référence de calcul ») : pour chaque clé, la même base = les minutes d'interview,
+    // puis entre parenthèses l'unité que montre la console du service (jetons pour Groq et Claude).
+    const quoi = [svc !== 'claude' ? `${Compte.hm(sec)} d’interview transcrites` : '',
+      svc === 'groq' || svc === 'claude' ? `${Compte.hm(res)} d’interview résumées (${nres} résumé${nres > 1 ? 's' : ''} · console : ${nb(tok)} jetons, ${nr} demande${nr > 1 ? 's' : ''})` : ''].filter(Boolean).join(' · ');
     let t = `<label class="small" style="display:flex;align-items:center;gap:8px;margin:0"><b>Date de renouvellement</b><input type="date" data-compte="${svc}" value="${val}" style="font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit"></label>`
       + p(`<b>Depuis le ${jour(d0)} :</b> ${quoi}.`);
     if (svc === 'scribe' || svc === 'scribe2') { const c = u.credit;
@@ -1407,7 +1411,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${k ? Compte.html(svc) : ''}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '13 décembre 2026, version 36';
+const APP_DATE = '13 décembre 2026, version 37';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;

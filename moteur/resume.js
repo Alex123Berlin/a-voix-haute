@@ -344,6 +344,8 @@ ${texte}`;
     const cits = R.verifie(rec, rep.citations);
     if (voixCit) for (const c of cits) for (const [k, v] of voixCit) if (k.includes(norme(c.texte))) { c.qui = R.tours(rec).nom(v); break; }
     rec.ai = { ...(rec.ai || {}), resume: { text: rep.resume, sections: rep.sections, model, at }, citations: { text: R.lignes(cits), model, at } };
+    // 13 déc. 2026 (demande) : la durée de l'interview résumée est notée sur la clé (Réglages › Clés : « min d'interview résumées »).
+    if ((mode === 'groq' || mode === 'claude') && typeof Compte !== 'undefined') { const s = Math.round((rec.ms || 0) / 1000); if (s > 0) Compte.note(mode, { res: s }); }
     delete rec.ai.chantier;   // 13 déc. (relecture Fable) : un résumé réussi, quel que soit le service, rend le chantier d'un essai Groq inutile
     if (mode !== "local") { const v = R.noms(rec, rep.noms); if (Object.keys(v).length) rec.ai.noms = { v, model, at }; else delete rec.ai.noms; }
     return rec;
