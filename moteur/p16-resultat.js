@@ -89,6 +89,20 @@
     const noms = [...S.names]; noms[+f.dataset.p16v] = f.value.trim() || f.dataset.p16avant || '';
     const t = titreDefaut(rec, noms); document.querySelectorAll('.p16r-head .subject').forEach(x => { x.textContent = t; }); });
 
+  // ---------- Qui parle, d'après le sens (13 déc. 2026, moteur/voix-sens.js) ----------
+  // L'appli PROPOSE (jamais de changement sans clic) : un cadre au début de chaque passage ou réplique concerné, « Corriger » / « Garder » ;
+  // en haut du texte, le nombre de propositions, « Voir » et « Tout corriger » ; une correction faite garde « Annuler » à son début et
+  // « Tout annuler » en haut. Le Word et le résumé suivant reprennent les voix corrigées (rec.segs).
+  const propVS = rec => window.VoixSens ? VoixSens.propose(S.segs, { j: journaliste(rec), resume: rec.ai && rec.ai.voixSens }) : null;
+  const VS_PAS_SUR = 'C’est une proposition de l’appli, pas une certitude.';
+  const cadreVS = (x, vs) => { const fin = S.segs[x.i1] || {}, boutons = `<div><button data-act="p16VsCorriger" data-v="${x.i0}">Corriger</button><button data-act="p16VsGarder" data-v="${x.i0}">Garder</button></div>`;
+    if (x.vers === null) return `<div class="joint p16r-vs"><b>Les voix ont pu s’inverser ici</b><span>D’après le sens, les voix semblent inversées sur les ${x.n} répliques suivantes${fin.t ? `, jusqu’à ${esc(fin.t)}` : ''} : les questions ne sont pas en gras, les récits le sont. ${VS_PAS_SUR}</span>${boutons}</div>`;
+    return `<div class="joint p16r-vs"><b>Cette réplique semble être de l’autre voix</b><span>${x.vers === vs.j ? 'D’après le sens, c’est plutôt une question ou une relance du journaliste : elle devrait être en gras.' : 'D’après le sens (un récit à la première personne), elle semble dite par la personne interviewée : elle ne devrait pas être en gras.'}${x.source === 'resume' ? ' Repéré pendant le résumé.' : ''} ${VS_PAS_SUR}</span>${boutons}</div>`; };
+  const hautVS = vs => { if (!vs || !window.VoixSens) return '';
+    const n = vs.passages.length + vs.seules.length, r = vs.passages.reduce((t, p) => t + p.n, 0) + vs.seules.length, c = VoixSens.nbCorrigees(S.segs);
+    return (n ? `<div class="joint p16r-vs"><b>Qui parle : ${n === 1 ? 'une correction proposée' : `${n} corrections proposées`}</b><span>D’après le sens (qui pose les questions, qui raconte sa vie), ${r === 1 ? 'une réplique semble attribuée' : `${r} répliques semblent attribuées`} à la mauvaise voix. Ce n’est pas sûr à 100 % : regardez dans le texte, puis corrigez ou gardez.</span><div><button data-act="p16VsVoir">Voir</button><button data-act="p16VsTout">Tout corriger</button></div></div>` : '')
+      + (c ? `<p class="p16r-petit p16r-vsnote">Voix corrigées d’après le sens : ${c === 1 ? 'une réplique' : `${c} répliques`}. <button data-act="p16VsAnnuler">Tout annuler</button></p>` : ''); };
+
   // ---------- Onglet « Transcription » ----------
   // P8/P16 : le journaliste n'est jamais nommé, son texte est en gras ; 2 personnes : aucun nom ; 3 ou plus : « Nom : » devant les invités.
   // Personne n'est journaliste (-1) : chacun est nommé. Pas de puces. Passages consécutifs de la même voix réunis ; chapitres = intertitres.
@@ -96,7 +110,9 @@
     const J = journaliste(rec), n = voix(rec).length, mk = x => marked(x, q);
     // 11 déc. 2026 (demande) : plus de bandeau « … en gras / Personne n'est journaliste… Changer ». À la place : un double-clic (double toucher
     // sur l'iPhone) sur un passage, à tout moment. Passage en gras → plus personne en gras ; passage d'une autre voix → cette voix devient le journaliste.
-    const verif = '';
+    const vs = propVS(rec), debuts = new Map(), vcVus = new Set();
+    if (vs) for (const x of [...vs.passages, ...vs.seules]) debuts.set(x.i0, x);
+    const verif = hautVS(vs);
     let h = '', bloc = null;
     const ferme = () => { if (!bloc) return; const gras = bloc.s === J, nom = !gras && n >= 3 && !bloc.suite;   // 11 déc. : 2 personnes = aucun nom, même sans journaliste
       h += `<p class="${gras ? 'jq' : 'ra'}" data-p16s="${bloc.s}">${nom ? `<span class="nm">${esc(nomDe(bloc.s))} : </span>` : ''}${bloc.x.join(' ')}</p>`; bloc = null; };
@@ -105,10 +121,12 @@
     const items = [];
     S.segs.forEach((g, i) => { if (g.hors || typeof g.x !== 'string' || !g.x.trim()) return;
       // 11 déc. 2026 (demande) : sans les tirets de dialogue du service ; chaque réplique qu'ils marquaient ouvre un paragraphe (Fichiers.repliques).
-      Fichiers.repliques([g]).forEach((r, k) => { if (r.x) items.push({ g, ch: !k && g.ch, r, x: r.tiret || (!k && ouvreParole(S.segs, i)) ? majuscule(r.x) : r.x }); }); });
+      Fichiers.repliques([g]).forEach((r, k) => { if (r.x) items.push({ g, i, k, ch: !k && g.ch, r, x: r.tiret || (!k && ouvreParole(S.segs, i)) ? majuscule(r.x) : r.x }); }); });
     const sous = Fichiers.souligne(items.map(it => it.x), Fichiers.citationsDe(rec.ai));
-    items.forEach(({ g, ch, r, x }, n) => {
+    items.forEach(({ g, i, k, ch, r, x }, n) => {
       if (ch) { ferme(); h += `<h4>${esc(ch)}</h4>`; }
+      if (!k && debuts.has(i)) { ferme(); h += cadreVS(debuts.get(i), vs); }
+      if (!k && g.s0 !== undefined && g.vc !== undefined && !vcVus.has(g.vc)) { vcVus.add(g.vc); ferme(); h += `<p class="p16r-petit p16r-vsnote">Voix corrigées ici d’après le sens. <button data-act="p16VsAnnuler" data-v="${g.vc}">Annuler</button></p>`; }
       let suite = false; if (bloc && (bloc.s !== g.s || r.tiret)) { suite = bloc.s === g.s; ferme(); }
       if (!bloc) bloc = { s: g.s, x: [], suite };
       bloc.x.push(Fichiers.decoupe(x, sous[n]).map(([t, u]) => u ? `<span class="p16r-cit">${mk(t)}</span>` : mk(t)).join('') + (r.fr ? ` <span class="tr">${mk(r.fr)}</span>` : '')); });
@@ -341,6 +359,14 @@
       if (a === 'p16J') { gardeNoms(); const J = journaliste(rec); rec.journaliste = J === +v ? -1 : +v; Reel.sync().catch(fail); draw(); return true; }   // P11 : toucher la case cochée la décoche
       if (a === 'p16Noms') { gardeNoms(); rec.journaliste = journaliste(rec); rec.quiOk = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         Reel.sync().catch(fail).then(() => majCitations(rec)); dit('Noms enregistrés'); return true; }
+      if (/^p16Vs/.test(a)) { const vs = propVS(rec), x = vs && [...vs.passages, ...vs.seules].find(p => p.i0 === +v);
+        if (a === 'p16VsVoir') { const c = document.querySelector('.p16r-art .p16r-vs'); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); return true; }
+        if (a === 'p16VsCorriger' && x) { VoixSens.corrige(S.segs, vs, x); dit('Voix corrigées'); }
+        else if (a === 'p16VsGarder' && x) { VoixSens.garde(S.segs, x); dit('Voix gardées'); }
+        else if (a === 'p16VsTout' && vs) { VoixSens.corrigeTout(S.segs, vs); dit('Voix corrigées'); }
+        else if (a === 'p16VsAnnuler') { VoixSens.annule(S.segs, v === undefined ? undefined : +v); dit('Voix d’origine remises'); }
+        else return true;
+        Reel.sync(true).catch(fail); draw(); return true; }
       if (a === 'p16RetrOk') { P.retrEchec = null; draw(); return true; }
       if (a === 'p16ResEncore') { if (Resume.enCours) return true; Resume.mode = (window.P16 && P16.rSvc ? P16.rSvc(rec) : suggereR()); Resume.erreur = ''; P.errId = null; return Reel.action('resValide', el, i); }
       if (a === 'p16JAnnule') { const k = P.annuleJ; P.annuleJ = null; if (k && k.id === rec.id) { rec.journaliste = k.J; Reel.sync().catch(fail); } dit('Journaliste d’avant remis'); return true; }
@@ -525,6 +551,8 @@ div.p16r-pied{display:grid;grid-template-columns:3fr 1fr;gap:8px}div.p16r-pied .
 .p16r-verif button{min-height:44px;padding:0 14px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:650;color:var(--rouge,#B0432B);flex:none}
 .p16r-doc .p16r-hint,.p16r-hint{font:italic 12px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin-top:18px}
 .p16r-doc .p16r-petit,.p16r-petit{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--mut);margin:10px 2px}
+.p16r-doc .joint.p16r-vs{font:13px/1.4 var(--ui,-apple-system,sans-serif);margin:6px 0 16px}.p16r-doc .joint.p16r-vs b{color:var(--ink)}
+.p16r-vsnote button{padding:0;min-height:0;border:0;background:none;color:var(--acc);text-decoration:underline;font:inherit;font-weight:700;position:relative}.p16r-vsnote button::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
 .p16r-doc .p16r-err{font:13px/1.4 var(--ui,-apple-system,sans-serif);color:var(--rouge,#B0432B)}
 .p16r-echec{margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rouge,#B0432B) 45%,transparent);background:color-mix(in srgb,var(--rouge,#B0432B) 9%,var(--card,#fff));color:var(--ink);font:14px/1.4 var(--ui,-apple-system,sans-serif)}.p16r-echec p{margin:0 0 10px}.p16r-echec b{color:var(--rouge,#B0432B)}body.dark .p16r-echec b{color:var(--rec)}.p16r-echec .p16r-btn{width:auto;padding:0 22px}
 .p16r-noms{background:var(--card);padding:10px 14px 12px;margin:10px 0;border-radius:16px;box-shadow:0 0 0 2px var(--gold-soft,#F8EDD3),0 8px 24px rgba(80,50,20,.06)}

@@ -70,11 +70,14 @@ ${FORME}`;
   const SYNTHESE = mots => `Voici les résumés partiels, dans l’ordre, des morceaux successifs d’une même interview, suivis de citations candidates. Écris le résumé d’ensemble, d’environ ${mots} mots, organisé en sections (un titre court et un ou plusieurs paragraphes rédigés chacune), et choisis les 3 citations les plus fortes parmi les candidates, sans changer un mot. ${FORME}`;
   // Version texte simple (rec.ai.resume.text, compatible avec l'ancien format) : « ## Titre » puis les paragraphes ; relue par R.sections.
   R.texte = sections => sections.map(x => [x.titre ? '## ' + x.titre : '', ...x.paragraphes].filter(Boolean).join('\n\n')).join('\n\n');
-  R.sections = r => { if (!r) return []; if (Array.isArray(r.sections) && r.sections.length) return r.sections;
+  // 13 déc. 2026 (demande : « Je veux pas cette partie à vérifier ») : la section « À vérifier » n'est plus montrée ni exportée,
+  // y compris dans les résumés déjà faits (filtrée à la lecture, et retirée à l'enregistrement d'un nouveau résumé).
+  R.sansAV = secs => (secs || []).filter(s => !(s && /^À vérifier$/i.test(String(s.titre || '').trim())));
+  R.sections = r => { if (!r) return []; if (Array.isArray(r.sections) && r.sections.length) return R.sansAV(r.sections);
     const out = []; for (const b of String(r.text || '').split(/\n\s*\n|\n(?=## )/).map(x => x.trim()).filter(Boolean)) {
       const m = b.match(/^##\s*(.*?)(?:\n([^]*))?$/); if (m) out.push({ titre: m[1].trim(), paragraphes: m[2] ? [m[2].trim()] : [] });
       else if (out.length) out[out.length - 1].paragraphes.push(b); else out.push({ titre: '', paragraphes: [b] }); }
-    return out; };
+    return R.sansAV(out); };
   const morceaux = (texte, max) => { const out = []; let cur = '';
     for (const l of texte.split('\n')) { for (let i = 0; i < l.length || (i === 0 && !l.length); i += max) { const p = l.slice(i, i + max); if (cur && cur.length + p.length + 1 > max) { out.push(cur); cur = ''; } cur += (cur ? '\n' : '') + p; if (!l.length) break; } }
     if (cur) out.push(cur); return out; };
@@ -134,16 +137,23 @@ ${texte}`;
   // Le contrat de ResumeLong : appel({ modele, systeme, texte, schema, nom, max, effort, temperature }) → { texte, coupe, usage }.
   const appelGroq = signal => q => enLigne('groq', q.texte, signal, 0, { ...q, detail: true });
   R.faitLong = async (rec, signal) => {
-    const { tours, j, nom } = R.tours(rec), m = rec.meta || [], E = R.enCours || {};
+    // 13 déc. 2026 (vrai essai : « La journaliste possède environ douze maisons », voix inversées sur un long passage) : Groq lit les voix
+    // corrigées d'après le sens (moteur/voix-sens.js : corrections validées + passages proposés, jugés sûrs), sur une COPIE ;
+    // la transcription de l'utilisateur et l'écran ne changent pas. Les étiquettes sont alors dites fiables à Groq (ResumeLong, o.verifiees).
+    const j0 = R.tours(rec).j, vs = window.VoixSens && Number.isInteger(j0) ? (() => { try { return VoixSens.pourResume(rec.segs, j0); } catch (e) { return null; } })() : null;
+    const { tours, j, nom } = R.tours(vs ? { ...rec, segs: vs.segs, journaliste: j0 } : rec), m = rec.meta || [], E = R.enCours || {};
     Object.assign(E, { t0: Date.now(), fin: Date.now() + 12 * 60000 });
     E.pct = 0; const minuteur = setInterval(montre, 1000); montre();   // le pourcentage ne recule jamais (relecture Fable) : il part de 0 à chaque résumé
     const enBase = () => typeof DATA !== 'undefined' && DATA.some(d => d && d.rec === rec);
     try {
-      const r = await ResumeLong.fait({ tours, j, nom, titre: m[1] && !/^À préciser/i.test(m[1]) ? m[1] : '', mots: R.cible(rec, 'groq'), appel: appelGroq(signal), signal,
+      const r = await ResumeLong.fait({ tours, j, nom, verifiees: !!(vs && vs.verifiee), titre: m[1] && !/^À préciser/i.test(m[1]) ? m[1] : '', mots: R.cible(rec, 'groq'), appel: appelGroq(signal), signal,
         suivi: ({ reste }) => { E.fin = Date.now() + 1000 * reste; },
         chantier: rec.ai && rec.ai.chantier,
         sauve: ch => { rec.ai = { ...(rec.ai || {}), chantier: ch }; return enBase() ? Base.save(rec).catch(() => {}) : null; } });
       if (rec.ai) delete rec.ai.chantier;
+      // 13 déc. 2026 (lot « Corriger qui parle d'après le sens ») : les répliques dont la voix est fausse d'après le sens, déjà jugées
+      // pendant la lecture, sont gardées pour être PROPOSÉES dans la transcription (moteur/voix-sens.js) ; rien n'est changé ici.
+      try { if (window.VoixSens) { const v = VoixSens.duResume(r, tours); rec.ai = { ...(rec.ai || {}) }; if (v.length) rec.ai.voixSens = v; else delete rec.ai.voixSens; } } catch (e) { /* sans propositions */ }
       return r;
     } finally { clearInterval(minuteur); }
   };
@@ -270,7 +280,15 @@ ${texte}`;
       voixCit = new Map(r.citations.filter(c => Number.isInteger(c.s)).map(c => [norme(c.texte), c.s]));
       const noms = Object.entries(r.roles || {}).filter(([L]) => L !== 'J' && Number.isInteger(r.voix && r.voix[L])).map(([L, v]) => ({ voix: `Interlocuteur ${r.voix[L] + 1}`, nom: v.replace(/\s*\([^)]*\)\s*$/, '') }));
       rep = { sections: r.sections, resume: R.texte(r.sections), citations: r.citations.map(c => ({ texte: c.texte })), noms }; }
-    else if (mode === 'claude') rep = R.litClaude(await enLigne('claude', promptClaude(rec, j, nom, mots, texte, R.motsTexte(rec) < R.COURT), signal));
+    else if (mode === 'claude') {
+      // 13 déc. 2026 (demande : « Résumé en cours… » seul faisait croire à un bug) : Claude répond en une seule fois ; l'attente affichée
+      // est estimée d'après la longueur du texte, mise à jour chaque seconde : « Le résumé se prépare… N %. Encore environ X minutes. »,
+      // comme pour Groq. Mesure réelle du 13 déc. : 3 à 4 min pour une interview de 2 min (la réflexion de Claude domine) →
+      // ≈ 3 min 30 + 1,5 s par millier de caractères (≈ 5 min 30 pour 90 min d'interview).
+      const E = R.enCours; if (E) { E.t0 = Date.now(); E.fin = E.t0 + Math.round((210 + 1.5 * texte.length / 1000) * 1000); E.pct = 1; }
+      const tic = setInterval(montre, 1000); montre();
+      try { rep = R.litClaude(await enLigne('claude', promptClaude(rec, j, nom, mots, texte, R.motsTexte(rec) < R.COURT), signal)); }
+      finally { clearInterval(tic); } }
     else if (bouts.length === 1) rep = R.lit((await demande(mode, [`${consigne(rec, j, nom, mots, mode === "groq", R.motsTexte(rec) < R.COURT)}\n\nTranscription :\n${texte}`], signal))[0]);
     else {
       if (R.enCours) { R.enCours.etape = `Texte long : résumé en ${bouts.length} morceaux, puis synthèse…`; R.maj(); }
@@ -281,6 +299,7 @@ ${texte}`;
       if (!rep.citations.length) rep.citations = cand;
       rep.noms = parts.flatMap(p => p.noms || []);
     }
+    rep.sections = R.sansAV(rep.sections); rep.resume = R.texte(rep.sections);
     if (!rep.sections.length) throw Erreur('La réponse ne contenait pas de résumé. Réessayez, ou choisissez un autre mode.');
     const model = mode === 'groq' ? GROQ_MODELE : mode === 'claude' ? CLAUDE_MODELE : APPAREIL_MODELE.split('/').pop(), at = Date.now();
     const cits = R.verifie(rec, rep.citations);

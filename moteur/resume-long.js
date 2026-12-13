@@ -22,7 +22,7 @@
 (function (racine) {
   'use strict';
   const RL = {};
-  RL.VERSION = 'rl-2026-12-13b';
+  RL.VERSION = 'rl-2026-12-13c';   // c : voix vérifiées d'avance (o.verifiees) ; l'empreinte compte aussi les voix
   // Taille des morceaux lus (caractères, étiquettes courtes comprises) : consigne + fiche + morceau + réponse ≤ 7 800 jetons (mesuré).
   RL.MORCEAU = 10000;
   // Passage sans aucun fait relevé, à relire (caractères) : mesuré sur la lecture réelle de 90 min, 2 500 donne 6 relectures pour 9 morceaux.
@@ -81,8 +81,15 @@
 - Quand quelqu’un se reprend (« 200… non, 150 », « en hommage à X, pardon, à Y », « c’est la plus ancienne… enfin, une des plus anciennes »), seule la dernière version compte : « pardon », « non », « enfin », « je veux dire » annoncent la bonne version.
 - Un chiffre ou une date dans une phrase coupée (« on l’a acheté en 19… », « en 2000-- ») ou dont on ne sait pas à quoi il se rapporte n’est pas un fait sûr : note-le avec un doute, ou laisse-le. Ne relie jamais un chiffre, une durée ou un lieu à une chose que la réplique ne nomme pas (« trois ans » dit à propos d’un chantier n’est pas l’âge d’une activité).
 - Une affirmation ou une question du journaliste (« donc vous avez trois ateliers ») n’est un fait que si la personne interviewée la confirme clairement ; sinon, c’est au mieux un doute « dit par le journaliste, non confirmé ».`;
+  // 13 déc. 2026 : avec o.verifiees, les voix ont été corrigées d'après le sens par le logiciel AVANT la lecture (moteur/voix-sens.js,
+  // via moteur/resume.js) : le modèle s'appuie sur les lettres, et sa propre déduction par le sens ne sert plus que de contrôle (champ
+  // « voix », qui ne change plus les lettres). Vrai essai du 13 déc. sans cela : « La journaliste possède environ douze maisons »
+  // (étiquettes ElevenLabs inversées des répliques 189 à 736). Sans o.verifiees (voix non vérifiables : 3 voix, journaliste inconnu), rien ne change.
+  const LIRE_SUR = LIRE.replace(/\n- La lettre est souvent FAUSSE[^\n]*/, `
+- Les lettres ont été VÉRIFIÉES d’après le sens (qui pose les questions, qui raconte) : appuie-toi sur elles. Ce que dit J vient du journaliste, ce que disent A, B… vient de la personne interviewée. Le journaliste pose des questions courtes, relance, et REFORMULE les réponses, parfois à la première personne (« Donc j’ouvre l’atelier en 2009… ») : une reformulation n’est pas un fait nouveau. Il ne parle de lui que pour son article, son média, ses délais ou l’organisation de l’entretien. Une erreur isolée reste possible : seulement si une réplique contredit NETTEMENT sa lettre (un long récit de vie marqué J), suis le sens pour cette réplique-là.`);
+  const lire = sur => sur ? LIRE_SUR : LIRE;
 
-  const pLecture = (fiche, k, n, bout, nb, complement) => `${LIRE}
+  const pLecture = (fiche, k, n, bout, nb, complement, sur) => `${lire(sur)}
 
 TÂCHE : LECTURE D’UN MORCEAU
 L’interview est trop longue pour être lue d’un coup : tu la lis morceau par morceau, avec une FICHE qui rappelle ce qu’on sait déjà. Tu ne résumes pas : tu relèves ce qui servira à écrire ensuite un résumé fidèle.
@@ -111,7 +118,7 @@ ${fiche}
 ${complement ? `PASSAGES DU MORCEAU ${k} SUR ${n} OÙ AUCUN FAIT N’A ENCORE ÉTÉ RELEVÉ (une première lecture les a sautés : relève-y tout ce qui compte ; […] sépare deux passages)` : `MORCEAU ${k} SUR ${n}`}
 ${bout}`;
 
-  const pControle = (roles, faits, bout) => `${LIRE}
+  const pControle = (roles, faits, bout, sur) => `${lire(sur)}
 
 TÂCHE : CONTRÔLE D’UNE PRISE DE NOTES
 Un collègue a lu ce morceau d’interview et en a tiré des faits numérotés (F1, F2…). Tu es le contrôleur : tu relis le morceau, réplique par réplique, et tu cherches les erreurs de ses notes. Tu ne réécris pas ses notes.
@@ -314,10 +321,11 @@ ${problemes}`;
   RL.fait = async o => {
     const dbg = o.debug || {}, t0 = Date.now(), files = Files(o.tpm || RL.TPM_ESSAI || TPM), journal = o.journal || [], notes = [];   // notes : ce que « À vérifier » doit dire du déroulement
     const { lignes, qui, voix: voixDe } = RL.prepare(o.tours, o.j, o.nom);
+    const SUR = !!o.verifiees;   // voix déjà corrigées d'après le sens (voir LIRE_SUR)
     if (!lignes.length) throw Object.assign(new Error('Le texte est vide : rien à résumer.'), { clair: true });
     const parNum = new Map(lignes.map(l => [l.n, l]));
     const bouts = RL.morceaux(lignes, o.morceau || RL.MORCEAU), n = bouts.length;
-    const ch = o.chantier && o.chantier.version === RL.VERSION && o.chantier.empreinte === RL.empreinte(lignes) ? o.chantier : { version: RL.VERSION, empreinte: RL.empreinte(lignes), etapes: {} };
+    const emp = RL.empreinte(lignes) + (SUR ? ':v' : ''), ch = o.chantier && o.chantier.version === RL.VERSION && o.chantier.empreinte === emp ? o.chantier : { version: RL.VERSION, empreinte: emp, etapes: {} };
     const memo = async (cle, fn) => { if (ch.etapes[cle] !== undefined) return ch.etapes[cle]; const v = await fn(); if (v === null || v === undefined) return v; ch.etapes[cle] = v; if (o.sauve) try { await o.sauve(ch); } catch (e) { /* sans sauvegarde */ } return v; };
     const indispo = new Set();   // modèles refusés ou à court de quota : remplacés par l'autre
     // Option (13 déc. 2026, désactivée par défaut) : o.lecteur = 'qwen' fait lire les morceaux par qwen3.8-27b au lieu de gpt-oss-120b.
@@ -337,13 +345,13 @@ ${problemes}`;
       // Contrôle des faits sans qwen : sauté (le faire faire par le modèle principal doublerait sa part du quota et la durée ;
       // mesuré le 13 déc. sur un compte où qwen est bloqué : pauses de 429 en chaîne). Le résumé le dit dans « À vérifier ».
       if (etape === 'controle' && indispo.has(m)) return null;
-      // Un modèle hors jeu est remplacé par l'autre : l'appoint par le principal, et (13 déc. 2026) le principal par qwen quand son quota
-      // du jour est épuisé ou qu'il est bloqué, plutôt que d'arrêter le résumé (chaque modèle a son propre quota gratuit de 200 000 jetons).
-      let modele = indispo.has(m) ? (m === A ? B : A) : m, reduit = 1;
-      if (indispo.has(modele)) throw Object.assign(new Error('Quota gratuit du jour atteint sur les deux modèles Groq. Réessayez plus tard : les étapes déjà faites sont gardées.'), { clair: true, quota: true, status: 429 });
+      // Un modèle d'appoint hors jeu est remplacé par le principal. Le principal à court de quota n'est PAS remplacé par qwen : essayé sur un
+      // vrai passage de 90 min le 13 déc. 2026 (noms, plan, rédaction par qwen) : 42 faits clés sur 74 au lieu de 45, « la journaliste possède
+      // douze maisons », « elle » pour l'interviewé, paragraphes coupés. Mieux vaut s'arrêter : « Réessayer » reprend plus tard, étapes gardées.
+      let modele = indispo.has(m) ? A : m, reduit = 1;
       for (let essai = 0; essai < 3; essai++) {
         const est = jetons(SYSTEME + texte, modele) + 120, h0 = Date.now();
-        // Réponse maximale : demande + réponse ≤ 7 800 ; qwen : 900 au plus, sans réflexion, même quand il remplace le principal (limite OTPM de
+        // Réponse maximale : demande + réponse ≤ 7 800 ; qwen : 900 au plus, sans réflexion, y compris avec l'option lecteur qwen (limite OTPM de
         // 1 000 jetons de réponse par minute ; mesuré le 13 déc. 2026 : au-delà, Groq refuse parfois la demande d'avance, « Request too large…
         // OTPM… Requested 1307 », à chaque nouvel essai). Une lecture trop longue pour 900 est recoupée en deux, comme d'habitude.
         const mx = Math.max(300, Math.round(Math.min(max, 7800 - est, modele === B ? 900 : 1e9) * reduit)), eff = modele === B ? 'none' : effort === 'none' ? 'low' : effort;
@@ -354,11 +362,7 @@ ${problemes}`;
           if (e && e.name === 'AbortError') throw e;
           // Modèle d'appoint : une réponse refusée (400, JSON hors schéma) ne le met pas hors jeu (mesuré : un 400 isolé de qwen au 6e morceau
           // privait tous les morceaux suivants de contrôle) ; refus du compte (403), quota du jour ou panne : remplacé pour la suite.
-          if (modele !== A && (e.status === 400 || e.status === 413)) { if (essai < 1) continue; if (etape === 'controle') { notes.push('Une partie des faits n’a pas été contrôlée une seconde fois (réponse du contrôleur refusée deux fois).'); return null; } if (indispo.has(A)) return null; modele = A; continue; }
-          // Le principal (gpt-oss-120b) à court de quota du jour ou bloqué : qwen prend la suite, et « À vérifier » le dit.
-          if (modele === A && (e.quota || e.modele) && !indispo.has(B)) { indispo.add(A);
-            notes.push(`Le modèle principal ${A} n’a pas pu servir jusqu’au bout (${e.quota ? 'quota gratuit du jour atteint' : 'bloqué dans les réglages du compte Groq'}) : la suite a été faite par ${B}, moins sûr sur qui dit quoi (relire les attributions).`);
-            modele = B; continue; }
+          if (modele !== A && (e.status === 400 || e.status === 413)) { if (essai < 1) continue; if (etape === 'controle') { notes.push('Une partie des faits n’a pas été contrôlée une seconde fois (réponse du contrôleur refusée deux fois).'); return null; } modele = A; continue; }
           if (modele !== A) { indispo.add(modele);
             notes.push(`Le modèle d’appoint ${modele} n’a pas pu servir (${e.modele ? 'bloqué dans les réglages du compte Groq (console.groq.com, Settings, Limits)' : e.quota ? 'quota du jour atteint' : 'erreur ' + (e.status || '')}) : ${etape === 'controle' ? 'les faits n’ont pas été contrôlés une seconde fois' : etape === 'relecture' ? 'relecture faite par le modèle principal' : 'étape faite par le modèle principal'}.`);
             if (etape === 'controle') return null;
@@ -402,7 +406,7 @@ ${problemes}`;
     // Un morceau dont la lecture échoue ou est coupée est recoupé en deux (G1), et chaque moitié est lue à son tour.
     const lis = async (cle, bout, k) => {
       const t = bout.reduce((x, l) => x + ligneTexte(l).length + 1, 0), nb = [Math.max(5, Math.round(t / 500)), Math.max(8, Math.round(t / 370))];
-      const d = await memo(cle, () => demande('lecture', LECT, pLecture(fiche(), k + 1, n, bout.map(ligneTexte).join('\n'), nb), 'lecture', 3200, 'low'));
+      const d = await memo(cle, () => demande('lecture', LECT, pLecture(fiche(), k + 1, n, bout.map(ligneTexte).join('\n'), nb, false, SUR), 'lecture', 3200, 'low'));
       if (d) { traite(bout, d, k);
         // G12 (13 déc. 2026, diagnostic sur de vrais appels) : la lecture d'un morceau de 10 000 caractères ne rend souvent que 7 à 13 faits
         // et saute de longs passages (90 min : toute la première maison, le média, plusieurs souhaits n'ont jamais été notés ; le plan et la
@@ -412,7 +416,7 @@ ${problemes}`;
           for (const l of bout.concat([{ n: -1 }])) { if (l.n === -1 || notes2.has(l.n)) { if (c >= RL.TROU && cur.length >= 8) trous.push(cur); cur = []; c = 0; } else { cur.push(l); c += ligneTexte(l).length + 1; } }
           if (trous.length) { enchaines++; const passage = trous.flat();
             const d2 = await memo(cle + '+', () => demande('lecture', LECT, pLecture(fiche(), k + 1, n, trous.map(t => t.map(ligneTexte).join('\n')).join('\n[…]\n'),
-              [Math.max(4, Math.round(passage.reduce((x, l) => x + ligneTexte(l).length + 1, 0) / 450)), Math.max(8, Math.round(passage.reduce((x, l) => x + ligneTexte(l).length + 1, 0) / 330))], true), 'lecture', 3200, 'low'));
+              [Math.max(4, Math.round(passage.reduce((x, l) => x + ligneTexte(l).length + 1, 0) / 450)), Math.max(8, Math.round(passage.reduce((x, l) => x + ligneTexte(l).length + 1, 0) / 330))], true, SUR), 'lecture', 3200, 'low'));
             if (d2) traite(passage, d2, k); } }
         return; }
       if (bout.length < 12) throw Object.assign(new Error('Groq n’a pas pu lire une partie du texte. Réessayez dans un moment.'), { clair: true });
@@ -433,11 +437,13 @@ ${problemes}`;
       for (const x of tab(d.voix)) { const L = str(x.qui).toUpperCase().slice(0, 1); if (nums.has(ent(x.l)) && /^[JA-I]$/.test(L)) voix.set(ent(x.l), L); }
       fil = str(d.fil);
       // Les lettres corrigées d'après le sens servent aux étapes suivantes (contrôle, arbitrage) ; l'affichage de la transcription ne change pas.
-      for (const l of bout) if (voix.has(l.n)) l.L = voix.get(l.n);
+      // Voix vérifiées d'avance (o.verifiees) : le jugement du modèle est seulement gardé (l.Ls : pour les citations, et dans le chantier
+      // pour les propositions de moteur/voix-sens.js) ; les lettres envoyées ensuite ne changent pas.
+      for (const l of bout) if (voix.has(l.n)) { if (SUR) l.Ls = voix.get(l.n); else l.L = voix.get(l.n); }
       const mesFaits = faits.slice(base);
       // 2. Contrôle, sur le modèle d'appoint, pendant la lecture du morceau suivant.
       if (mesFaits.length) controles.push(memo(`controle${bout[0].n}`, () => demande('controle', B,
-        pControle(roleLettres().join(' ; '), mesFaits.map(f => `F${f.id} [${f.qui}, réplique ${f.l}] ${f.t}`).join('\n'), bout.map(ligneTexte).join('\n')), 'controle', 900, 'none', 0.1))
+        pControle(roleLettres().join(' ; '), mesFaits.map(f => `F${f.id} [${f.qui}, réplique ${f.l}] ${f.t}`).join('\n'), bout.map(ligneTexte).join('\n'), SUR), 'controle', 900, 'none', 0.1))
         .then(r => ({ k, r })).catch(e => { if (e && e.name === 'AbortError') throw e; notes.push('Une partie des contrôles n’a pas pu se faire.'); return { k, r: null }; }));
     };
     for (let k = 0; k < n; k++) await lis(`lecture${k}`, bouts[k], k);
@@ -627,10 +633,11 @@ ${problemes}`;
     for (const p of restants.slice(0, 3)) av.push(`À relire dans « ${(tout.find(x => x.n === p.s) || {}).titre || 'chapeau'} » : ${p.extrait ? `« ${p.extrait} » — ` : ''}${p.dire || p.genre}.`);
     for (const x of [...new Set(notes)]) av.push(x);
     if (av.length && sortie.length) sortie.push({ titre: 'À vérifier', paragraphes: av.slice(0, 12).map(x => '– ' + x) });
-    return { sections: sortie, citations: (choixCit.length ? choixCit : candCit.slice(0, 3)).map(c => { const L = (parNum.get(c.l) || {}).L; return { texte: c.texte, l: c.l, L, s: L && L !== 'J' ? voixDe[L] : null }; }), roles, voix: voixDe, noms, faits: vivants, journal, chantier: ch,
+    return { sections: sortie, citations: (choixCit.length ? choixCit : candCit.slice(0, 3)).map(c => { const pl = parNum.get(c.l) || {}, L = pl.Ls || pl.L; return { texte: c.texte, l: c.l, L, s: L && L !== 'J' ? voixDe[L] : null }; }), roles, voix: voixDe, noms, faits: vivants, journal, chantier: ch,
       mesures: { morceaux: n, faits: faits.length, supprimes: faits.length - vivants.length, ajoutes: ajoutes.length, changes, secondes: Math.round((Date.now() - t0) / 1000) } };
   };
-  RL.empreinte = lignes => { let h = 5381; for (const l of lignes) for (let i = 0; i < l.brut.length; i++) h = ((h << 5) + h + l.brut.charCodeAt(i)) | 0; return lignes.length + ':' + (h >>> 0).toString(36); };
+  // 13 déc. 2026 : les voix comptent aussi (une voix corrigée entre deux essais : les lectures faites avec l'ancienne ne sont pas reprises).
+  RL.empreinte = lignes => { let h = 5381; for (const l of lignes) { for (let i = 0; i < l.brut.length; i++) h = ((h << 5) + h + l.brut.charCodeAt(i)) | 0; h = ((h << 5) + h + (l.s + 1)) | 0; } return lignes.length + ':' + (h >>> 0).toString(36); };
 
   RL._pControle = pControle; RL._pLecture = pLecture; RL._SCHEMAS = SCHEMAS;   // pour les essais
   if (typeof module !== 'undefined' && module.exports) module.exports = RL; else racine.ResumeLong = RL;

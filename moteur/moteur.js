@@ -667,7 +667,7 @@ const Fichiers = {
   resumeWord(ai, run, p, names) { const nm = t => Fichiers.nommer(String(t), names);
     const r = ai && ai.resume && typeof ai.resume.text === 'string' && ai.resume.text.trim(); if (!r) return [];
     // Sections gardées, sinon relues dans le texte simple (« ## Titre » puis paragraphes ; ancien format = un seul paragraphe).
-    const secs0 = Array.isArray(ai.resume.sections) && ai.resume.sections.length ? ai.resume.sections : typeof Resume === 'object' && Resume.sections ? Resume.sections(ai.resume) : [{ titre: '', paragraphes: [r] }];
+    const secs0 = typeof Resume === 'object' && Resume.sansAV && Array.isArray(ai.resume.sections) && ai.resume.sections.length ? Resume.sansAV(ai.resume.sections) : Array.isArray(ai.resume.sections) && ai.resume.sections.length ? ai.resume.sections : typeof Resume === 'object' && Resume.sections ? Resume.sections(ai.resume) : [{ titre: '', paragraphes: [r] }];
     // Audit cycles M11 (11 déc. 2026) : un résumé mal formé (fichier importé, ancien format) ne bloque plus le Word : sections et paragraphes
     // sont relus prudemment (un paragraphe seul devient une liste ; le reste est ignoré).
     const secs = (Array.isArray(secs0) ? secs0 : []).filter(x => x && typeof x === 'object').map(x => ({ titre: typeof x.titre === 'string' ? x.titre : '', paragraphes: [].concat(x.paragraphes == null ? [] : x.paragraphes).filter(t => typeof t === 'string' || typeof t === 'number') }));

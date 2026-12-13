@@ -227,7 +227,7 @@ const Sauve = {
   // Sert aussi à lire un Word plus ancien (fiche complète) : les champs en trop y sont ignorés (Sauve.fromWord).
   // 8 déc. 2026 (relecture) : 'ok' (passage relu) et 'low' (passage douteux) sont gardés, comme dans Sauve.clean.
   // 9 déc. 2026 (demande, voix lointaines) : 'hors' (passage écarté, masqué mais gardé), 'loin' (proposé), 'garde' (gardé par la personne).
-  SEG: ['s', 't', 'x', 'part', 'start', 'e', 'w', 'ch', 'fr', 'ok', 'low', 'hors', 'loin', 'garde', 'chParti'],   // 10 déc. 2026 : + chParti (titre de chapitre d'un passage écarté, voix.js) ; absent des anciens fichiers : sans effet
+  SEG: ['s', 't', 'x', 'part', 'start', 'e', 'w', 'ch', 'fr', 'ok', 'low', 'hors', 'loin', 'garde', 'chParti', 's0', 'vc', 'vg'],   // 13 déc. 2026 : + s0, vc, vg (voix corrigée d'après le sens : voix d'origine, n° de correction, proposition gardée ; moteur/voix-sens.js)   // 10 déc. 2026 : + chParti (titre de chapitre d'un passage écarté, voix.js) ; absent des anciens fichiers : sans effet
   fiche(r) {
     const list = v => Array.isArray(v) ? v : [];
     const out = { id: r.id, meta: list(r.meta).slice(0, 3), names: list(r.names),
