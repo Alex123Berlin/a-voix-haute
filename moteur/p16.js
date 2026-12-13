@@ -24,7 +24,9 @@
   // 12 déc. 2026, soir (demande : « quand je change le service du résumé, je veux qu'il reste ma préférence jusqu'à ce que je change ») :
   // le dernier service choisi à la main pour un résumé (« ⋯ » ou « Obtenir un nouveau résumé ») devient le choix par défaut, gardé sur
   // cet appareil (Reel.settings.resumePref) ; sans choix : Groq.
-  P.defR = () => { const v = Reel.settings.resumePref; return v && !P.bientot(v) && window.Resume && Resume.MODES.some(m => m[0] === v) ? v : 'groq'; };
+  // 13 déc. 2026 (contrôle de production) : « local » est grisé pour la TRANSCRIPTION seulement ; le résumé « Sur cet appareil » marche,
+  // son choix doit donc rester la préférence (avant, P.bientot('local') le faisait retomber sur Groq).
+  P.defR = () => { const v = Reel.settings.resumePref; return v && v !== 'computer' && window.Resume && Resume.MODES.some(m => m[0] === v) ? v : 'groq'; };
   P.notePrefR = v => { if (v && Reel.settings.resumePref !== v) { Reel.settings.resumePref = v; remember(); } };
   P.suggereT = n => P.defT() === 'auto' ? ((n || 2) <= 2 ? 'groq' : 'scribe') : P.defT();
   P.suggereR = () => P.defR();

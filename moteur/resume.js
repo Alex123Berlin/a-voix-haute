@@ -9,10 +9,10 @@
   // 12 déc. 2026 (demande) : Claude revient comme OPTION du résumé (pas en secours), avec sa clé dans les Réglages. Claude ne transcrit pas
   // le son (l'API Claude ne lit pas l'audio) : seulement le résumé, en UNE demande avec toute la transcription (comme sur claude.ai).
   const GROQ = 'https://api.groq.com/openai/v1/chat/completions', GROQ_MODELE = 'openai/gpt-oss-120b';   // comme Capito (capito/index.html)
-  const CLAUDE_MODELE = 'claude-opus-5-5';   // tarif lu le 12 déc. 2026 : 4 $ / 20 $ par million de jetons ; 90 min ≈ 30 000 + 8 000 jetons ≈ 0,30 $
+  const CLAUDE_MODELE = 'claude-opus-5-5';   // tarif lu le 12 déc. 2026 : 4 $ / 20 $ par million de jetons ; mesuré le 13 déc. : 90 min ≈ 60 000 + 14 000 jetons ≈ 0,53 $, 2 h ≈ 0,56 $
   ONLINE.claude = { name: 'Claude', store: 'a-voix-haute.claude', url: 'https://api.anthropic.com/v1/messages', max: 0,
     hint: 'sk-ant-…', faut: 'Il faut d’abord une clé Claude (compte Anthropic avec du crédit).',
-    info: `Sert seulement au résumé : Claude ne transcrit pas le son. La meilleure qualité : il lit toute l’interview d’un coup. Payant : environ 30 centimes (de dollar) pour une interview de 90 min, environ 10 pour 30 min, prélevés sur votre crédit Anthropic.<br><br><b>Ce que Claude reçoit.</b> Le texte de l’interview et les noms des voix, pas le son.<br><br><b>Vos données.</b> Service tiers aux États-Unis (Anthropic). Il n’entraîne pas d’IA avec le texte envoyé par une clé.`,
+    info: `Sert seulement au résumé : Claude ne transcrit pas le son. La meilleure qualité : il lit toute l’interview d’un coup. Payant : environ 50 centimes (de dollar) pour une interview de 90 min, environ 20 pour 30 min, prélevés sur votre crédit Anthropic.<br><br><b>Ce que Claude reçoit.</b> Le texte de l’interview et les noms des voix, pas le son.<br><br><b>Vos données.</b> Service tiers aux États-Unis (Anthropic). Il n’entraîne pas d’IA avec le texte envoyé par une clé.`,
     steps: ['Ouvrez <a class="textlink" href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> et créez un compte (il est distinct de l’abonnement claude.ai).', 'Dans « Billing », ajoutez un peu de crédit (5 $ suffisent pour une quinzaine de longues interviews).', `Dans « API Keys », ${touchez} « Create Key ». Copiez la clé : elle commence par « sk-ant- » et n’est montrée qu’une fois.`, `Collez-la ci-dessous, puis ${touchez} « Enregistrer la clé » : l’appli la vérifie aussitôt.`],
     auth: key => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }), check: 'https://api.anthropic.com/v1/models' };
   // Le modèle de l'ancien écran « Analyse » (supprimé le 9 déc. 2026, commit ce7623f) : Qwen 2.5 Instruct, version allégée q8.
@@ -22,7 +22,7 @@
   // D’où des morceaux de 12 000 caractères (environ 3 500 jetons), envoyés un par un, avec une pause quand Groq le demande (code 429).
   const LIMITE = { groq: 13500, claude: 300000, local: 6000 };   // 12 déc. 2026 : groq 13 500 (taille des morceaux de R.faitLong)
   const MODES = [['groq', 'Via Groq (service tiers)', '🆓 Gratuit, avec une clé Groq. Bonne qualité, mais une longue interview est lue par morceaux : moins fin que Claude pour savoir qui dit quoi et pour les noms propres. Environ 10 à 15 minutes pour 90 min. Le texte est envoyé aux États-Unis.'],
-    ['claude', 'Via Claude (payant)', '✨ La meilleure qualité : toute l’interview lue d’un coup. Environ 30 centimes de dollar pour 90 min. Le texte est envoyé aux États-Unis (Anthropic).'],
+    ['claude', 'Via Claude (payant)', '✨ La meilleure qualité : toute l’interview lue d’un coup. Environ 50 centimes de dollar et 2 minutes pour 90 min. Le texte est envoyé aux États-Unis (Anthropic).'],
     ['local', 'Sur cet appareil (confidentiel)', 'Rien ne sort de l’appareil. Plus lent, qualité moyenne ; un modèle d’environ 1&nbsp;Go se télécharge la première fois ; résumé plus court et plus simple.']];
   // ouvert : numéro de l'interview dont le panneau est ouvert ; mode : ligne cochée ; enCours : { mode, etape, stop } ; plie : cadres repliés.
   const R = window.Resume = { MODES, ouvert: null, mode: null, enCours: null, erreur: '', plie: new Set(), tout: new Set() };
@@ -186,6 +186,28 @@ ${texte}`;
   // Passé ce délai, la demande est arrêtée ; la transcription (déjà gardée) s'affiche seule, avec un message et « Réessayer » (p16-resultat.js).
   R.DELAI = 150000;   // 2 min 30 par demande (pour un texte long, chaque morceau est une demande)
   R.DELAI_CLAUDE = 420000;   // 7 min : Claude lit et écrit tout en une demande (relecture comprise)
+  // 13 déc. 2026 (contrôle de production : interview de 2 h) : l'attente estimée pour 2 h (≈ 7 min 30) dépassait déjà ces 7 min, et la
+  // réponse (réflexion comprise) était plafonnée à 16 000 jetons. Maintenant Claude répond « en flux » (stream) : les morceaux arrivent
+  // pendant qu'il travaille, la connexion ne reste pas muette. Les 7 min ne comptent plus que tant que RIEN n'est arrivé ; ensuite, un
+  // plafond total qui suit la longueur du texte (3 fois l'attente estimée, 20 min au moins), et une réponse jusqu'à 64 000 jetons.
+  R.MAX_CLAUDE = 64000;
+  R.totalClaude = car => Math.max(1200000, 3 * Math.round((210 + 1.5 * car / 1000) * 1000));
+  // Lit la réponse en flux de Claude (événements « message_start », « content_block_delta », « message_delta »…) et rend la même forme
+  // qu'une réponse en une fois : { content: [{ type: 'text', text }], stop_reason, usage }. vu() est appelé à chaque morceau reçu.
+  R.litFlux = async (r, vu) => {
+    const lect = r.body.getReader(), dec = new TextDecoder(), textes = [], usage = {}; let reste = '', stop = null, erreur = null;
+    const evenement = bloc => { const data = bloc.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trimStart()).join('\n'); if (!data) return;
+      let e; try { e = JSON.parse(data); } catch (x) { return; }
+      if (e.type === 'message_start' && e.message) Object.assign(usage, e.message.usage || {});
+      else if (e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text') textes[e.index] = (textes[e.index] || '') + (e.content_block.text || '');
+      else if (e.type === 'content_block_delta' && e.delta && e.delta.type === 'text_delta') textes[e.index] = (textes[e.index] || '') + e.delta.text;
+      else if (e.type === 'message_delta') { if (e.delta && e.delta.stop_reason) stop = e.delta.stop_reason; Object.assign(usage, e.usage || {}); }
+      else if (e.type === 'error') erreur = e.error || { type: 'error' }; };
+    for (;;) { const { done, value } = await lect.read(); if (done) break; vu();
+      reste += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n'); let k;
+      while ((k = reste.indexOf('\n\n')) >= 0) { evenement(reste.slice(0, k)); reste = reste.slice(k + 2); } }
+    if (reste.trim()) evenement(reste);
+    return { content: textes.filter(t => t !== undefined).map(text => ({ type: 'text', text })), stop_reason: stop, usage, erreur }; };
   const enMots = ms => { const s = Math.round(ms / 1000), m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`; };
   // opt (12 déc. 2026, résumé long) : { max, effort } = réponse maximale (jetons) et effort de réflexion de Groq pour cette demande.
   // 13 déc. 2026 (moteur/resume-long.js) : aussi { modele, systeme, schema, nom, temperature } ; detail : rend { texte, coupe, usage }.
@@ -195,8 +217,11 @@ ${texte}`;
     const key = keyOf(svc), n = ONLINE[svc].name;
     if (!key) throw Erreur(`Il faut une clé ${n} : ajoutez-la dans les Réglages (« Clés des services en ligne »).`, true);
     if (navigator.onLine === false) throw horsLigne();
-    let r, corps = '', tropLong = false;
-    const ctl = new AbortController(), suit = () => ctl.abort(), delai = svc === 'claude' ? R.DELAI_CLAUDE : R.DELAI, minuteur = setTimeout(() => { tropLong = true; ctl.abort(); }, delai);
+    let r, corps = '', tropLong = false, delai = svc === 'claude' ? R.DELAI_CLAUDE : R.DELAI, minuteur = null, flux = null;
+    const ctl = new AbortController(), suit = () => ctl.abort(), arme = ms => { clearTimeout(minuteur); minuteur = setTimeout(() => { tropLong = true; delai = ms; ctl.abort(); }, ms); };
+    arme(delai);
+    // Claude : dès le premier morceau reçu, le délai « rien reçu » laisse place au plafond total (R.totalClaude).
+    let premier = true; const vu = () => { if (premier) { premier = false; arme(R.totalClaude(prompt.length)); } };
     if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', suit, { once: true }); }
     try {
       r = svc === 'groq'
@@ -204,17 +229,24 @@ ${texte}`;
           body: JSON.stringify({ model: opt && opt.modele || GROQ_MODELE, temperature: opt && opt.temperature !== undefined ? opt.temperature : 0.3, max_completion_tokens: opt && opt.max || Math.max(1200, Math.min(4500, 7600 - Math.ceil((SYSTEME.length + prompt.length) / 3))), reasoning_effort: opt && opt.effort || 'low', include_reasoning: false,
             ...(opt && opt.schema ? { response_format: { type: 'json_schema', json_schema: { name: opt.nom || 'reponse', strict: true, schema: opt.schema } } } : {}),
             messages: [{ role: 'system', content: opt && opt.systeme || SYSTEME }, { role: 'user', content: prompt }] }) })
-        // 12 déc. 2026 : Claude Opus 5.5, réflexion adaptative (par défaut), effort « high » (qualité d'abord), réponse jusqu'à 16 000 jetons ;
+        // 12 déc. 2026 : Claude Opus 5.5, réflexion adaptative (par défaut), effort « high » (qualité d'abord) ;
         // « fallbacks » : si Claude refuse par prudence, Anthropic repasse la demande à un autre modèle (en-tête bêta).
+        // 13 déc. 2026 : réponse en flux (stream), jusqu'à R.MAX_CLAUDE jetons (voir plus haut).
         : await fetch(ONLINE.claude.url, { method: 'POST', signal: ctl.signal, headers: { ...ONLINE.claude.auth(key), 'anthropic-beta': 'server-side-fallback-2026-07-01', 'content-type': 'application/json' },
-          body: JSON.stringify({ model: CLAUDE_MODELE, max_tokens: 16000, output_config: { effort: 'high' }, fallbacks: 'default', system: SYSTEME, messages: [{ role: 'user', content: prompt }] }) });
-      corps = await r.text();
+          body: JSON.stringify({ model: CLAUDE_MODELE, max_tokens: R.MAX_CLAUDE, stream: true, output_config: { effort: 'high' }, fallbacks: 'default', system: SYSTEME, messages: [{ role: 'user', content: prompt }] }) });
+      if (svc === 'claude' && r.ok && /event-stream/i.test(r.headers.get('content-type') || '')) { vu(); flux = await R.litFlux(r, vu); corps = JSON.stringify(flux); }
+      else corps = await r.text();
     } catch (e) {
-      if (tropLong && !(signal && signal.aborted)) throw Erreur(`${n} ne répond pas : rien reçu en ${enMots(delai)}. Votre transcription est prête et gardée. Vérifiez la connexion, puis touchez « Réessayer ».`);
+      if (tropLong && !(signal && signal.aborted)) throw Erreur(premier ? `${n} ne répond pas : rien reçu en ${enMots(delai)}. Votre transcription est prête et gardée. Vérifiez la connexion, puis touchez « Réessayer ».`
+        : `${n} n’a pas fini en ${enMots(delai)}. Votre transcription est prête et gardée. Touchez « Réessayer », ou choisissez « Via Groq ».`);
       if (e && e.name === 'AbortError') throw e; throw horsLigne(); }
     finally { clearTimeout(minuteur); if (signal) signal.removeEventListener('abort', suit); }
     let d = null; try { d = JSON.parse(corps); } catch (e) { /* réponse illisible */ }
     if (r.ok && d && svc === 'claude' && d.stop_reason === 'refusal') throw Erreur('Claude a refusé de résumer ce texte. Essayez « Via Groq ».');
+    // 13 déc. 2026 (contrôle de production) : une réponse coupée (plafond de jetons atteint) ou une erreur arrivée en plein flux n'est
+    // jamais présentée comme un résumé fini (avant : un simple chapeau, accepté en silence).
+    if (r.ok && d && svc === 'claude' && d.erreur) throw Erreur(`Claude s’est interrompu en cours de route (${d.erreur.type || 'erreur'}). Votre transcription est gardée : touchez « Réessayer » dans un moment.`);
+    if (r.ok && d && svc === 'claude' && d.stop_reason === 'max_tokens') throw Erreur('Le résumé de Claude a été coupé avant la fin (réponse trop longue). Votre transcription est gardée : touchez « Réessayer », ou choisissez « Via Groq ».');
     // 12 déc. 2026 : les jetons consommés, notés sur la clé (Réglages › Clés : « depuis la date de renouvellement »).
     if (r.ok && d && d.usage && typeof Compte !== "undefined") Compte.jetons(svc, svc === 'groq' ? d.usage.total_tokens : (d.usage.input_tokens || 0) + (d.usage.output_tokens || 0) + (d.usage.cache_read_input_tokens || 0) + (d.usage.cache_creation_input_tokens || 0));
     if (r.ok && d) { noteCle(svc, 'ok'); const t = svc === 'groq' ? d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content : (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
@@ -268,7 +300,10 @@ ${texte}`;
     : Promise.all(prompts.map(p => enLigne(mode, p, signal)));
 
   R.fait = async (rec, mode, signal) => {
-    const { texte, j, nom } = R.tours(rec), mots = R.cible(rec, mode), tete = consigne(rec, j, nom, mode === "local" ? 120 : mode === "groq" ? 200 : Math.max(150, Math.round(mots / 2)), mode === "groq");
+    // 13 déc. 2026 : « Via Claude » reçoit aussi les voix corrigées d'après le sens (comme Groq long), sur une copie : la transcription
+    // de l'utilisateur ne change pas. Vrais essais : 74/74 faits clés sur Hubert avec les voix corrigées.
+    const j0c = R.tours(rec).j, vsC = mode === 'claude' && window.VoixSens && Number.isInteger(j0c) ? (() => { try { return VoixSens.pourResume(rec.segs, j0c); } catch (e) { return null; } })() : null;
+    const { texte, j, nom } = R.tours(vsC ? { ...rec, segs: vsC.segs, journaliste: j0c } : rec), mots = R.cible(rec, mode), tete = consigne(rec, j, nom, mode === "local" ? 120 : mode === "groq" ? 200 : Math.max(150, Math.round(mots / 2)), mode === "groq");
     if (!texte.trim()) throw Erreur('Le texte est vide : rien à résumer.');
     const bouts = morceaux(texte, LIMITE[mode]);
     let rep;
@@ -283,9 +318,9 @@ ${texte}`;
     else if (mode === 'claude') {
       // 13 déc. 2026 (demande : « Résumé en cours… » seul faisait croire à un bug) : Claude répond en une seule fois ; l'attente affichée
       // est estimée d'après la longueur du texte, mise à jour chaque seconde : « Le résumé se prépare… N %. Encore environ X minutes. »,
-      // comme pour Groq. Mesure réelle du 13 déc. : 3 à 4 min pour une interview de 2 min (la réflexion de Claude domine) →
-      // ≈ 3 min 30 + 1,5 s par millier de caractères (≈ 5 min 30 pour 90 min d'interview).
-      const E = R.enCours; if (E) { E.t0 = Date.now(); E.fin = E.t0 + Math.round((210 + 1.5 * texte.length / 1000) * 1000); E.pct = 1; }
+      // comme pour Groq. Vrais appels du 13 déc. (outils/banc/essai-claude-node.js) : 128 s pour 90 min (113 000 caractères), 100 s pour
+      // 2 h (151 000) : la rédaction domine, pas la longueur → 1 min 30 + 0,4 s par millier de caractères (≈ 2 min 15 pour 90 min).
+      const E = R.enCours; if (E) { E.t0 = Date.now(); E.fin = E.t0 + Math.round((90 + 0.4 * texte.length / 1000) * 1000); E.pct = 1; }
       const tic = setInterval(montre, 1000); montre();
       try { rep = R.litClaude(await enLigne('claude', promptClaude(rec, j, nom, mots, texte, R.motsTexte(rec) < R.COURT), signal)); }
       finally { clearInterval(tic); } }
@@ -317,10 +352,17 @@ ${texte}`;
     const mode = R.mode, ctl = new AbortController();
     R.erreur = ''; R.enCours = { id: rec.id, mode, etape: mode === 'local' ? 'Préparation du modèle…' : 'Résumé en cours…', arret: () => ctl.abort() };
     draw();
+    // 13 déc. 2026 (contrôle de production) : l’écran reste allumé pendant tout le résumé (comme pendant la transcription) ; sinon,
+    // écran éteint, le téléphone peut couper la connexion et la réponse (payée) se perd. Repris au retour sur la page (R.garde).
+    R.garde();
     try { await R.fait(rec, mode, ctl.signal); await Base.save(rec); R.ouvert = null; R.mode = null; R.plie.delete(rec.id); }
     catch (e) { if (e && e.name !== 'AbortError') R.erreur = e.clair ? e.message : 'Le résumé a échoué : ' + (e && e.message); }
-    R.enCours = null; draw();
+    R.enCours = null; R.garde(); draw();
   };
+  R.garde = () => { const veut = !!R.enCours;
+    if (!veut && R.verrou) { R.verrou.release().catch(() => {}); R.verrou = null; }
+    if (veut && !R.verrou && navigator.wakeLock && document.visibilityState !== "hidden") navigator.wakeLock.request("screen").then(l => { if (R.enCours && !R.verrou) R.verrou = l; else l.release().catch(() => {}); }).catch(() => {}); };
+  document.addEventListener("visibilitychange", () => { if (R.verrou && R.verrou.released) R.verrou = null; R.garde(); });
   { const avant = Reel.action;
     Reel.action = (a, el, i) => {
       if (!/^res[A-Z]/.test(a)) return avant(a, el, i);
@@ -346,7 +388,7 @@ ${texte}`;
     return `<div class="rescadre"><button class="restete" data-act="resPlie" aria-expanded="${!plie}"><span aria-hidden="true">${plie ? '▸' : '▾'}</span> Résumé</button>${plie ? '' : tout ? `<div class="rescorps">${corps}</div>${long ? '<button class="reslire" data-act="resTout">Réduire le résumé</button>' : ''}` : `<div class="rescorps court">${corps}</div><button class="reslire" data-act="resTout">Lire tout le résumé</button>`}</div>`; };
   R.panneau = rec => {
     const E = R.enCours && R.enCours.id === rec.id ? R.enCours : null;
-    if (E) return `<div class="respanel" role="group" aria-label="Résumé"><div class="card resattente" role="status"><b>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${ONLINE[E.mode].name}…`}</b><p class="small mut" id="res-etape">${esc(E.etape || '')}</p><p class="small mut">${E.mode === 'local' ? 'Gardez la page ouverte. La première fois, le modèle (environ 1 Go) se télécharge.' : E.mode === 'groq' ? 'Quelques secondes ; pour une longue interview, plusieurs minutes (Groq gratuit limite la quantité de texte par minute).' : 'Une à trois minutes pour une longue interview : Claude lit tout d’un coup.'}</p><button class="btn soft" data-act="resStop">Arrêter</button></div></div>`;
+    if (E) return `<div class="respanel" role="group" aria-label="Résumé"><div class="card resattente" role="status"><b>${E.mode === 'local' ? 'Résumé sur cet appareil…' : `Résumé via ${ONLINE[E.mode].name}…`}</b><p class="small mut" id="res-etape">${esc(E.etape || '')}</p><p class="small mut">${E.mode === 'local' ? 'Gardez la page ouverte. La première fois, le modèle (environ 1 Go) se télécharge.' : E.mode === 'groq' ? 'Quelques secondes ; pour une longue interview, plusieurs minutes (Groq gratuit limite la quantité de texte par minute).' : 'Environ deux minutes pour une longue interview : Claude lit tout d’un coup.'}</p><button class="btn soft" data-act="resStop">Arrêter</button></div></div>`;
     const err = R.erreur ? `<p class="small reserr" role="alert">${esc(R.erreur)}</p>` : '';
     return `<div class="respanel" role="group" aria-label="Choisissez le mode de résumé"><div class="card"><p class="restitre">Choisissez le mode de résumé</p>${err}${MODES.map(([v, t, d]) => {
       const sans = v !== 'local' && !keyOf(v);
