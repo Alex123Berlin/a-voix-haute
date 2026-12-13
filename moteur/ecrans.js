@@ -1411,7 +1411,7 @@ const keyRows = () => `<h3 class="section">Clés des services en ligne</h3><div 
       : `<button class="btn soft" data-act="keyTest" data-svc="${svc}">Tester la clé</button>${dit}<button class="btn soft" data-act="keyDel" data-svc="${svc}" style="margin-top:8px;color:var(--rec)">Supprimer la clé</button>`)
     : `<input id="key-${svc}" type="text" enterkeyhint="done" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other" autocapitalize="off" spellcheck="false" placeholder="Collez la clé ici (${o.hint})" value="${esc(Reel.keyDraft || '')}" aria-label="Clé ${o.name}" style="-webkit-text-security:disc;display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn" data-act="keySave" data-svc="${svc}" style="margin-top:10px">Enregistrer la clé</button>${dit}`}${k ? Compte.html(svc) : ''}${svc === 'scribe' ? cleSecours() : ''}</div>` : ''}`; }).join('')}</div>${Reel.retourCle ? `<button class="btn ${etatCle(Reel.retourCle.svc) === 'ok' ? '' : 'soft'}" data-act="keyBack" style="margin-top:12px">Revenir à l’interview</button>` : ''}`;
 // À changer à chaque version déposée : dit si le téléphone a bien la dernière (une appli restée ouverte garde l'ancienne page).
-const APP_DATE = '13 décembre 2026, version 37';
+const APP_DATE = '13 décembre 2026, version 38';
 V.settings = () => {
   // Le nom technique du modèle reste dans le « i » ; la ligne dit seulement sa taille et ce qu'on peut en attendre.
   const unused = (kind, title) => `<h3 class="section">${title}</h3><div class="card">${MODELS[kind].map(m => `<button class="row" data-act="model" data-kind="${kind}" data-v="${m[0]}"><span style="text-align:left"><b>${m[1]}</b><br><span class="small mut">${m[2].split(' · ').slice(1).join(' · ')}</span></span><span>${Reel.settings[kind] === m[0] ? '✓' : ''}</span></button>`).join('')}</div>`;
@@ -1423,11 +1423,11 @@ V.settings = () => {
   ${HorsLigne.row()}
   <h3 class="section">Affichage</h3><div class="card"><div class="row"><span>Mode sombre</span>${sw(document.body.classList.contains('dark'), 'dark', 'Mode sombre')}</div></div>
   ${window.P16 && P16.reglages ? P16.reglages() : '' /* 11 déc. 2026 (demande) : transcription et résumé par défaut */}
+  ${keyRows() /* 13 déc. 2026 (demande) : les clés au-dessus de « Sauvegarde » */}
+  ${lienAppli() /* 9 déc. 2026 (demande) : « Adresse de l’appli / du logiciel » sous « Clés des services en ligne », sur Mac puis aussi sur iPhone */}
   ${reglages}
   <div id="gone-all">${Corbeille.rubrique() /* 9 déc. 2026 (demande) : toutes les supprimées, sous « Sauvegarde » (où était la corbeille) */}</div>
   ${place ?`<h3 class="section">Espace disque</h3><div class="card pad">${place}</div>` : ''}
-  ${keyRows()}
-  ${lienAppli() /* 9 déc. 2026 (demande) : « Adresse de l’appli / du logiciel » sous « Clés des services en ligne », sur Mac puis aussi sur iPhone */}
   <p class="small mut center" id="version" style="margin-top:18px">Version du ${APP_DATE}</p></div>${tabs('settings')}</div>`;
 };
 
