@@ -343,11 +343,10 @@ ${problemes}`;
       if (indispo.has(modele)) throw Object.assign(new Error('Quota gratuit du jour atteint sur les deux modèles Groq. Réessayez plus tard : les étapes déjà faites sont gardées.'), { clair: true, quota: true, status: 429 });
       for (let essai = 0; essai < 3; essai++) {
         const est = jetons(SYSTEME + texte, modele) + 120, h0 = Date.now();
-        // Réponse maximale : demande + réponse ≤ 7 800 ; qwen en appoint (contrôle, relecture) : 900 au plus, sans réflexion (limite OTPM de
-        // 1 000 jetons de réponse par minute) ; qwen qui lit ou rédige : la place nécessaire (mesuré le 13 déc. : une lecture de morceau rend
-        // 1 700 à 1 900 jetons d'un coup quand la minute est libre ; la file attend ensuite que la minute se vide).
-        const appoint = etape === 'controle' || etape === 'relecture';
-        const mx = Math.max(300, Math.round(Math.min(max, 7800 - est, modele === B && appoint ? 900 : 1e9) * reduit)), eff = modele === B ? 'none' : effort === 'none' ? 'low' : effort;
+        // Réponse maximale : demande + réponse ≤ 7 800 ; qwen : 900 au plus, sans réflexion, même quand il remplace le principal (limite OTPM de
+        // 1 000 jetons de réponse par minute ; mesuré le 13 déc. 2026 : au-delà, Groq refuse parfois la demande d'avance, « Request too large…
+        // OTPM… Requested 1307 », à chaque nouvel essai). Une lecture trop longue pour 900 est recoupée en deux, comme d'habitude.
+        const mx = Math.max(300, Math.round(Math.min(max, 7800 - est, modele === B ? 900 : 1e9) * reduit)), eff = modele === B ? 'none' : effort === 'none' ? 'low' : effort;
         let r;
         try { r = await files.passe(modele, est, mx, () => o.appel({ modele, systeme: SYSTEME, texte, schema: SCHEMAS[schema], nom: schema, max: mx, effort: eff, temperature }), o.signal); }
         catch (e) {
@@ -358,7 +357,7 @@ ${problemes}`;
           if (modele !== A && (e.status === 400 || e.status === 413)) { if (essai < 1) continue; if (etape === 'controle') { notes.push('Une partie des faits n’a pas été contrôlée une seconde fois (réponse du contrôleur refusée deux fois).'); return null; } if (indispo.has(A)) return null; modele = A; continue; }
           // Le principal (gpt-oss-120b) à court de quota du jour ou bloqué : qwen prend la suite, et « À vérifier » le dit.
           if (modele === A && (e.quota || e.modele) && !indispo.has(B)) { indispo.add(A);
-            notes.push(`Le modèle principal ${A} n’a pas pu servir jusqu’au bout (${e.quota ? 'quota gratuit du jour atteint' : 'bloqué dans les réglages du compte Groq'}) : la suite a été faite par ${B}.`);
+            notes.push(`Le modèle principal ${A} n’a pas pu servir jusqu’au bout (${e.quota ? 'quota gratuit du jour atteint' : 'bloqué dans les réglages du compte Groq'}) : la suite a été faite par ${B}, moins sûr sur qui dit quoi (relire les attributions).`);
             modele = B; continue; }
           if (modele !== A) { indispo.add(modele);
             notes.push(`Le modèle d’appoint ${modele} n’a pas pu servir (${e.modele ? 'bloqué dans les réglages du compte Groq (console.groq.com, Settings, Limits)' : e.quota ? 'quota du jour atteint' : 'erreur ' + (e.status || '')}) : ${etape === 'controle' ? 'les faits n’ont pas été contrôlés une seconde fois' : etape === 'relecture' ? 'relecture faite par le modèle principal' : 'étape faite par le modèle principal'}.`);
