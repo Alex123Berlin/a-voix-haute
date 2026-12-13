@@ -319,7 +319,11 @@ ${problemes}`;
     const bouts = RL.morceaux(lignes, o.morceau || RL.MORCEAU), n = bouts.length;
     const ch = o.chantier && o.chantier.version === RL.VERSION && o.chantier.empreinte === RL.empreinte(lignes) ? o.chantier : { version: RL.VERSION, empreinte: RL.empreinte(lignes), etapes: {} };
     const memo = async (cle, fn) => { if (ch.etapes[cle] !== undefined) return ch.etapes[cle]; const v = await fn(); if (v === null || v === undefined) return v; ch.etapes[cle] = v; if (o.sauve) try { await o.sauve(ch); } catch (e) { /* sans sauvegarde */ } return v; };
-    const indispo = new Set();   // modèles d'appoint refusés ou à court de quota : remplacés par le principal
+    const indispo = new Set();   // modèles refusés ou à court de quota : remplacés par l'autre
+    // Option (13 déc. 2026, désactivée par défaut) : o.lecteur = 'qwen' fait lire les morceaux par qwen3.8-27b au lieu de gpt-oss-120b.
+    // Mesuré sur de vrais appels (docs/resume-reference-2026-12-12/notation-groq.md, « Essais du 13 déc. ») ; elle épargne aussi le quota
+    // du modèle principal (environ 60 000 jetons sur 200 000 pour 90 min), qui reste pour le plan et la rédaction.
+    const LECT = o.lecteur === 'qwen' ? B : A;
 
     // L'estimation du temps : jetons prévus par modèle (le plus chargé fixe la durée) + 5 s de calcul par demande enchaînée.
     const prevu = { [A]: 0, [B]: 0 }, fait = { [A]: 0, [B]: 0 }; let enchaines = 0;
@@ -333,11 +337,17 @@ ${problemes}`;
       // Contrôle des faits sans qwen : sauté (le faire faire par le modèle principal doublerait sa part du quota et la durée ;
       // mesuré le 13 déc. sur un compte où qwen est bloqué : pauses de 429 en chaîne). Le résumé le dit dans « À vérifier ».
       if (etape === 'controle' && indispo.has(m)) return null;
-      let modele = indispo.has(m) ? A : m, reduit = 1;
+      // Un modèle hors jeu est remplacé par l'autre : l'appoint par le principal, et (13 déc. 2026) le principal par qwen quand son quota
+      // du jour est épuisé ou qu'il est bloqué, plutôt que d'arrêter le résumé (chaque modèle a son propre quota gratuit de 200 000 jetons).
+      let modele = indispo.has(m) ? (m === A ? B : A) : m, reduit = 1;
+      if (indispo.has(modele)) throw Object.assign(new Error('Quota gratuit du jour atteint sur les deux modèles Groq. Réessayez plus tard : les étapes déjà faites sont gardées.'), { clair: true, quota: true, status: 429 });
       for (let essai = 0; essai < 3; essai++) {
         const est = jetons(SYSTEME + texte, modele) + 120, h0 = Date.now();
-        // Réponse maximale : demande + réponse ≤ 7 800 ; qwen : 900 au plus, sans réflexion (limite OTPM).
-        const mx = Math.max(300, Math.round(Math.min(max, 7800 - est, modele === B ? 900 : 1e9) * reduit)), eff = modele === B ? 'none' : effort === 'none' ? 'low' : effort;
+        // Réponse maximale : demande + réponse ≤ 7 800 ; qwen en appoint (contrôle, relecture) : 900 au plus, sans réflexion (limite OTPM de
+        // 1 000 jetons de réponse par minute) ; qwen qui lit ou rédige : la place nécessaire (mesuré le 13 déc. : une lecture de morceau rend
+        // 1 700 à 1 900 jetons d'un coup quand la minute est libre ; la file attend ensuite que la minute se vide).
+        const appoint = etape === 'controle' || etape === 'relecture';
+        const mx = Math.max(300, Math.round(Math.min(max, 7800 - est, modele === B && appoint ? 900 : 1e9) * reduit)), eff = modele === B ? 'none' : effort === 'none' ? 'low' : effort;
         let r;
         try { r = await files.passe(modele, est, mx, () => o.appel({ modele, systeme: SYSTEME, texte, schema: SCHEMAS[schema], nom: schema, max: mx, effort: eff, temperature }), o.signal); }
         catch (e) {
@@ -345,7 +355,11 @@ ${problemes}`;
           if (e && e.name === 'AbortError') throw e;
           // Modèle d'appoint : une réponse refusée (400, JSON hors schéma) ne le met pas hors jeu (mesuré : un 400 isolé de qwen au 6e morceau
           // privait tous les morceaux suivants de contrôle) ; refus du compte (403), quota du jour ou panne : remplacé pour la suite.
-          if (modele !== A && (e.status === 400 || e.status === 413)) { if (essai < 1) continue; if (etape === 'controle') { notes.push('Une partie des faits n’a pas été contrôlée une seconde fois (réponse du contrôleur refusée deux fois).'); return null; } modele = A; continue; }
+          if (modele !== A && (e.status === 400 || e.status === 413)) { if (essai < 1) continue; if (etape === 'controle') { notes.push('Une partie des faits n’a pas été contrôlée une seconde fois (réponse du contrôleur refusée deux fois).'); return null; } if (indispo.has(A)) return null; modele = A; continue; }
+          // Le principal (gpt-oss-120b) à court de quota du jour ou bloqué : qwen prend la suite, et « À vérifier » le dit.
+          if (modele === A && (e.quota || e.modele) && !indispo.has(B)) { indispo.add(A);
+            notes.push(`Le modèle principal ${A} n’a pas pu servir jusqu’au bout (${e.quota ? 'quota gratuit du jour atteint' : 'bloqué dans les réglages du compte Groq'}) : la suite a été faite par ${B}.`);
+            modele = B; continue; }
           if (modele !== A) { indispo.add(modele);
             notes.push(`Le modèle d’appoint ${modele} n’a pas pu servir (${e.modele ? 'bloqué dans les réglages du compte Groq (console.groq.com, Settings, Limits)' : e.quota ? 'quota du jour atteint' : 'erreur ' + (e.status || '')}) : ${etape === 'controle' ? 'les faits n’ont pas été contrôlés une seconde fois' : etape === 'relecture' ? 'relecture faite par le modèle principal' : 'étape faite par le modèle principal'}.`);
             if (etape === 'controle') return null;
@@ -389,7 +403,7 @@ ${problemes}`;
     // Un morceau dont la lecture échoue ou est coupée est recoupé en deux (G1), et chaque moitié est lue à son tour.
     const lis = async (cle, bout, k) => {
       const t = bout.reduce((x, l) => x + ligneTexte(l).length + 1, 0), nb = [Math.max(5, Math.round(t / 500)), Math.max(8, Math.round(t / 370))];
-      const d = await memo(cle, () => demande('lecture', A, pLecture(fiche(), k + 1, n, bout.map(ligneTexte).join('\n'), nb), 'lecture', 3200, 'low'));
+      const d = await memo(cle, () => demande('lecture', LECT, pLecture(fiche(), k + 1, n, bout.map(ligneTexte).join('\n'), nb), 'lecture', 3200, 'low'));
       if (d) { traite(bout, d, k);
         // G12 (13 déc. 2026, diagnostic sur de vrais appels) : la lecture d'un morceau de 10 000 caractères ne rend souvent que 7 à 13 faits
         // et saute de longs passages (90 min : toute la première maison, le média, plusieurs souhaits n'ont jamais été notés ; le plan et la
@@ -398,7 +412,7 @@ ${problemes}`;
         if (!/\+$/.test(cle)) { const notes2 = new Set(faits.filter(f => f.k === k).map(f => f.l)), trous = []; let cur = [], c = 0;
           for (const l of bout.concat([{ n: -1 }])) { if (l.n === -1 || notes2.has(l.n)) { if (c >= RL.TROU && cur.length >= 8) trous.push(cur); cur = []; c = 0; } else { cur.push(l); c += ligneTexte(l).length + 1; } }
           if (trous.length) { enchaines++; const passage = trous.flat();
-            const d2 = await memo(cle + '+', () => demande('lecture', A, pLecture(fiche(), k + 1, n, trous.map(t => t.map(ligneTexte).join('\n')).join('\n[…]\n'),
+            const d2 = await memo(cle + '+', () => demande('lecture', LECT, pLecture(fiche(), k + 1, n, trous.map(t => t.map(ligneTexte).join('\n')).join('\n[…]\n'),
               [Math.max(4, Math.round(passage.reduce((x, l) => x + ligneTexte(l).length + 1, 0) / 450)), Math.max(8, Math.round(passage.reduce((x, l) => x + ligneTexte(l).length + 1, 0) / 330))], true), 'lecture', 3200, 'low'));
             if (d2) traite(passage, d2, k); } }
         return; }
@@ -619,6 +633,6 @@ ${problemes}`;
   };
   RL.empreinte = lignes => { let h = 5381; for (const l of lignes) for (let i = 0; i < l.brut.length; i++) h = ((h << 5) + h + l.brut.charCodeAt(i)) | 0; return lignes.length + ':' + (h >>> 0).toString(36); };
 
-  RL._pControle = pControle; RL._SCHEMAS = SCHEMAS;   // pour les essais
+  RL._pControle = pControle; RL._pLecture = pLecture; RL._SCHEMAS = SCHEMAS;   // pour les essais
   if (typeof module !== 'undefined' && module.exports) module.exports = RL; else racine.ResumeLong = RL;
 })(typeof window !== 'undefined' ? window : this);
