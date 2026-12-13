@@ -1839,7 +1839,8 @@ const HorsLigne = {
       follow(reg.installing); reg.addEventListener('updatefound', () => follow(reg.installing)); look();
     } catch (e) { HorsLigne.state = 'none'; }   // ordinateur, page ouverte comme un fichier : sans importance
   },
-  busy: () => !!(Micro.r || starting || Micro.lost.length || Reel.job || Sauve.working || Auto.enCours),   // 9 déc. 2026 : Auto.enCours, copie automatique dans un dossier (moteur/sauvegarde.js)
+  // 13 déc. 2026 (relecture Fable) : pas de mise à jour (rechargement) pendant un résumé, sinon un résumé Claude payé était perdu.
+  busy: () => !!(Micro.r || starting || Micro.lost.length || Reel.job || Sauve.working || Auto.enCours || (typeof Resume !== 'undefined' && Resume.enCours)),   // 9 déc. 2026 : Auto.enCours, copie automatique dans un dossier (moteur/sauvegarde.js)
   update() {
     if (HorsLigne.busy() || !HorsLigne.reg || !HorsLigne.reg.waiting) return draw();
     const w = HorsLigne.reg.waiting;

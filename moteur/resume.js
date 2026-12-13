@@ -111,7 +111,9 @@ Réponds uniquement en JSON, sans texte autour : {"chapeau": "…", "sections": 
 Transcription :
 ${texte}`;
   R.litClaude = t => { const d = objet(t);
-    if (!d) { const r = R.lit(t); if (r.sections.length) return r; throw Erreur('La réponse de Claude était illisible. Réessayez.'); }
+    // 13 déc. 2026 (relecture Fable) : une réponse en JSON abîmé n'est plus relue comme du texte simple (elle donnait « chapeau:…,sections:[titre:… »).
+    if (!d) { if (/^\s*(```(json)?\s*)?\{|"sections"\s*:/.test(String(t || ''))) throw Erreur('La réponse de Claude était illisible. Votre transcription est gardée : touchez « Réessayer ».');
+      const r = R.lit(t); if (r.sections.length) return r; throw Erreur('La réponse de Claude était illisible. Réessayez.'); }
     const str = v => typeof v === 'string' ? v.trim() : '';
     const sections = (Array.isArray(d.sections) ? d.sections : []).map(x => ({ titre: str(x && x.titre), paragraphes: liste(Array.isArray(x && x.paragraphes) ? x.paragraphes : [x && x.paragraphes], str) })).filter(x => x.paragraphes.length);
     const out = [...(str(d.chapeau) ? [{ titre: '', paragraphes: [str(d.chapeau)] }] : []), ...sections];
@@ -246,6 +248,8 @@ ${texte}`;
     // 13 déc. 2026 (contrôle de production) : une réponse coupée (plafond de jetons atteint) ou une erreur arrivée en plein flux n'est
     // jamais présentée comme un résumé fini (avant : un simple chapeau, accepté en silence).
     if (r.ok && d && svc === 'claude' && d.erreur) throw Erreur(`Claude s’est interrompu en cours de route (${d.erreur.type || 'erreur'}). Votre transcription est gardée : touchez « Réessayer » dans un moment.`);
+    // 13 déc. 2026 (relecture Fable) : un flux fermé avant la fin (sans « end_turn ») n'est jamais pris pour un résumé fini.
+    if (r.ok && d && svc === 'claude' && flux && d.stop_reason !== 'end_turn' && d.stop_reason !== 'max_tokens' && d.stop_reason !== 'refusal') throw Erreur('La réponse de Claude s’est arrêtée avant la fin (connexion coupée ?). Votre transcription est gardée : touchez « Réessayer ».');
     if (r.ok && d && svc === 'claude' && d.stop_reason === 'max_tokens') throw Erreur('Le résumé de Claude a été coupé avant la fin (réponse trop longue). Votre transcription est gardée : touchez « Réessayer », ou choisissez « Via Groq ».');
     // 12 déc. 2026 : les jetons consommés, notés sur la clé (Réglages › Clés : « depuis la date de renouvellement »).
     if (r.ok && d && d.usage && typeof Compte !== "undefined") Compte.jetons(svc, svc === 'groq' ? d.usage.total_tokens : (d.usage.input_tokens || 0) + (d.usage.output_tokens || 0) + (d.usage.cache_read_input_tokens || 0) + (d.usage.cache_creation_input_tokens || 0));
@@ -347,7 +351,11 @@ ${texte}`;
 
   // ---------- Les gestes ----------
   // P16 : « Transcrire et résumer » et « Obtenir un nouveau résumé » lancent le résumé avec le mode choisi (rien d’autre ne change).
-  R.lance = (rec, mode) => { R.mode = mode; return lance(rec); };
+  // 13 déc. 2026 (vérification de bout en bout) : deux résumés lancés en même temps sur deux interviews se gênaient (R.enCours est unique).
+  // Le second attend maintenant la fin du premier, puis part tout seul (il avait été demandé d'un clic).
+  R.lance = async (rec, mode) => { if (R.enCours && R.enCours.id === rec.id) return;   // déjà en cours pour cette interview : pas de 2e demande payée
+    while (R.enCours && R.enCours.id !== rec.id) await new Promise(r => setTimeout(r, 1000));
+    if (R.enCours && R.enCours.id === rec.id) return; R.mode = mode; return lance(rec); };
   const lance = async rec => {
     const mode = R.mode, ctl = new AbortController();
     R.erreur = ''; R.enCours = { id: rec.id, mode, etape: mode === 'local' ? 'Préparation du modèle…' : 'Résumé en cours…', arret: () => ctl.abort() };
