@@ -79,15 +79,8 @@ ${FORME}`;
     for (const l of texte.split('\n')) { for (let i = 0; i < l.length || (i === 0 && !l.length); i += max) { const p = l.slice(i, i + max); if (cur && cur.length + p.length + 1 > max) { out.push(cur); cur = ''; } cur += (cur ? '\n' : '') + p; if (!l.length) break; } }
     if (cur) out.push(cur); return out; };
 
-  // ---------- Résumé long via Groq : notes, plan, rédaction (12 déc. 2026) ----------
-  // Avant : chaque morceau donnait un mini-résumé de 200 mots, sans savoir qui est qui, puis une « synthèse » recevait ces mini-résumés
-  // aplatis et devait en tirer PLUS de mots qu'elle n'en recevait : elle remplissait, inventait (la journaliste devenue fondatrice), et
-  // gardait l'ordre des morceaux (même histoire racontée deux fois). Comparaison : docs/resume-reference-2026-12-12/.
-  // Maintenant : 1. NOTES détaillées et fidèles par morceau ; 2. PLAN par thèmes (toutes les notes, regroupées, doublons fusionnés,
-  // qui est qui, points à vérifier) ; 3. RÉDACTION des sections, par groupes, chacune avec seulement ses notes. Chaque demande tient dans
-  // la limite gratuite de Groq (8 000 jetons par minute, demande et réponse comprises).
-  const jetons = s => Math.ceil(String(s).length / 3);   // estimation prudente (français : environ 3,5 caractères par jeton)
-  const BUDGET = 7600;                                    // jetons par demande, réponse comprise (sous les 8 000 par minute)
+  // ---------- Pièges de l'oral (consignes « Via Claude » et texte court via Groq) ----------
+  // 13 déc. 2026 : le résumé LONG via Groq a sa propre chaîne, dans moteur/resume-long.js (voir plus bas, R.faitLong).
   const PIEGES = `Attention, c’est la transcription AUTOMATIQUE d’une conversation orale :
 - hésitations, répétitions, phrases coupées, apartés sans rapport (commande, téléphone, réglage du micro) : ignore ce qui n’apporte rien au sujet ;
 - les noms propres sont souvent mal écrits, ou écrits de plusieurs façons : garde la forme la plus plausible et signale le doute ; un même lieu ou une même chose peut apparaître sous deux noms à cause d’une faute de transcription : c’est la même chose ;
@@ -98,73 +91,6 @@ ${FORME}`;
   const objet = t => { t = String(t || '').trim().replace(/^```(?:json)?\s*|\s*```$/g, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(a >= 0 ? t.slice(a, b + 1) : t); } catch (e) { return null; } };
   const liste = (x, f = v => String(v || '').trim()) => (Array.isArray(x) ? x : []).map(f).filter(Boolean);
 
-  const promptNotes = (ctx, k, n, mots, bout) => `${ctx}
-Cette transcription est longue : elle est découpée en ${n} morceaux, lus un par un. Voici le morceau ${k} sur ${n}. Ton travail : prendre des NOTES complètes et fidèles sur ce morceau. Elles serviront ensuite à écrire le résumé d’ensemble : ce n’est pas encore un résumé.
-${PIEGES}
-Règles des notes :
-- une note = un fait précis et complet, compréhensible seul : qui, quoi, quand, où, combien. Exemple (inventé) : « Marie Dupont ouvre sa boulangerie à Lyon en 2004, dans un ancien garage. » ;
-- garde TOUS les noms de personnes, lieux, œuvres, marques, dates, chiffres, prix et surfaces ; les opinions, la philosophie et les anecdotes de la personne interviewée ; ce qu’elle demande de publier ou de ne pas publier ;
-- note aussi le CADRE quand il est dit : média, sujet et format de l’article, lieu et conditions de l’entretien, délais ;
-- écris les faits, pas le déroulé de la conversation (pas de « la journaliste demande… ») ;
-- un doute ou une contradiction : ajoute-le à la note entre crochets, par exemple [orthographe incertaine] ou [dit 2015 puis 2016] ;
-- vise environ ${mots} mots (${Math.round(mots * 1.3)} au plus) : d’abord les faits, les noms et les chiffres ; rien d’inventé.
-Ajoute jusqu’à 3 citations fortes de la personne interviewée, recopiées MOT POUR MOT depuis le morceau, avec son nom.${NOMS.replace('\n3. si', '\nNoms : si')}
-Réponds uniquement en JSON, sans texte autour : {"notes": ["…", "…"], "citations": [{"texte": "…", "qui": "…"}], "noms": []}
-
-Morceau ${k} sur ${n} :
-${bout}`;
-
-  // L : longueur maximale de chaque note (relecture Fable B1 : pour le PLAN, le début de chaque note suffit à la classer ; la rédaction
-  // reçoit les notes entières). Citations candidates : 10 au plus, 200 caractères au plus.
-  const coupe = (x, L) => !L || x.length <= L ? x : x.slice(0, L).replace(/\s+\S*$/, '') + '…';
-  const notesNumerotees = (notes, L) => notes.map((x, i) => `N${i + 1}. ${coupe(x, L)}`).join('\n');
-  const citNumerotees = cand => cand.slice(0, 10).map((c, i) => `C${i + 1}. « ${coupe(c.texte, 200)} » — ${c.qui}`).join('\n') || '(aucune)';
-  const REGLES_PLAN = mots => `Prépare le plan d’un résumé journalistique d’environ ${mots} mots, de la qualité d’un bon secrétaire de rédaction :
-- regroupe par THÈMES, pas dans l’ordre des morceaux : une même histoire racontée en plusieurs fois va dans UNE seule section ; ordre logique (souvent : qui est la personne, son parcours, ses projets, aujourd’hui et demain) ;
-- 5 à 9 sections, aux titres courts et précis (pas « Introduction » ni « Conclusion ») ;
-- chaque note utile va dans une section, par son numéro ; laisse de côté les notes hors sujet, et fusionne les doublons ;
-- si la personne interviewée dit ce qu’elle veut ou ne veut pas voir publié, fais-en une section à part (par exemple « Ce qu’il souhaite pour l’article ») ;
-- "chapeau" : 2 ou 3 phrases qui disent qui est interviewé et par qui ; le média, le sujet, le lieu et les conditions seulement s’ils sont dans les notes ;
-- "personnes" : chaque personne citée avec son rôle exact (le journaliste, la personne interviewée, les autres) ;
-- "a_verifier" : jusqu’à 10 points courts et concrets, seulement s’il y en a (sinon []) : orthographes douteuses, dates ou chiffres contradictoires, mots sans doute mal transcrits ;
-- "citations" : les numéros des 3 citations candidates les plus fortes (C1, C2…), sous forme de nombres.`;
-  const FORME_PLAN = 'Réponds uniquement en JSON, sans texte autour : {"chapeau": "…", "personnes": [{"nom": "…", "role": "…"}], "sections": [{"titre": "…", "notes": [1, 2]}], "a_verifier": ["…"], "citations": [1, 2, 3]}';
-  const promptPlan = (ctx, mots, notes, cand, L) => `${ctx}
-Voici les notes prises sur toute l’interview, dans l’ordre (N1, N2…), parfois abrégées (…), puis des citations candidates (C1, C2…).
-${PIEGES}
-${REGLES_PLAN(mots)}
-${FORME_PLAN}
-
-Notes :
-${notesNumerotees(notes, L)}
-
-Citations candidates :
-${citNumerotees(cand)}`;
-  const REGLES_ECRITURE = `Règles d’écriture :
-- des paragraphes rédigés, clairs et vivants, sans listes à puces ;
-- uniquement à partir des notes fournies : rien d’inventé, aucune généralité ; garde les noms, dates, chiffres et lieux ;
-- la personne interviewée est le sujet ; le journaliste n’apparaît que si c’est utile ;
-- ne répète pas un même fait ; un doute signalé dans une note se dit brièvement (« orthographe à vérifier », « il cite 2015 puis 2016 »).`;
-  const promptEcrit = (ctx, plan, groupe, notes) => `${ctx}
-Personnes : ${plan.personnes.map(p => `${p.nom} (${p.role})`).join(' ; ') || 'voir les notes'}.
-Plan complet du résumé : ${plan.sections.map((s, i) => `${i + 1}. ${s.titre}`).join(' | ')}.
-Tu écris maintenant ${groupe.length > 1 ? 'les sections' : 'la section'} ${groupe.map(g => `« ${g.titre} »`).join(', ')}, et seulement ${groupe.length > 1 ? 'celles-là' : 'celle-là'} : les autres sont écrites à part, n’en reprends pas le contenu.
-${REGLES_ECRITURE}
-Réponds uniquement en JSON, sans texte autour : {"sections": [{"titre": "…", "paragraphes": ["…", "…"]}]}
-${groupe.map(g => `\nSection « ${g.titre} » (environ ${g.mots} mots). Notes :\n${g.notes.map(i => '- ' + notes[i - 1]).join('\n')}`).join('\n')}`;
-  // Plan et rédaction en une seule demande, quand les notes sont assez courtes pour tenir avec le résumé dans le budget.
-  const promptUnique = (ctx, mots, notes, cand) => `${ctx}
-Voici les notes prises sur toute l’interview, dans l’ordre (N1, N2…), puis des citations candidates (C1, C2…). Écris le résumé d’ensemble.
-${PIEGES}
-${REGLES_PLAN(mots).replace('Prépare le plan d’un résumé', 'Écris un résumé').replace('chaque note utile va dans une section, par son numéro', 'utilise toutes les notes utiles')}
-${REGLES_ECRITURE}
-Réponds uniquement en JSON, sans texte autour : {"chapeau": "…", "personnes": [{"nom": "…", "role": "…"}], "sections": [{"titre": "…", "paragraphes": ["…"]}], "a_verifier": ["…"], "citations": [1, 2, 3]}
-
-Notes :
-${notesNumerotees(notes)}
-
-Citations candidates :
-${citNumerotees(cand)}`;
 
   // ---------- Résumé via Claude : toute la transcription en une demande (12 déc. 2026) ----------
   const promptClaude = (rec, j, nom, mots, texte, court) => `${contexte(rec, j, nom)}
@@ -189,101 +115,36 @@ ${texte}`;
     const av = liste(d.a_verifier, str); if (av.length && sections.length) out.push({ titre: 'À vérifier', paragraphes: av.map(x => '– ' + x.replace(/^[-–•]\s*/, '')) });
     return { sections: out, resume: R.texte(out), citations: liste(d.citations, c => c && (typeof c === 'string' ? { texte: c } : { texte: str(c.texte), qui: str(c.qui) })), noms: Array.isArray(d.noms) ? d.noms : [] }; };
 
-  // ---------- L'attente : une seule estimation, pauses de Groq comprises ----------
-  // Groq gratuit : 8 000 jetons par minute. Chaque demande « coûte » sa taille (demande + réponse maximale) : la file avance donc d'environ
-  // 8 000 jetons par minute, la première demande partant tout de suite. L'estimation est recalée après chaque demande sur le temps réel.
-  const TPM = 8000, TRAVAIL = 6;   // secondes de calcul de Groq par demande, environ
-  const Attente = R.attente = {
-    debut(E, couts) { Object.assign(E, { couts, i: 0, t0: Date.now(), f: 1 }); this.recalcule(E); },
-    duree: (couts, premier) => couts.reduce((s, c, k) => s + TRAVAIL + (k === 0 && premier ? 0 : 60 * c / TPM), 0),
-    recalcule(E) { const reste = E.couts.slice(E.i); E.fin = Date.now() + 1000 * E.f * this.duree(reste, E.i === 0); },
-    prevoit(E, nouveaux) { E.couts = E.couts.slice(0, E.i).concat(nouveaux); this.recalcule(E); },
-    fait(E, nouveaux) {   // une demande finie ; nouveaux : les coûts connus des demandes à venir (après le plan)
-      E.i++; if (nouveaux) E.couts = E.couts.slice(0, E.i).concat(nouveaux);
-      const prevu = this.duree(E.couts.slice(0, E.i), true), reel = (Date.now() - E.t0) / 1000;
-      if (E.i >= 2 && prevu > 0) E.f = Math.min(2.5, Math.max(0.5, reel / prevu));
-      this.recalcule(E); },
-    texte(E) { const s = Math.round((E.fin - Date.now()) / 1000);
-      return s < -20 ? 'Plus long que prévu, ça continue…' : s <= 15 ? 'Presque fini…' : s < 90 ? `Encore environ ${Math.max(30, Math.round(s / 15) * 15)} s` : `Encore environ ${Math.round(s / 60)} min`; },
-  };
-  const montre = () => { const E = R.enCours; if (!E || !E.couts) return;
+  // ---------- Résumé long via Groq : moteur/resume-long.js (13 déc. 2026) ----------
+  // Avant (12 déc.) : notes par morceau, plan, rédaction ; essai réel : la journaliste devenue fondatrice, des faits déformés
+  // (docs/resume-reference-2026-12-12/comparaison.md). Maintenant (plan de Fable, réglé sur de vrais appels Groq le 13 déc.) : une chaîne
+  // de preuves (faits reliés à leur réplique, contrôlés par un second modèle, plan par sujets, rédaction qui cite ses faits, relecture,
+  // « À vérifier » écrit par le logiciel). Elle est dans moteur/resume-long.js, SANS affichage, pour que l'essai réel en Node
+  // (outils/banc/essai-groq-node.js) tourne avec exactement le même code. Ici : l'appel à Groq avec la clé de l'utilisateur, l'attente
+  // affichée, et la reprise après un échec : les étapes déjà faites sont gardées dans rec.ai.chantier et ne sont pas redemandées
+  // quand on touche « Réessayer » (rien ne repart sans clic). Le chantier est effacé quand le résumé est fini.
+  const montre = () => { const E = R.enCours; if (!E || !E.fin) return;
     // 12 déc. 2026, soir (choix de l'utilisateur parmi 3 : « un seul chiffre ») : pas de morceaux ni d'étapes à l'écran, seulement
     // « Le résumé se prépare… 35 %. Encore environ 9 minutes. » ; la barre suit le même pourcentage (E.pct, lu aussi par p16.js).
-    // E.quoi (ce qui se fait) reste pour les essais et le débogage, sans être affiché.
-    const reste = E.fin - Date.now(), fait = Date.now() - E.t0;
-    E.pct = Math.max(1, Math.min(99, Math.round(100 * fait / Math.max(1, fait + Math.max(0, reste)))));
-    const t = Attente.texte(E).replace(/ min$/, ' minutes').replace(/ s$/, ' secondes');
-    E.etape = /^Encore/.test(t) ? `Le résumé se prépare… ${E.pct} %. ${t}.` : `Le résumé se prépare… ${E.pct} %. ${t}`;
+    const reste = E.fin - Date.now(), fait = Date.now() - E.t0, s = Math.round(reste / 1000);
+    E.pct = Math.max(E.pct || 1, Math.min(99, Math.round(100 * fait / Math.max(1, fait + Math.max(0, reste)))));
+    const t = s < -20 ? 'Plus long que prévu, ça continue…' : s <= 15 ? 'Presque fini…' : s < 90 ? `Encore environ ${Math.max(30, Math.round(s / 15) * 15)} secondes.` : `Encore environ ${Math.round(s / 60)} minutes.`;
+    E.etape = `Le résumé se prépare… ${E.pct} %. ${t}`;
     R.maj(); const b = document.querySelector('.p16etat .bar i'); if (b) b.style.width = E.pct + '%'; };
-
-  // Les étapes. Taille des morceaux : la demande de notes (consigne + morceau + notes rendues) tient dans le budget.
-  const MORCEAU_GROQ = 13500;
-  const appel = (prompt, signal, max, effort) => enLigne('groq', prompt, signal, 0, { max: Math.max(900, Math.min(max, BUDGET - jetons(SYSTEME + prompt))), effort });
+  // Le contrat de ResumeLong : appel({ modele, systeme, texte, schema, nom, max, effort, temperature }) → { texte, coupe, usage }.
+  const appelGroq = signal => q => enLigne('groq', q.texte, signal, 0, { ...q, detail: true });
   R.faitLong = async (rec, signal) => {
-    const { texte, j, nom } = R.tours(rec), ctx = contexte(rec, j, nom), mots = R.cible(rec, 'groq');
-    const bouts = morceaux(texte, MORCEAU_GROQ), n = bouts.length;
-    // Les notes de tous les morceaux doivent tenir ensemble dans la demande du plan : environ 2 400 mots en tout.
-    const motsNotes = Math.max(150, Math.min(500, Math.round(2400 / n / 10) * 10)), maxNotes = Math.round(motsNotes * 2.6) + 600;
-    const ecritures = Math.max(1, Math.ceil(mots / 650)), notesTok = jetons('x'.repeat(motsNotes * n * 7));
-    const unique = notesTok + 2500 + mots * 2.4 <= BUDGET;
-    const E = R.enCours || {}; E.quoi = 'Lecture du texte';
-    Attente.debut(E, [...bouts.map(b => jetons(SYSTEME + promptNotes(ctx, 1, n, motsNotes, b)) + maxNotes),
-      ...(unique ? [BUDGET] : [notesTok + 2300 + 1800, ...Array(ecritures).fill(Math.round(notesTok / ecritures) + 1800 + 1900)])]);
-    const minuteur = setInterval(montre, 1000); montre();
+    const { tours, j, nom } = R.tours(rec), m = rec.meta || [], E = R.enCours || {};
+    Object.assign(E, { t0: Date.now(), fin: Date.now() + 12 * 60000 });
+    E.pct = 0; const minuteur = setInterval(montre, 1000); montre();   // le pourcentage ne recule jamais (relecture Fable) : il part de 0 à chaque résumé
+    const enBase = () => typeof DATA !== 'undefined' && DATA.some(d => d && d.rec === rec);
     try {
-      // 1. Les notes, morceau par morceau.
-      const notes = [], cand = [], noms = [];
-      for (let k = 0; k < n; k++) {
-        E.quoi = `Lecture du texte : partie ${k + 1} sur ${n}, puis plan et rédaction`; montre();
-        const d = objet(await appel(promptNotes(ctx, k + 1, n, motsNotes, bouts[k]), signal, maxNotes, 'low')) || {};
-        notes.push(...liste(d.notes)); noms.push(...(Array.isArray(d.noms) ? d.noms : []));
-        cand.push(...R.verifie(rec, liste(d.citations, c => c && (typeof c === 'string' ? { texte: c } : c))));
-        Attente.fait(E); }
-      if (!notes.length) throw Erreur('La réponse ne contenait pas de notes. Réessayez dans un moment.');
-      const vus = new Set(), cands = cand.filter(c => { const k = norme(c.texte); if (vus.has(k)) return false; vus.add(k); return true; });
-      const citations = (idx, plan) => { const v = liste(idx, x => cands[parseInt(String(x).replace(/\D/g, ''), 10) - 1]).slice(0, 3); return v.length ? v : cands.slice(0, 3); };
-      const fin = (plan, sections) => { const out = [];
-        if (plan.chapeau) out.push({ titre: '', paragraphes: [String(plan.chapeau).trim()] });
-        out.push(...sections);
-        const av = liste(plan.a_verifier); if (av.length) out.push({ titre: 'À vérifier', paragraphes: av.map(x => '– ' + x.replace(/^[-–•]\s*/, '')) });
-        return out; };
-      const sectionsDe = d => (Array.isArray(d && d.sections) ? d.sections : []).map(x => ({ titre: String(x && x.titre || '').trim(), paragraphes: liste(Array.isArray(x && x.paragraphes) ? x.paragraphes : [x && (x.paragraphes || x.texte)]) })).filter(x => x.paragraphes.length);
-      // 2a. Notes courtes : plan et rédaction d'un coup.
-      if (jetons(SYSTEME + promptUnique(ctx, mots, notes, cands)) + mots * 2.4 <= BUDGET) {
-        E.quoi = 'Rédaction du résumé'; Attente.prevoit(E, [BUDGET]); montre();
-        const d = objet(await appel(promptUnique(ctx, mots, notes, cands), signal, BUDGET, 'medium')) || {};
-        const sections = sectionsDe(d); Attente.fait(E);
-        if (!sections.length) throw Erreur('La réponse ne contenait pas de résumé. Réessayez dans un moment.');
-        return { sections: fin(d, sections), citations: citations(d.citations), noms }; }
-      // 2b. Le plan.
-      E.quoi = 'Plan du résumé par thèmes, puis rédaction'; montre();
-      let plan = null;
-      for (let essai = 0; essai < 2 && !(plan && plan.sections.length); essai++) {
-        const d = objet(await appel(promptPlan(ctx, mots, notes, cands), signal, 2600, 'medium')) || {};
-        plan = { chapeau: String(d.chapeau || '').trim(), personnes: liste(d.personnes, p => p && p.nom ? { nom: String(p.nom).trim(), role: String(p.role || '').trim() } : null),
-          sections: (Array.isArray(d.sections) ? d.sections : []).map(s => ({ titre: String(s && s.titre || '').trim(), notes: liste(s && s.notes, x => { const v = parseInt(String(x).replace(/\D/g, ''), 10); return v >= 1 && v <= notes.length ? v : null; }) })).filter(s => s.titre && s.notes.length),
-          a_verifier: d.a_verifier, citations: d.citations }; }
-      if (!plan.sections.length) throw Erreur('Groq n’a pas pu organiser le résumé. Réessayez dans un moment.');
-      // 3. La rédaction, par groupes de sections (environ 650 mots et 9 000 caractères de notes au plus par demande).
-      const total = plan.sections.reduce((s, x) => s + x.notes.length, 0);
-      plan.sections.forEach(s => { s.mots = Math.max(60, Math.round(mots * s.notes.length / total / 10) * 10); });
-      const groupes = []; let g = [], gm = 0, gc = 0;
-      for (const s of plan.sections) { const c = s.notes.reduce((t, i) => t + notes[i - 1].length + 3, 0);
-        if (g.length && (gm + s.mots > 650 || gc + c > 9000)) { groupes.push(g); g = []; gm = 0; gc = 0; }
-        g.push(s); gm += s.mots; gc += c; }
-      if (g.length) groupes.push(g);
-      Attente.fait(E, groupes.map(gr => jetons(SYSTEME + promptEcrit(ctx, plan, gr, notes)) + Math.round(gr.reduce((t, s) => t + s.mots, 0) * 2.4) + 600));
-      const sections = [];
-      for (let k = 0; k < groupes.length; k++) {
-        E.quoi = groupes.length > 1 ? `Rédaction : partie ${k + 1} sur ${groupes.length}` : 'Rédaction du résumé'; montre();
-        const voulu = groupes[k].reduce((t, s) => t + s.mots, 0);
-        const d = objet(await appel(promptEcrit(ctx, plan, groupes[k], notes), signal, Math.round(voulu * 2.4) + 900, 'low')) || {};
-        const faites = sectionsDe(d);
-        // Une section oubliée par la réponse garde au moins son titre et ses notes, plutôt que de disparaître.
-        for (const s of groupes[k]) { const t = faites.find(x => norme(x.titre) === norme(s.titre)); sections.push(t ? { titre: s.titre, paragraphes: t.paragraphes } : { titre: s.titre, paragraphes: [s.notes.map(i => notes[i - 1]).join(' ')] }); }
-        for (const x of faites) if (!groupes[k].some(s => norme(s.titre) === norme(x.titre))) sections.push(x);
-        Attente.fait(E); }
-      return { sections: fin(plan, sections), citations: citations(plan.citations), noms };
+      const r = await ResumeLong.fait({ tours, j, nom, titre: m[1] && !/^À préciser/i.test(m[1]) ? m[1] : '', mots: R.cible(rec, 'groq'), appel: appelGroq(signal), signal,
+        suivi: ({ reste }) => { E.fin = Date.now() + 1000 * reste; },
+        chantier: rec.ai && rec.ai.chantier,
+        sauve: ch => { rec.ai = { ...(rec.ai || {}), chantier: ch }; return enBase() ? Base.save(rec).catch(() => {}) : null; } });
+      if (rec.ai) delete rec.ai.chantier;
+      return r;
     } finally { clearInterval(minuteur); }
   };
 
@@ -317,6 +178,9 @@ ${texte}`;
   R.DELAI_CLAUDE = 420000;   // 7 min : Claude lit et écrit tout en une demande (relecture comprise)
   const enMots = ms => { const s = Math.round(ms / 1000), m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`; };
   // opt (12 déc. 2026, résumé long) : { max, effort } = réponse maximale (jetons) et effort de réflexion de Groq pour cette demande.
+  // 13 déc. 2026 (moteur/resume-long.js) : aussi { modele, systeme, schema, nom, temperature } ; detail : rend { texte, coupe, usage }.
+  // Les erreurs portent status, et modele (403 : modèle bloqué dans le projet Groq) ou quota (quota du jour) : la chaîne longue s'en sert
+  // pour passer une étape d'appoint sur le modèle principal, en le disant dans « À vérifier ».
   async function enLigne(svc, prompt, signal, essai = 0, opt = null) {
     const key = keyOf(svc), n = ONLINE[svc].name;
     if (!key) throw Erreur(`Il faut une clé ${n} : ajoutez-la dans les Réglages (« Clés des services en ligne »).`, true);
@@ -327,7 +191,9 @@ ${texte}`;
     try {
       r = svc === 'groq'
         ? await fetch(GROQ, { method: 'POST', signal: ctl.signal, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: GROQ_MODELE, temperature: 0.3, max_completion_tokens: opt && opt.max || Math.max(1200, Math.min(4500, 7600 - Math.ceil((SYSTEME.length + prompt.length) / 3))), reasoning_effort: opt && opt.effort || 'low', include_reasoning: false, messages: [{ role: 'system', content: SYSTEME }, { role: 'user', content: prompt }] }) })
+          body: JSON.stringify({ model: opt && opt.modele || GROQ_MODELE, temperature: opt && opt.temperature !== undefined ? opt.temperature : 0.3, max_completion_tokens: opt && opt.max || Math.max(1200, Math.min(4500, 7600 - Math.ceil((SYSTEME.length + prompt.length) / 3))), reasoning_effort: opt && opt.effort || 'low', include_reasoning: false,
+            ...(opt && opt.schema ? { response_format: { type: 'json_schema', json_schema: { name: opt.nom || 'reponse', strict: true, schema: opt.schema } } } : {}),
+            messages: [{ role: 'system', content: opt && opt.systeme || SYSTEME }, { role: 'user', content: prompt }] }) })
         // 12 déc. 2026 : Claude Opus 5.5, réflexion adaptative (par défaut), effort « high » (qualité d'abord), réponse jusqu'à 16 000 jetons ;
         // « fallbacks » : si Claude refuse par prudence, Anthropic repasse la demande à un autre modèle (en-tête bêta).
         : await fetch(ONLINE.claude.url, { method: 'POST', signal: ctl.signal, headers: { ...ONLINE.claude.auth(key), 'anthropic-beta': 'server-side-fallback-2026-07-01', 'content-type': 'application/json' },
@@ -343,31 +209,33 @@ ${texte}`;
     if (r.ok && d && d.usage && typeof Compte !== "undefined") Compte.jetons(svc, svc === 'groq' ? d.usage.total_tokens : (d.usage.input_tokens || 0) + (d.usage.output_tokens || 0) + (d.usage.cache_read_input_tokens || 0) + (d.usage.cache_creation_input_tokens || 0));
     if (r.ok && d) { noteCle(svc, 'ok'); const t = svc === 'groq' ? d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content : (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
       // 12 déc. 2026 (relecture Fable C1) : opt.detail rend aussi « coupée » (Groq a atteint la longueur maximale de réponse).
-      if (t) return opt && opt.detail ? { texte: t, coupe: svc === 'groq' && d.choices[0].finish_reason === 'length' } : t;
+      if (t) return opt && opt.detail ? { texte: t, coupe: svc === 'groq' && d.choices[0].finish_reason === 'length', usage: d.usage } : t;
       throw Erreur(`${n} a répondu sans texte. Réessayez dans un moment.`); }
     // 11 déc. 2026 : Groq répond 403 « model_permission_blocked_project » quand le PROJET Groq n'autorise que la transcription.
     // La clé est bonne (la transcription marche) : ne pas la marquer refusée, dire où l'autoriser.
+    const modele = opt && opt.modele || GROQ_MODELE, marque = e => Object.assign(e, { status: r.status, brut: corps.slice(0, 300) });
     if (r.status === 403 && svc === 'groq' && /model_permission_blocked|blocked at the (project|organization) level/i.test(corps))
-      throw Erreur(`Votre clé Groq est bonne (elle sert à la transcription), mais votre projet Groq n’autorise pas le modèle du résumé. Sur console.groq.com, dans Settings › Limits, autorisez « ${GROQ_MODELE} » ET « whisper-large-v3 » (ou retirez les restrictions) : d’abord pour l’organisation, puis pour le projet.`);
+      throw marque(Object.assign(Erreur(`Votre clé Groq est bonne (elle sert à la transcription), mais votre projet Groq n’autorise pas le modèle du résumé. Sur console.groq.com, dans Settings › Limits, autorisez « ${modele} » ET « whisper-large-v3 » (ou retirez les restrictions) : d’abord pour l’organisation, puis pour le projet.`), { modele: true }));
+    // 13 déc. 2026 : une réponse refusée par Groq parce qu'elle ne respecte pas le schéma JSON (400) est refaite par moteur/resume-long.js.
     if (r.status === 401 || r.status === 403) { noteCle(svc, 'refus'); throw Erreur(`${n} refuse la clé : collez-la de nouveau, en entier, dans les Réglages.`, true); }
-    if (r.status === 413 && svc === 'groq') throw Erreur('Groq refuse une demande trop grosse pour son offre gratuite. Essayez « Sur cet appareil ».');
+    if (r.status === 413 && svc === 'groq') throw marque(Erreur('Groq refuse une demande trop grosse pour son offre gratuite. Essayez « Sur cet appareil ».'));   // 13 déc. (relecture Fable) : status 413 reconnu par resume-long.js
     if (r.status === 413 || /context_length|too long|too many tokens|maximum context/i.test(corps)) throw Erreur(`Le texte est trop long pour ${n}, même par morceaux. Essayez « Sur cet appareil ».`);
     if (r.status === 429 && svc === 'groq' && essai < 6) {   // limite par minute : attendre ce que Groq indique, puis réessayer
       const m = corps.match(/try again in (?:(\d+)m)?([\d.]+)s/i), s = Math.min(70, Math.ceil((m ? (+m[1] || 0) * 60 + +m[2] : 20) + 1));
-      if (/per day|TPD|RPD/i.test(corps)) throw Erreur('Quota du jour de Groq atteint (offre gratuite). Réessayez demain, ou choisissez un autre mode.');
+      if (/per day|TPD|RPD/i.test(corps)) throw marque(Object.assign(Erreur('Quota du jour de Groq atteint (offre gratuite). Réessayez demain, ou choisissez un autre mode.'), { quota: true }));
       // 12 déc. 2026 (demande) : pendant un résumé long, plus de compte à rebours par pause : l'estimation globale (Attente) l'inclut.
-      const E = R.enCours, globale = !!(E && E.couts);
-      if (globale) { E.pause = true; E.fin = Math.max(E.fin, Date.now() + 1000 * (s + TRAVAIL)); }
+      const E = R.enCours, globale = !!(E && E.fin);
+      if (globale) { E.pause = true; E.fin = Math.max(E.fin, Date.now() + 1000 * (s + 6)); }
       for (let k = s; k > 0; k--) { if (signal && signal.aborted) throw Object.assign(new Error('arrêt'), { name: 'AbortError' });
         if (R.enCours && !globale) { R.enCours.etape = `Pause demandée par Groq (offre gratuite limitée par minute) : reprise dans ${k} s…`; R.maj(); }
         await new Promise(ok => setTimeout(ok, 1000)); }
       if (globale) E.pause = false;
       else if (R.enCours) { R.enCours.etape = R.enCours.etape0 || 'Résumé en cours…'; R.maj(); }
       return enLigne(svc, prompt, signal, essai + 1, opt); }
-    if (r.status === 429) throw Erreur(svc === 'groq' ? 'Quota Groq atteint : l’offre gratuite limite le nombre de demandes par minute et par jour. Réessayez dans quelques minutes, ou choisissez un autre mode.' : 'Claude reçoit trop de demandes de votre compte : réessayez dans une minute.');
+    if (r.status === 429) throw marque(Erreur(svc === 'groq' ? 'Quota Groq atteint : l’offre gratuite limite le nombre de demandes par minute et par jour. Réessayez dans quelques minutes, ou choisissez un autre mode.' : 'Claude reçoit trop de demandes de votre compte : réessayez dans une minute.'));
     if (svc === 'claude' && /credit balance/i.test(corps)) throw Erreur('Le crédit de votre compte Claude est épuisé : ajoutez du crédit sur console.anthropic.com (« Billing »).');
-    if (r.status === 529 || r.status >= 500) throw Erreur(`${n} est surchargé ou en panne pour l’instant (code ${r.status}). Réessayez dans un moment.`);
-    throw Erreur(`${n} n’a pas pu faire le résumé (code ${r.status}). Réessayez dans un moment.`);
+    if (r.status === 529 || r.status >= 500) throw marque(Erreur(`${n} est surchargé ou en panne pour l’instant (code ${r.status}). Réessayez dans un moment.`));
+    throw marque(Erreur(`${n} n’a pas pu faire le résumé (code ${r.status}). Réessayez dans un moment.`));
   }
   // Sur l'appareil : le calcul (moteur/ia.worker.js), tâche « resume ». Un seul calcul à la fois.
   R.surAppareil = prompts => new Promise((ok, ko) => {
@@ -394,8 +262,14 @@ ${texte}`;
     if (!texte.trim()) throw Erreur('Le texte est vide : rien à résumer.');
     const bouts = morceaux(texte, LIMITE[mode]);
     let rep;
-    // 12 déc. 2026 : texte long via Groq = notes, plan par thèmes, rédaction (R.faitLong) ; l'ancienne méthode reste pour « Sur cet appareil ».
-    if (mode === 'groq' && bouts.length > 1) { const r = await R.faitLong(rec, signal); rep = { sections: r.sections, resume: R.texte(r.sections), citations: r.citations, noms: r.noms }; }
+    // 12 déc. 2026 : texte long via Groq = R.faitLong (13 déc. : la chaîne de moteur/resume-long.js) ; l'ancienne méthode reste pour « Sur cet appareil ».
+    // Les citations sont rendues avec la voix déduite du SENS (r.citations[].s) : une citation d'Hubert dans une réplique marquée par erreur
+    // « journaliste » reste attribuée à la personne interviewée. Les noms trouvés (r.roles) deviennent des propositions pour « Interlocuteur N ».
+    let voixCit = null;
+    if (mode === 'groq' && bouts.length > 1) { const r = await R.faitLong(rec, signal);
+      voixCit = new Map(r.citations.filter(c => Number.isInteger(c.s)).map(c => [norme(c.texte), c.s]));
+      const noms = Object.entries(r.roles || {}).filter(([L]) => L !== 'J' && Number.isInteger(r.voix && r.voix[L])).map(([L, v]) => ({ voix: `Interlocuteur ${r.voix[L] + 1}`, nom: v.replace(/\s*\([^)]*\)\s*$/, '') }));
+      rep = { sections: r.sections, resume: R.texte(r.sections), citations: r.citations.map(c => ({ texte: c.texte })), noms }; }
     else if (mode === 'claude') rep = R.litClaude(await enLigne('claude', promptClaude(rec, j, nom, mots, texte, R.motsTexte(rec) < R.COURT), signal));
     else if (bouts.length === 1) rep = R.lit((await demande(mode, [`${consigne(rec, j, nom, mots, mode === "groq", R.motsTexte(rec) < R.COURT)}\n\nTranscription :\n${texte}`], signal))[0]);
     else {
@@ -409,7 +283,10 @@ ${texte}`;
     }
     if (!rep.sections.length) throw Erreur('La réponse ne contenait pas de résumé. Réessayez, ou choisissez un autre mode.');
     const model = mode === 'groq' ? GROQ_MODELE : mode === 'claude' ? CLAUDE_MODELE : APPAREIL_MODELE.split('/').pop(), at = Date.now();
-    rec.ai = { ...(rec.ai || {}), resume: { text: rep.resume, sections: rep.sections, model, at }, citations: { text: R.lignes(R.verifie(rec, rep.citations)), model, at } };
+    const cits = R.verifie(rec, rep.citations);
+    if (voixCit) for (const c of cits) for (const [k, v] of voixCit) if (k.includes(norme(c.texte))) { c.qui = R.tours(rec).nom(v); break; }
+    rec.ai = { ...(rec.ai || {}), resume: { text: rep.resume, sections: rep.sections, model, at }, citations: { text: R.lignes(cits), model, at } };
+    delete rec.ai.chantier;   // 13 déc. (relecture Fable) : un résumé réussi, quel que soit le service, rend le chantier d'un essai Groq inutile
     if (mode !== "local") { const v = R.noms(rec, rep.noms); if (Object.keys(v).length) rec.ai.noms = { v, model, at }; else delete rec.ai.noms; }
     return rec;
   };
